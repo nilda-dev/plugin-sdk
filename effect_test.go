@@ -373,3 +373,16 @@ func TestAFormFieldsEffectIsHeldToASettingFieldsRules(t *testing.T) {
 		t.Error("a form holding a credential field without secret marshalled")
 	}
 }
+
+// delete_permanent: a person's own act, as Core holds it (module.EffectDeletePermanent: HumanOnly, AlwaysAsk) — the
+// owner's rule that the assistant and connected apps never delete for good. Still written with always_ask, so a Core
+// that reads only always_ask asks all the same.
+func TestDeletingForGoodIsAPersonsOwnAct(t *testing.T) {
+	if r := ruleOf(EffectDeletePermanent); r != ruleOf(EffectCredential) || !r.humanOnly {
+		t.Errorf("delete_permanent's rule = %+v, want a person's own act that always asks", r)
+	}
+	raw, err := json.Marshal(SettingField{Key: "keep_months", Effect: EffectDeletePermanent})
+	if err != nil || !strings.Contains(string(raw), `"always_ask":true`) {
+		t.Errorf("a delete_permanent field = %s, %v", raw, err)
+	}
+}
