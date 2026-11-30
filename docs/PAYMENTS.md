@@ -685,9 +685,10 @@ if session.Status == nilda.PaymentRedirected {
   gateway offers that method in that currency and that the URLs are on this site (another host is refused: a
   payment flow that returns the payer anywhere is an open redirect).
 - **"This site" is the site's public address**: the owner's Settings → General address (`site.base_url`), or
-  the server's `APP_BASE_URL` when none is set. `GET /site` answers `base_url` from the setting alone, so a
-  consumer that builds its return address from it offers no online payment until the owner sets one, and
-  says why, rather than offering methods Core will refuse. When neither is a readable `http(s)://host`
+  the server's `APP_BASE_URL` when none is set. `GET /site` answers `base_url` by the same rule, so a Cloud
+  site (which has `APP_BASE_URL` and no setting) is not told it has no address; a consumer that builds its
+  return address from it offers no online payment only when the site has neither, and says why, rather than
+  offering methods Core will refuse. When neither is a readable `http(s)://host`
   address, Core refuses the payment (422, "this site has no public address") rather than check nothing.
 
 **`PaymentUpdated` is the one place an order's payment state changes.** Core tells you every change of a

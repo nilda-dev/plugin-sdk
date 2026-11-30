@@ -191,7 +191,7 @@ func TestTheGuideSaysAHostedSiteWithoutThePlanRunsOnlyReadAbilities(t *testing.T
 		}
 	}
 	// The mark's one setter is RunUndo's session (undoSession, since Core #440 — its declaration and that one call are the
-	// only two mentions), and it runs the stored inverse — a Core tool's name, from creationUndo or the tool's undoSpec.
+	// only two mentions), and it runs the stored inverse — a Core tool's name, from creationUndo or the tool's undoSpec — through invokeForCore, which is InvokeForChat with the answer left unfenced for Core's own read.
 	// WHEN CORE READS Ability.Undo (B4b) a plugin's inverse runs under this mark too: B4b decides whether it may cross the
 	// line on a hosted site without the plan, and the guide's hosted-site sentence says what it decided.
 	changes := flat(coreSource(t, "internal", "agent", "aichanges.go"))
@@ -203,7 +203,11 @@ func TestTheGuideSaysAHostedSiteWithoutThePlanRunsOnlyReadAbilities(t *testing.T
 		!strings.Contains(changes, "ctx, ok := s.undoSession(ctx, opt.Record)") ||
 		!strings.Contains(changes, "ctx, ok := s.undoSession(ctx, false) return ok && s.undoStillHolds(ctx, call.Check)") ||
 		!strings.Contains(changes, "ctx = withPersonsUndo(withPanelSession(ctx, user, string(ClassAccess)))") ||
-		!strings.Contains(changes, "doc, err := decodePlannedResult(s.InvokeForChat(ctx, call.Tool, call.Args))") {
+		!strings.Contains(changes, "doc, err := s.invokeForCore(ctx, call.Tool, call.Args)") ||
+		// invokeForCore is still the ordinary door: InvokeForChat, so enter() and its policy gate decide the inverse like
+		// any tool call; the mark it adds only stops a plugin's answer being fenced for a model, it opens no line.
+		!strings.Contains(flat(coreSource(t, "internal", "agent", "plannedsource.go")),
+			"return decodePlannedResult(s.InvokeForChat(withCoreReading(ctx), tool, args))") {
 		t.Error("core's way past the AI-execution line is no longer a person's Undo alone (RunUndo) — re-read the guide's hosted-site sentence")
 	}
 	// The canvas mark's one setter is the module-tool wrapper (Core's own verbs, from their CanvasEdit declaration): its
