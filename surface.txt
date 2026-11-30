@@ -1944,6 +1944,7 @@ field PaymentMandate.Replaces string json:replaces
 field PaymentMandate.Text string json:text
 field PaymentMethod.CredentialTypes []string json:credential_types
 field PaymentMethod.Currencies []string json:currencies
+field PaymentMethod.CurrencyDigits map[string]int json:currency_digits
 field PaymentMethod.Description string json:description
 field PaymentMethod.Express *PaymentExpress json:express
 field PaymentMethod.Key string json:key
@@ -1962,6 +1963,7 @@ field PaymentMethodUpdate.Token string json:token
 field PaymentMethodUpdateResult.Changed int json:changed
 field PaymentMethodUpdateResult.Matched int json:matched
 field PaymentOption.CredentialTypes []string json:credential_types
+field PaymentOption.CurrencyDigits map[string]int json:currency_digits
 field PaymentOption.Description string json:description
 field PaymentOption.Express *PaymentExpress json:express
 field PaymentOption.Gateway string json:gateway
@@ -3512,6 +3514,7 @@ method (PaymentMandate) Validate() (error)
 method (PaymentMethodUpdate) GoString() (string)
 method (PaymentMethodUpdate) String() (string)
 method (PaymentMethodUpdate) Validate() (error)
+method (PaymentOption) DigitsFor(string) (int, bool)
 method (PaymentRefund) Unmatched() (bool)
 method (PaymentRefundParams) Validate() (error)
 method (PaymentRejection) Validate() (error)

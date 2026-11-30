@@ -308,6 +308,12 @@ return nilda.PaymentStartResult{Status: nilda.PaymentRedirected, RedirectURL: ch
   and of its own offline methods (`bank-transfer`, `cash-on-delivery`), on `CommerceEndpoints.PaymentMarks`, which is all
   Core's payment-marks strip draws (COMMERCE.md §8). The list is closed because Core draws each mark from its own files,
   drawn to the brand's acceptance-mark rules.
+- **State your processor's decimal places where they are not ISO 4217's** (v0.78.0, `paymentdigits.go`):
+  `CurrencyDigits`, ISO code to digits from 0 up to the currency's ISO 4217 minor unit — PayPal takes HUF and TWD in
+  whole units only, so its method states `{"HUF": 0, "TWD": 0}`. A digit count is the processor's rule in ISO terms, not
+  its wire format (Stripe writes 5 ISK as `500`; that stays in the gateway). Core passes the asked currency's entry on
+  `PaymentOption.CurrencyDigits`; a consumer that computes an amount (a percentage deposit) rounds it to
+  `option.DigitsFor(currency)`, which answers ISO 4217's when nothing was stated or Core is older.
 
 ### Holding the money: capture and void (v0.58.0)
 
@@ -995,7 +1001,7 @@ Hooks arrive over the plugin protocol (docs/ANY_LANGUAGE.md) with these JSON pay
 
 | hook | to | payload in | answer |
 |---|---|---|---|
-| `payment.describe` | gateway | `{}` | `{"methods":[{"key","label","description","currencies","refunds","test","test_hint","supports","credential_types","readers","express","marks"}]}` — a reader is `{"id","label"}`; express is `{"kind","script","origins":{"script","frame","connect","img"},"config"}` |
+| `payment.describe` | gateway | `{}` | `{"methods":[{"key","label","description","currencies","refunds","test","test_hint","supports","credential_types","readers","express","marks","currency_digits"}]}` — a reader is `{"id","label"}`; express is `{"kind","script","origins":{"script","frame","connect","img"},"config"}` |
 | `payment.start` | gateway | `{"session":{…}}` | `{"status","redirect_url","client_action","provider_ref","expires_at","failure_code","failure_message"}` |
 | `payment.refund` | gateway | `{"refund":{…},"session":{…}}` | `{"status","provider_ref","failure_code","failure_message"}` |
 | `payment.session.confirm` | consumer | `{"session":{…}}` | `{"proceed","reason"}` |
@@ -1025,7 +1031,7 @@ Calls into Core, under `/api/rest/v1`, with the plugin's token; answers inside `
 
 | call | who | body | answer |
 |---|---|---|---|
-| `GET /payments/methods?currency=EUR` | consumer | — | `[{"gateway","method","label","description","refunds","test","test_hint","supports","credential_types","readers","express","marks"}]` |
+| `GET /payments/methods?currency=EUR` | consumer | — | `[{"gateway","method","label","description","refunds","test","test_hint","supports","credential_types","readers","express","marks","currency_digits"}]` |
 | `GET /payments/readiness?currency=EUR` | consumer | — | `{"gateways":[{"key","name","enabled"}],"methods_on","test"}` (v0.42.0) |
 | `POST /payments/sessions` + `Idempotency-Key` | consumer | `{"gateway","method","reference","amount_minor","currency","description","return_url","cancel_url","email","locale","fulfilment","billing_address","shipping_address","reader","credential","save","capture"}` | 201, the session |
 | `POST /payments/sessions/{id}/capture` + `Idempotency-Key` | consumer | `{"amount_minor"}` | the session as the gateway left it (v0.58.0) |
