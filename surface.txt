@@ -27,6 +27,7 @@ const AgreementActive
 const AgreementPending
 const AgreementStopped
 const AgreementStopping
+const AskChangedFields
 const AttributeAllow
 const AttributeBlock
 const AttributeBoolean
@@ -1814,6 +1815,7 @@ field ObligationsAnswer.Obligations []Obligation json:obligations
 field ObligationsRequest.For string json:for
 field ObligationsRequest.Locale string json:locale
 field PageForm.AlwaysAsk bool json:always_ask
+field PageForm.Ask string json:ask
 field PageForm.Confirm string json:confirm
 field PageForm.Create bool json:create
 field PageForm.CreateLabel string json:create_label

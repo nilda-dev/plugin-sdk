@@ -112,3 +112,43 @@ func TestTheFormsHiddenCharacterRuleIsCores(t *testing.T) {
 		t.Errorf("the SDK lists %d invisible characters and core %d", n, len(core))
 	}
 }
+
+// v0.77.0: a form narrows always_ask by saying "ask": "changed_fields" (core #804, validateForm). The SDK holds the key to
+// Core's rule — the one value, and only beside always_ask — so a plugin.json written from Go cannot carry one Core refuses.
+func TestAFormNarrowsAlwaysAskOnlyByItsOwnWord(t *testing.T) {
+	form := func(alwaysAsk bool, ask string) PageForm {
+		return PageForm{Edit: true, AlwaysAsk: alwaysAsk, Ask: ask,
+			Fields: []FormField{{Key: "amount", Label: "Amount", Type: FormMoney}}}
+	}
+
+	ok := form(true, AskChangedFields)
+	if err := ok.Validate(); err != nil {
+		t.Fatalf("the one value beside always_ask was refused: %v", err)
+	}
+	raw, err := json.Marshal(ok)
+	if err != nil || !strings.Contains(string(raw), `"ask":"changed_fields"`) {
+		t.Errorf("plugin.json must carry the ask key: %s, %v", raw, err)
+	}
+	var back PageForm
+	if err := json.Unmarshal(raw, &back); err != nil || back.Ask != AskChangedFields {
+		t.Errorf("read back: %+v, %v", back, err)
+	}
+
+	// Unset: the key is not written, and every form asks before every save as it always did.
+	raw, err = json.Marshal(form(true, ""))
+	if err != nil || strings.Contains(string(raw), `"ask"`) {
+		t.Errorf("an unset ask is written: %s, %v", raw, err)
+	}
+
+	for name, bad := range map[string]PageForm{
+		"another value":      form(true, "never"),
+		"without always_ask": form(false, AskChangedFields),
+	} {
+		if err := bad.Validate(); err == nil {
+			t.Errorf("%s: Core refuses it, the SDK let it pass", name)
+		}
+		if _, err := json.Marshal(bad); err == nil {
+			t.Errorf("%s: marshalled into a plugin.json Core refuses at install", name)
+		}
+	}
+}
