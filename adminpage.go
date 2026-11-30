@@ -110,7 +110,8 @@ type SettingField struct {
 	// Declare Effect instead (v0.65.0): it says why, and the SDK writes always_ask from it.
 	AlwaysAsk bool `json:"always_ask,omitempty"`
 	// Effect is what saving a change to this field does in the world that its page cannot say (v0.65.0): where the
-	// shop's order alerts are mailed is EffectRedirect, say. Core asks the person before the assistant saves a change
+	// shop's order alerts are mailed is EffectRedirect, say, and booking terms or a privacy notice is EffectPolicy
+	// (v0.78.0), which asks where EffectPublish does not. Core asks the person before the assistant saves a change
 	// to a field whose effect asks (Effect.AlwaysAsks), whatever a connector was granted. Its JSON carries
 	// `"always_ask": true` beside the effect when the effect asks, so a Core that reads only always_ask asks all the
 	// same. An effect Core does not know does not marshal, nor does AlwaysAsk beside an effect that does not ask.

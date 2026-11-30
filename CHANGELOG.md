@@ -8,11 +8,17 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.78.0 — unreleased (a gateway states its processor's decimal places per currency)
+## v0.78.0 — unreleased (a gateway's decimal places per currency; a settings field can ask before an assistant changes it)
 
-Additive. A money fix (booking BACKLOG G4-digits): amounts are ISO 4217 minor units, and a processor may take fewer
-decimal places than ISO gives (PayPal takes HUF and TWD in whole units only), so a consumer computing a deposit could ask
-for an amount the processor refuses.
+Additive. Two changes.
+
+**A gateway states its processor's decimal places per currency.** A money fix (booking BACKLOG G4-digits): amounts are
+ISO 4217 minor units, and a processor may take fewer decimal places than ISO gives (PayPal takes HUF and TWD in whole
+units only), so a consumer computing a deposit could ask for an amount the processor refuses.
+
+**The policy effect.** Core reads the word from its own vocabulary (core #822). A setting such as booking terms, a
+privacy notice or "Take bookings online" publishes on save, but `EffectPublish` lets a connector's grant answer and
+`AlwaysAsk` beside it is refused, so nothing made the assistant ask before changing one.
 
 Added:
 
@@ -22,6 +28,10 @@ Added:
   gateway), so a consumer can round to it unconditionally.
 - The describe dispatch refuses a `currency_digits` key that is not an ISO 4217 code in capitals, or a count outside 0 to
   the currency's minor unit, as Core does. `nildatest.Payments` passes the entry on as Core does.
+- `EffectPolicy` (`"policy"`): what the business holds its customers to. Asked before every call, like money; not a
+  person's own act, so the field needs no `Secret` and its value stays readable. The SDK writes `always_ask` beside it.
+  On a `SettingField`, a `FormField` or an `Ability`. A Core before core #822 refuses a plugin that declares it at
+  install (an effect it does not know), so raise your `nilda_compat` with it.
 
 ## v0.77.0 — 2026-11-30 (an always-ask form can ask only for what a save changes)
 

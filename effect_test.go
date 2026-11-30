@@ -300,6 +300,47 @@ func TestSignInIsAPersonsOwnActOnAVisibleField(t *testing.T) {
 	}
 }
 
+// policy: what the business holds its customers to — booking terms, a privacy notice, whether it takes bookings online
+// (Core's module.EffectPolicy, the owner's 2026-11-22 rule). Saving one publishes it, but unlike publish it asks before
+// every call: the way a settings field asks a person before an assistant or a connected app changes it.
+func TestPolicyAsksBeforeEveryCallOnAVisibleField(t *testing.T) {
+	if EffectPolicy != "policy" {
+		t.Fatalf("EffectPolicy = %q", EffectPolicy)
+	}
+	if !EffectPolicy.Known() || !EffectPolicy.AlwaysAsks() {
+		t.Error("policy is unknown to the SDK or does not ask before every call")
+	}
+	if r := ruleOf(EffectPolicy); r != ruleOf(EffectMoney) || r.humanOnly {
+		t.Errorf("policy's rule = %+v, want money's (always asks, not a person's own act)", r)
+	}
+	// A settings field and a form field marshal with always_ask written beside it, no secret needed; AlwaysAsk set too
+	// is the same thing twice.
+	for _, f := range []SettingField{{Key: "terms", Effect: EffectPolicy}, {Key: "accepting", Effect: EffectPolicy, AlwaysAsk: true}} {
+		raw, err := json.Marshal(f)
+		if err != nil || !strings.Contains(string(raw), `"always_ask":true`) || !strings.Contains(string(raw), `"effect":"policy"`) {
+			t.Errorf("a policy settings field = %s, %v", raw, err)
+		}
+	}
+	if raw, err := json.Marshal(FormField{Key: "terms", Label: "Terms", Type: "textarea", Effect: EffectPolicy}); err != nil ||
+		!strings.Contains(string(raw), `"effect":"policy"`) {
+		t.Errorf("a policy form field = %s, %v", raw, err)
+	}
+	if err := checkAbilityEffects([]Ability{{Name: "set_terms", Effect: EffectPolicy}}); err != nil {
+		t.Errorf("policy on an ability refused: %v", err)
+	}
+	// What the field before it could not say: always_ask beside publish is still refused.
+	if _, err := json.Marshal(SettingField{Key: "terms", Effect: EffectPublish, AlwaysAsk: true}); err == nil {
+		t.Error("always_ask beside publish marshalled")
+	}
+	// Moving a field from policy back to publish loses the question; publish -> policy loses nothing.
+	if l := ruleOf(EffectPolicy).loses(ruleOf(EffectPublish)); strings.Join(l, ",") != "asks before every call" {
+		t.Errorf("policy -> publish loses %v", l)
+	}
+	if l := ruleOf(EffectPublish).loses(ruleOf(EffectPolicy)); len(l) != 0 {
+		t.Errorf("publish -> policy loses %v", l)
+	}
+}
+
 // A FormField declares an Effect as a SettingField does (manifest key `effect`), held to the same rules: an effect
 // Core does not know does not marshal, credential needs Secret, sign_in is allowed on a value that stays visible.
 func TestAFormFieldsEffectIsHeldToASettingFieldsRules(t *testing.T) {

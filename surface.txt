@@ -235,6 +235,7 @@ const EffectMoney
 const EffectNone
 const EffectOutboundMail
 const EffectOutward
+const EffectPolicy
 const EffectPublish
 const EffectRedirect
 const EffectRole

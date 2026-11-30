@@ -7,8 +7,9 @@ import (
 
 // Effect is WHAT A CALL DOES IN THE WORLD that its risk class cannot say: money moving, a credential, the place the
 // site's mail or money goes, paid credit spent, something deleted for good, a role handed out, mail to customers,
-// many things at once, something made public, an address outside the site reached. The class says how dangerous the
-// action is to the site's content; the effect says what a person must be asked before the assistant does it.
+// many things at once, something made public, the terms a business holds its customers to, an address outside the site
+// reached. The class says how dangerous the action is to the site's content; the effect says what a person must be
+// asked before the assistant does it.
 //
 // It is Core's one vocabulary for that (Core's module.ToolEffect, its agent-control unit A0): Core's own tools
 // declare one, and so does an ability (Ability.Effect) and a settings field (SettingField.Effect). Core holds each
@@ -48,6 +49,11 @@ const (
 	EffectBulk Effect = "bulk"
 	// EffectPublish: makes something visible to the public. The class's own preview and confirm are the question.
 	EffectPublish Effect = "publish"
+	// EffectPolicy: what the business holds its customers to — the terms they accept, the privacy notice at a form,
+	// whether it takes bookings or orders online at all (v0.78.0). Saving one publishes it, but no connector's grant
+	// answers it: asked before every call. Declare it rather than EffectPublish for such a setting; AlwaysAsk beside
+	// EffectPublish is refused. A Core before it refuses the plugin at install, as it does any effect it does not know.
+	EffectPolicy Effect = "policy"
 	// EffectOutward: fetches from or sends to an address outside the site. A build asks before running it.
 	EffectOutward Effect = "outward"
 )
@@ -64,6 +70,7 @@ type effectRule struct {
 var effectRules = map[Effect]effectRule{
 	EffectNone:            {},
 	EffectPublish:         {},
+	EffectPolicy:          {alwaysAsk: true},
 	EffectMoney:           {alwaysAsk: true},
 	EffectRedirect:        {alwaysAsk: true},
 	EffectDeletePermanent: {alwaysAsk: true},
