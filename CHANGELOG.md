@@ -8,6 +8,21 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.78.0 — unreleased (a gateway states its processor's decimal places per currency)
+
+Additive. A money fix (booking BACKLOG G4-digits): amounts are ISO 4217 minor units, and a processor may take fewer
+decimal places than ISO gives (PayPal takes HUF and TWD in whole units only), so a consumer computing a deposit could ask
+for an amount the processor refuses.
+
+Added:
+
+- `PaymentMethod.CurrencyDigits` and `PaymentOption.CurrencyDigits` (`currency_digits`): ISO code to the decimal places
+  the processor takes, 0 up to the currency's ISO 4217 minor unit. Core passes the asked currency's entry on.
+- `PaymentOption.DigitsFor(currency)`: the stated digits, or ISO 4217's when nothing was stated (an older Core or
+  gateway), so a consumer can round to it unconditionally.
+- The describe dispatch refuses a `currency_digits` key that is not an ISO 4217 code in capitals, or a count outside 0 to
+  the currency's minor unit, as Core does. `nildatest.Payments` passes the entry on as Core does.
+
 ## v0.77.0 — 2026-11-30 (an always-ask form can ask only for what a save changes)
 
 Additive. Core already reads the key (core #804): the shop's forms that move money asked before every save, including a

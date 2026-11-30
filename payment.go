@@ -202,6 +202,10 @@ type PaymentMethod struct {
 	// a card method the networks it takes ("visa", "mastercard"), a wallet its own ("apple-pay"). Empty: the method shows
 	// none. Core passes them to consumers on PaymentOption.
 	Marks []string `json:"marks,omitempty"`
+	// CurrencyDigits is how many decimal places of each currency the processor takes in a payment, where the gateway
+	// states it (paymentdigits.go): ISO 4217 code to digits, from 0 to the currency's ISO 4217 minor unit. A currency
+	// absent is taken at its ISO 4217 minor unit. Core passes the asked currency's entry on PaymentOption.
+	CurrencyDigits map[string]int `json:"currency_digits,omitempty"`
 }
 
 // PaymentOption is one method a payer can choose, as a CONSUMER sees it (Payments.Methods): the gateway's
@@ -227,6 +231,9 @@ type PaymentOption struct {
 	// Marks are the method's acceptance marks (PaymentMethod.Marks): what a shop names on CommerceEndpoints.PaymentMarks
 	// for each option its checkout offers.
 	Marks []string `json:"marks,omitempty"`
+	// CurrencyDigits is the method's PaymentMethod.CurrencyDigits for the currency the options were asked for, when the
+	// gateway states it. Read it with DigitsFor; an older Core sends none, and DigitsFor then answers ISO 4217's.
+	CurrencyDigits map[string]int `json:"currency_digits,omitempty"`
 }
 
 // PaymentSession is one payment, as Core holds it. Core fills every field; the gateway and the consumer read.
@@ -1111,6 +1118,9 @@ func validMethods(methods []PaymentMethod) error {
 			return err
 		}
 		if err := validMarks(m.Marks); err != nil {
+			return fmt.Errorf("nilda: payment.describe: method %q: %w", m.Key, err)
+		}
+		if err := validCurrencyDigits(m.CurrencyDigits); err != nil {
 			return fmt.Errorf("nilda: payment.describe: method %q: %w", m.Key, err)
 		}
 	}

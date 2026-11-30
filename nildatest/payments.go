@@ -662,7 +662,8 @@ func (p *Payments) methods(ctx context.Context, currency string) ([]nilda.Paymen
 			if takes(m, code) {
 				opts = append(opts, nilda.PaymentOption{Gateway: key, Method: m.Key, Label: m.Label,
 					Description: m.Description, Refunds: m.Refunds, Test: m.Test, Supports: nilda.SupportsOf(m),
-					CredentialTypes: m.CredentialTypes, Readers: m.Readers, Express: m.Express, Marks: m.Marks})
+					CredentialTypes: m.CredentialTypes, Readers: m.Readers, Express: m.Express, Marks: m.Marks,
+					CurrencyDigits: digitsOf(m, code)})
 			}
 		}
 	}
@@ -696,6 +697,15 @@ func (p *Payments) readiness(ctx context.Context, currency string) (nilda.Paymen
 		}
 	}
 	return out, nil
+}
+
+// digitsOf is the asked currency's entry of the method's CurrencyDigits, as Core passes it on: nil when the gateway
+// states none for it.
+func digitsOf(m nilda.PaymentMethod, currency string) map[string]int {
+	if d, ok := m.CurrencyDigits[currency]; ok {
+		return map[string]int{currency: d}
+	}
+	return nil
 }
 
 func takes(m nilda.PaymentMethod, currency string) bool {
