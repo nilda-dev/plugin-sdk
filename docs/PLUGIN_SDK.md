@@ -1784,6 +1784,18 @@ who may install plugins, until one is switched on, and then nothing. It must nam
 refuses anything else, and a report or calendar page that sets it (a report has the `{label, install}` cell above).
 The page works with or without it. An older Core ignores the key.
 
+**A settings page shows whether it works** (v0.79.0). A `settings` page may declare `"status"`: the key of one of your
+own `report` pages — `"status": "connection"` on a gateway's Settings. Core asks that report when the page opens and
+draws its answer's `status` above the form, a `nilda.ReportStatus`: `ok` (green or red), `headline` — one line, at most
+`nilda.MaxReportStatusHeadlineLen` characters ("Connected — test mode") — and, when not ok, `reason` — why and what to
+do, at most `nilda.MaxAdminNoticeLen` characters — with a link to the full report. A "Check connection" button asks the
+report again without saving, and a successful Save asks again by itself, after the plugin restarted with the new
+values. Both words are fixed sentences translated through your `translations`; never put a credential, or any part of
+one, in either. A report without a `status` makes the page say only that the plugin gave none, beside the link. Core
+refuses a `status` that is not one of your report pages, and the key on any other kind of page;
+`page.ValidateStatus(pages)` and `AdminReportResult.Validate(page)` hold both rules in your tests. An older Core ignores
+the key.
+
 **A `calendar` page is answered too** (v0.33.0). It is `"kind": "calendar"` with `"rows_page"` — the key of
 one of your own `list` pages: each event's id is a row id of that page, and its label is what the grid names
 — and `"default_view"`: `"day"`, `"week"` or `"month"` (empty is week). Its fields are filters, exactly as a

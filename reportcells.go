@@ -91,9 +91,14 @@ func (l ReportLink) Validate() error {
 	return nil
 }
 
-// Validate checks a report's link and action cells against the page that shows it, so a report Core would draw
+// Validate checks a report's status (v0.79.0) and its link and action cells against the page that shows it, so a report Core would draw
 // wrong is refused where the author can see why — in a test — rather than in the owner's panel.
 func (r AdminReportResult) Validate(page AdminPage) error {
+	if r.Status != nil {
+		if err := r.Status.Validate(); err != nil {
+			return err
+		}
+	}
 	declared := map[string]bool{}
 	for _, a := range page.Actions {
 		declared[a.Key] = true

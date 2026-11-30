@@ -568,6 +568,7 @@ const MaxPriceGroupLength
 const MaxPrivacyRecords
 const MaxRecommendationWhy
 const MaxRecommendations
+const MaxReportStatusHeadlineLen
 const MaxRewardCreditMinor
 const MaxRewardReason
 const MaxRowStateColumns
@@ -1067,12 +1068,14 @@ field AdminPage.Permission string json:permission
 field AdminPage.RowState *ListRowState json:row_state
 field AdminPage.RowsPage string json:rows_page
 field AdminPage.Search []string json:search
+field AdminPage.Status string json:status
 field AdminPage.Table string json:table
 field AdminReportRequest.Page string json:page
 field AdminReportRequest.Params map[string]string json:params
 field AdminReportResult.Columns []ListColumn json:columns
 field AdminReportResult.Notice string json:notice
 field AdminReportResult.Rows []map[string]any json:rows
+field AdminReportResult.Status *ReportStatus json:status
 field AdminReportResult.Summary map[string]any json:summary
 field Agent.Operator string json:operator
 field Agent.Tier AgentTier json:tier
@@ -2214,6 +2217,9 @@ field ReportMetric.CurrencyKey string json:currency_key
 field ReportMetric.Format string json:format
 field ReportMetric.Key string json:key
 field ReportMetric.Label string json:label
+field ReportStatus.Headline string json:headline
+field ReportStatus.OK bool json:ok
+field ReportStatus.Reason string json:reason
 field RewardCreditRequest.AmountMinor int64 json:amount_minor
 field RewardCreditRequest.Currency string json:currency
 field RewardCreditRequest.CustomerUserID string json:customer_user_id
@@ -3426,6 +3432,7 @@ method (AddressResolveAnswer) Validate() (error)
 method (AddressResolveRequest) Validate() (error)
 method (AddressSuggestAnswer) ValidateFor(AddressSuggestRequest) (error)
 method (AddressSuggestRequest) Validate() (error)
+method (AdminPage) ValidateStatus([]AdminPage) (error)
 method (AdminReportResult) Validate(AdminPage) (error)
 method (AttributeDescription) Validate() (error)
 method (AttributeField) CheckValue(json.RawMessage, time.Time) (error)
@@ -3537,6 +3544,7 @@ method (RatesRequest) Validate() (error)
 method (RatesResult) Validate() (error)
 method (Recommendation) Target() (string)
 method (ReportLink) Validate() (error)
+method (ReportStatus) Validate() (error)
 method (RewardCreditRequest) Validate() (error)
 method (RewardDiscountRequest) Validate() (error)
 method (RewardIssuedAnswer) Validate() (error)
@@ -3894,6 +3902,7 @@ type RefundRefusal
 type RenderAssetsRequest
 type ReportLink
 type ReportMetric
+type ReportStatus
 type RewardCreditRequest
 type RewardDiscountRequest
 type RewardIssued

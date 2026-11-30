@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 )
 
 // A PLUGIN'S OWN CORNER OF THE ADMIN.
@@ -176,6 +177,13 @@ type AdminPage struct {
 	// that sets it (a report has the Install cell). An older Core ignores the key. Advice on the page, never a gate:
 	// the page works whether or not the recommendation is met.
 	Install string `json:"install,omitempty"`
+	// Status (v0.79.0), on a "settings" page, is the key of one of YOUR "report" pages whose answer says whether what
+	// this page configures works — a gateway's connection. Core asks that report when the page opens and draws its
+	// AdminReportResult.Status above the form: green with its headline ("Connected — test mode"), or red with the reason
+	// and a link to the full report. A "Check connection" button asks again without saving, and a successful Save asks
+	// again by itself. Core refuses a value that is not a report page of your manifest, and the key on any other kind
+	// of page; AdminPage.ValidateStatus holds the same rule in your tests. An older Core ignores the key.
+	Status string `json:"status,omitempty"`
 	// Permission is the key of one of your manifest's `permissions` a person needs to OPEN this page (v0.70.0,
 	// permissions.go). Empty: only those who may configure the whole plugin. A list page's row and bulk actions and
 	// its form's save each name their own; a settings page's permission also saves it.
@@ -704,6 +712,65 @@ type AdminReportResult struct {
 	// sentence, translated through your manifest's translations like a label; at most MaxAdminNoticeLen characters.
 	// From v0.50.0.
 	Notice string `json:"notice,omitempty"`
+	// Status (v0.79.0) is the report's one-line answer to "does this work", for a settings page that names this
+	// report as its own Status (AdminPage.Status): Core draws it above that page's form. Nil: the settings page says
+	// only that the plugin gave no status, with the link to this report.
+	Status *ReportStatus `json:"status,omitempty"`
+}
+
+// ReportStatus is a report's one-line answer to "does this work" (v0.79.0) — the line a settings page whose Status names
+// the report draws above its form. OK is drawn green, not OK red with Reason under it. Headline and Reason are FIXED
+// sentences translated through your manifest's translations like a label; what a provider said in its own words goes in
+// the report's rows, not here. Never put a credential, or any part of one, in either.
+type ReportStatus struct {
+	OK bool `json:"ok"`
+	// Headline is the line itself: "Connected — test mode", "Not connected". One line, at most
+	// MaxReportStatusHeadlineLen characters.
+	Headline string `json:"headline"`
+	// Reason says, when OK is false, why and what to do: "No key is set. Paste your restricted key below." At most
+	// MaxAdminNoticeLen characters. Only a status that is not OK has one.
+	Reason string `json:"reason,omitempty"`
+}
+
+// MaxReportStatusHeadlineLen bounds ReportStatus.Headline, as a label is bounded.
+const MaxReportStatusHeadlineLen = MaxManifestLabelLen
+
+// Validate checks the status as Core draws it: a headline on one line within its bound, and a reason within its own,
+// on a status that is not OK.
+func (s ReportStatus) Validate() error {
+	if strings.TrimSpace(s.Headline) == "" {
+		return fmt.Errorf("nilda: a report status needs a headline — it is the line the owner reads above the settings")
+	}
+	if strings.ContainsAny(s.Headline, "\r\n") {
+		return fmt.Errorf("nilda: a report status's headline is one line")
+	}
+	if n := len([]rune(s.Headline)); n > MaxReportStatusHeadlineLen {
+		return fmt.Errorf("nilda: a report status's headline is %d characters, longer than %d", n, MaxReportStatusHeadlineLen)
+	}
+	if s.Reason != "" && s.OK {
+		return fmt.Errorf("nilda: only a status that is not OK has a reason")
+	}
+	if n := len([]rune(s.Reason)); n > MaxAdminNoticeLen {
+		return fmt.Errorf("nilda: a report status's reason is %d characters, longer than %d", n, MaxAdminNoticeLen)
+	}
+	return nil
+}
+
+// ValidateStatus checks the page's Status against the pages of the same manifest, as Core does at install: only a
+// settings page names one, and it names a report page among pages. A page with no Status passes.
+func (p AdminPage) ValidateStatus(pages []AdminPage) error {
+	if p.Status == "" {
+		return nil
+	}
+	if p.Kind != AdminPageSettings {
+		return fmt.Errorf("nilda: page %q: only a settings page has a status report — a %s page shows its own answer", p.Key, p.Kind)
+	}
+	for _, other := range pages {
+		if other.Key == p.Status && other.Kind == AdminPageReport {
+			return nil
+		}
+	}
+	return fmt.Errorf("nilda: page %q: its status %q is not a report page of this manifest", p.Key, p.Status)
 }
 
 // MaxAdminNoticeLen bounds AdminReportResult.Notice: Core cuts a longer one.
