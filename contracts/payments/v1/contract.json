@@ -169,6 +169,12 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "currency_digits": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer"
+                  }
                 }
               },
               "required": [
