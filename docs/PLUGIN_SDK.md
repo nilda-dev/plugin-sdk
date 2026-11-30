@@ -1889,6 +1889,12 @@ at most `nilda.MaxManifestLabelLen` characters and `confirm` at most `nilda.MaxM
 control, invisible or direction-changing character; `PageForm.Validate` says so in your test, and a `PageForm` that
 breaks it does not marshal. An older Core ignores both keys and draws a plain Save.
 
+**An always-ask form can ask only for what a save changes** (`ask`, v0.77.0). A form that sets `"always_ask": true` asks
+before every save. `"ask": "changed_fields"` (the one value, `nilda.AskChangedFields`; only beside `always_ask`) narrows
+that: the form asks only when a field the save changes declares an effect that asks, and a field that declares none counts
+as money. A mail-only tick you marked `"none"` then saves unasked. Leave `ask` out and nothing changes. `PageForm.Validate`
+refuses any other value, and `ask` on a form without `always_ask`. An older Core ignores the key and asks before every save.
+
 What the assistant's save means for your hook:
 
 - **It sends the fields it changes; Core fills in the rest** with the values your load answers, so your save still

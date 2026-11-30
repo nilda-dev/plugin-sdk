@@ -8,6 +8,19 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.77.0 — unreleased (an always-ask form can ask only for what a save changes)
+
+Additive. Core already reads the key (core #804): the shop's forms that move money asked before every save, including a
+save that only flips a mail tick.
+
+Added:
+
+- `PageForm.Ask` (`ask`) and `AskChangedFields` (`"changed_fields"`, the one value): narrows `always_ask` so the form asks
+  only when a field the save changes declares an effect that asks (a field that declares none counts as money). Empty asks
+  before every save, as before. An older Core ignores the key and asks before every save, the stricter reading.
+- `PageForm.Validate` refuses any other value of `ask`, and `ask` on a form without `always_ask`, as Core's `validateForm`
+  does; `MarshalJSON` therefore cannot write either.
+
 ## v0.76.0 — 2026-11-27 (a money form names its button and asks before it saves)
 
 Additive. Core already reads both keys (core #709, SH-I7): a plugin form had one generic Save, and on a refund form

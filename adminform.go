@@ -81,17 +81,34 @@ type PageForm struct {
 	// AlwaysAsk makes the assistant ask the person before every save of this form, whatever a connector was granted
 	// (v0.41.0) — for a form that moves money, such as one that issues a gift card.
 	AlwaysAsk bool `json:"always_ask,omitempty"`
+	// Ask narrows AlwaysAsk by the form's own word (v0.77.0): AskChangedFields asks only when a field the save changes has
+	// an effect that asks — a field that declares none counts as money — so a mail-only tick its author marked "none"
+	// saves unasked. Empty (the default) asks before every save, whatever the fields' effects say. Valid only beside
+	// AlwaysAsk (Validate). An older Core ignores the key and asks before every save, the stricter reading.
+	Ask string `json:"ask,omitempty"`
 	// Permission is the key of one of your manifest's `permissions` a person needs to SAVE this form (v0.70.0);
 	// opening it is the page's. Empty: only those who may configure the whole plugin.
 	Permission string `json:"permission,omitempty"`
 }
 
-// Validate reports whether Core accepts the form's SaveLabel and Confirm (v0.76.0): Core's validateForm holds the first
-// to a label's bound (MaxManifestLabelLen) and the second to a help text's (MaxManifestHelpLen), both in characters, and
-// refuses either when it holds a control, invisible or direction-changing character — what the owner reads before money
-// moves must be what its bytes say. It checks those two and nothing else, so a form that sets neither always passes.
+// AskChangedFields is the one value Ask takes: ask only for the fields a save changes (v0.77.0).
+const AskChangedFields = "changed_fields"
+
+// Validate reports whether Core accepts the form's SaveLabel and Confirm (v0.76.0) and Ask (v0.77.0): Core's validateForm
+// holds the first to a label's bound (MaxManifestLabelLen) and the second to a help text's (MaxManifestHelpLen), both in
+// characters, and refuses either when it holds a control, invisible or direction-changing character — what the owner reads before money
+// moves must be what its bytes say. Core refuses an Ask that is not AskChangedFields, and one on a form without
+// AlwaysAsk. It checks those three and nothing else, so a form that sets none of them always passes.
 // MarshalJSON calls it, so a plugin.json written from Go cannot carry a value Core refuses at install.
 func (f PageForm) Validate() error {
+	switch {
+	case f.Ask == "":
+	case f.Ask != AskChangedFields:
+		return fmt.Errorf("nilda: form ask %q is not how a form asks; the one choice is %q (leave it out to ask before every save)",
+			f.Ask, AskChangedFields)
+	case !f.AlwaysAsk:
+		return fmt.Errorf("nilda: form ask narrows always_ask, which this form does not set")
+	}
 	for _, w := range []struct {
 		key, v string
 		max    int
