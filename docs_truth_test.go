@@ -983,8 +983,9 @@ func TestTheAssistantTypesNoSecretIntoAForm(t *testing.T) {
 	flat := strings.Join(strings.Fields(coreSource(t, "internal", "plugin", "admintools.go")), " ")
 	for _, want := range []string{
 		// formSecretGiven became formPersonsField (Core main of 2026-11-24), which also names a sign_in field; the secret rule is
-		// the same: first, naming the field and the screen, a repeater row's included.
-		"switch field, act := formPersonsField(form.Fields, in.Values); act { case module.EffectCredential: return man, page, form, module.PersonsCredential(field, pluginPageScreen(man.Key, page.Key))",
+		// the same: first, naming the field and the screen, a repeater row's included. (Core f31e481659 added the new row's
+		// asking starting values as a fourth result, nil on this refusal; the rule did not move.)
+		"switch field, act := formPersonsField(form.Fields, in.Values); act { case module.EffectCredential: return man, page, form, nil, module.PersonsCredential(field, pluginPageScreen(man.Key, page.Key))",
 		"case f.Secret: if typed, isText := v.(string); !isText || strings.TrimSpace(typed) != \"\" { return f.Key, module.EffectCredential }",
 		"if inner, act := formPersonsField(f.Fields, row); inner != \"\" { return f.Key + \".\" + inner, act",
 	} {
