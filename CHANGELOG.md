@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.77.0 — unreleased (an always-ask form can ask only for what a save changes)
+## v0.77.0 — 2026-11-30 (an always-ask form can ask only for what a save changes)
 
 Additive. Core already reads the key (core #804): the shop's forms that move money asked before every save, including a
 save that only flips a mail tick.
