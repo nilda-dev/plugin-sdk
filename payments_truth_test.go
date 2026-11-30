@@ -261,14 +261,16 @@ func TestThePaymentNumbersInTheGuideAreCores(t *testing.T) {
 	}
 }
 
-// "This site", as PAYMENTS.md defines it for return addresses: the owner's site.base_url, else APP_BASE_URL —
-// while GET /site answers base_url from the setting alone. Each half read where Core does it.
+// "This site", as PAYMENTS.md defines it for return addresses: the owner's site.base_url, else APP_BASE_URL — and
+// GET /site answers base_url by the same rule (Core's 6e50d3580b: a Cloud site has no setting, so the shop plugin read
+// "no address" and turned card payment off). Each half read where Core does it.
 func TestTheSiteThePaymentsAreHeldToIsCores(t *testing.T) {
 	flat := func(parts ...string) string {
 		return strings.Join(strings.Fields(corePaymentsSource(t, parts...)), " ")
 	}
 	service := flat("internal", "payments", "service.go")
 	main := flat("cmd", "server", "main.go")
+	// GET /site's address is the setting, else APP_BASE_URL as the operator set it: stable.WithAppBaseURL wraps the settings.
 	// stable.NewService also takes the translation service now (Core's 96aee2586, 2026-10-27: the D-49 shared values
 	// became a NewService parameter); the site the REST API answers from is stable.SiteSource over the settings (Core's
 	// #320 moved the adapter out of cmd/server).
@@ -277,10 +279,11 @@ func TestTheSiteThePaymentsAreHeldToIsCores(t *testing.T) {
 		"payments: then APP_BASE_URL":            {service, "return s.appURL }"},
 		"main.go: the setting is site.base_url":  {main, "SiteURL: a.settingsSvc.SiteBaseURL"},
 		"main.go: the fallback is the env":       {main, "AppBaseURL: a.cfg.AppBaseURL"},
-		"main.go: GET /site reads the setting":   {main, "stable.SiteSource(a.settingsSvc, a.cfg.I18NDefault)"},
+		"main.go: GET /site reads the setting":   {main, "stable.SiteSource(stable.WithAppBaseURL(a.settingsSvc, a.cfg.ConfiguredAppBaseURL()), a.cfg.I18NDefault)"},
+		"stable: the fallback is the app's own":  {flat("internal", "api", "stable", "site.go"), `if key == keySiteBaseURL && strings.TrimSpace(v) == "" { return a.app }`},
 		"stable: the source reads the settings":  {flat("internal", "api", "stable", "site.go"), "return func(ctx context.Context) Site { return SiteFromSettings(ctx, settings, locale) }"},
-		"stable: it reads site.base_url":         {flat("internal", "api", "stable", "site.go"), `BaseURL: settings.GetString(ctx, "site.base_url"),`},
-		"main.go: the REST API is built from it": {main, "stableAPI := stable.NewService(a.store, stable.SiteSource(a.settingsSvc, a.cfg.I18NDefault), a.translationSvc, a.log)"},
+		"stable: it reads site.base_url":         {flat("internal", "api", "stable", "site.go"), "BaseURL: strings.TrimSpace(settings.GetString(ctx, keySiteBaseURL)),"},
+		"main.go: the REST API is built from it": {main, "stableAPI := stable.NewService(a.store, stable.SiteSource(stable.WithAppBaseURL(a.settingsSvc, a.cfg.ConfiguredAppBaseURL()), a.cfg.I18NDefault), a.translationSvc, a.log)"},
 		"main.go: that is the REST API's":        {main, "a.srv.Mount(rest.PathV1, stable.NewHandlers(stableAPI,"},
 		"settings: SiteBaseURL's key":            {flat("internal", "settings", "browser.go"), `const keySiteBaseURL = "site.base_url"`},
 		"stable: the field is base_url":          {flat("internal", "api", "stable", "contract.go"), "BaseURL string `json:\"base_url\"`"},
@@ -292,7 +295,7 @@ func TestTheSiteThePaymentsAreHeldToIsCores(t *testing.T) {
 	doc := strings.Join(strings.Fields(readText(t, "docs/PAYMENTS.md")), " ")
 	for _, want := range []string{
 		"the owner's Settings → General address (`site.base_url`), or the server's `APP_BASE_URL` when none is set",
-		"`GET /site` answers `base_url` from the setting alone",
+		"`GET /site` answers `base_url` by the same rule",
 	} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("PAYMENTS.md does not say %q", want)
