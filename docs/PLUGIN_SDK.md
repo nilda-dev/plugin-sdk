@@ -1086,6 +1086,7 @@ writes it) and `SettingField.Effect` to one of `nilda.Effects()`:
 | `EffectRole` | hands somebody powers: a role, an invite, who may sign in | yes |
 | `EffectOutboundMail` | mail to customers or visitors | yes |
 | `EffectBulk` | many items in one call | yes |
+| `EffectPolicy` | what the business holds its customers to: the terms they accept, a privacy notice, whether it takes bookings or orders online at all (v0.78.0; a Core before it refuses the plugin at install) | yes |
 | `EffectSpend` | spends the owner's AI credit or a paid provider (a build asks before running it) | no |
 | `EffectOutward` | fetches from or sends to an address outside the site (a build asks before running it) | no |
 | `EffectPublish` | makes something visible to the public (the class's own preview is the question) | no |
