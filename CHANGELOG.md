@@ -8,6 +8,23 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.79.0 — unreleased (a settings page shows whether it works)
+
+Additive. A gateway's Settings showed fixed text: whether the key just saved works was on a separate report page the
+owner had to find, and nothing said so after a Save.
+
+Added:
+
+- `AdminPage.Status` (`status`): on a settings page, the key of one of the plugin's own report pages. Core asks that
+  report when the page opens, after a successful Save, and on a "Check connection" button, and draws its status above
+  the form. An older Core ignores the key.
+- `AdminReportResult.Status` (`status`) and `ReportStatus` (`ok`, `headline`, `reason`): the report's one-line answer,
+  green or red, with a reason when not ok. `MaxReportStatusHeadlineLen` (120) bounds the headline; the reason is held to
+  `MaxAdminNoticeLen` (300).
+- `ReportStatus.Validate`, and `AdminReportResult.Validate(page)` now checks the status too.
+- `AdminPage.ValidateStatus(pages)`: Core's install rule — only a settings page names a status, and it names a report
+  page of the same manifest.
+
 ## v0.78.0 — 2026-11-30 (a gateway's decimal places per currency; a settings field can ask before an assistant changes it)
 
 Additive. Two changes.
