@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.78.0 — unreleased (a gateway's decimal places per currency; a settings field can ask before an assistant changes it)
+## v0.78.0 — 2026-11-30 (a gateway's decimal places per currency; a settings field can ask before an assistant changes it)
 
 Additive. Two changes.
 
