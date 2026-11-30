@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.79.0 — unreleased (a settings page shows whether it works)
+## v0.79.0 — 2026-11-30 (a settings page shows whether it works)
 
 Additive. A gateway's Settings showed fixed text: whether the key just saved works was on a separate report page the
 owner had to find, and nothing said so after a Save.
