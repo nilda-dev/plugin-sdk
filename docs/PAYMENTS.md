@@ -687,7 +687,7 @@ if session.Status == nilda.PaymentRedirected {
 - **"This site" is the site's public address**: the owner's Settings → General address (`site.base_url`), or
   the server's `APP_BASE_URL` when none is set. `GET /site` answers `base_url` by the same rule, so a Cloud
   site (which has `APP_BASE_URL` and no setting) is not told it has no address; a consumer that builds its
-  return address from it offers no online payment only when the site has neither, and says why, rather than
+  return address from it offers no online payment only when the site has neither the setting nor an `APP_BASE_URL` the operator set, and says why, rather than
   offering methods Core will refuse. When neither is a readable `http(s)://host`
   address, Core refuses the payment (422, "this site has no public address") rather than check nothing.
 
