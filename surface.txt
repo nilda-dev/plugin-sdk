@@ -1360,6 +1360,7 @@ field CommerceProduct.Plans []CommercePlan json:plans
 field CommerceProduct.PreOrder *CommercePreOrder json:pre_order
 field CommerceProduct.Price string json:price
 field CommerceProduct.PriceFrom bool json:price_from
+field CommerceProduct.PriceNote string json:price_note
 field CommerceProduct.Rating float64 json:rating
 field CommerceProduct.RatingCount int json:rating_count
 field CommerceProduct.RelatedIDs []string json:related_ids
@@ -1392,6 +1393,7 @@ field CommerceSearchHit.InStock bool json:in_stock
 field CommerceSearchHit.OldPrice string json:old_price
 field CommerceSearchHit.Price string json:price
 field CommerceSearchHit.PriceFrom bool json:price_from
+field CommerceSearchHit.PriceNote string json:price_note
 field CommerceSearchHit.Title string json:title
 field CommerceSearchHit.URL string json:url
 field CommerceSearchHit.UnitPrice string json:unit_price

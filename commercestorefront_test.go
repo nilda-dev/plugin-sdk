@@ -23,7 +23,7 @@ func mug() CommerceProduct {
 	}
 	return CommerceProduct{
 		ID: "mug", Title: "Mug", Price: "€19.90", PriceFrom: true, UnitPrice: "€19.90 / item", StockNote: "Only 3 left",
-		InStock: true,
+		PriceNote: "incl. VAT, plus delivery", InStock: true,
 		Variations: []CommerceVariation{
 			{Name: "Colour", Key: "colour", Options: []string{"Black", "White"}},
 			{Name: "Size", Key: "size", Options: []string{"M", "L"}},
@@ -57,7 +57,7 @@ func TestAProductsStorefrontFieldsHoldTheirRules(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a product within every rule was refused: %v", err)
 	}
-	for _, want := range []string{`"price_from":true`, `"unit_price":"€19.90 / item"`, `"stock_note":"Only 3 left"`,
+	for _, want := range []string{`"price_from":true`, `"unit_price":"€19.90 / item"`, `"stock_note":"Only 3 left"`, `"price_note":"incl. VAT, plus delivery"`,
 		`"choices":[{"selection":{"colour":"Black","size":"M"},"sku":"MUG-BM","price":"€19.90","old_price":"€25.00","unit_price":"€19.90 / item","in_stock":true,"stock_note":"Only 2 left","media_id":"0b8c7c3e-6a0e-4d3e-9a64-2f8a1f6a9c11","facts":{`,
 		`"facts":{"amount":"19.90","currency":"EUR","availability":"InStock","condition":"NewCondition","gtin":"96385074","mpn":"MUG-1","brand":"Kiln Co"}`} {
 		if !strings.Contains(got, want) {
@@ -70,6 +70,8 @@ func TestAProductsStorefrontFieldsHoldTheirRules(t *testing.T) {
 		"a unit price on two lines":        func(p *CommerceProduct) { p.UnitPrice = "€19.90\n/ item" },
 		"a stock note past 200":            func(p *CommerceProduct) { p.StockNote = strings.Repeat("é", MaxCommerceNote+1) },
 		"a bidi override in a stock note":  func(p *CommerceProduct) { p.StockNote = "Only \u202e3 left" },
+		"a price note on two lines":        func(p *CommerceProduct) { p.PriceNote = "incl. VAT\nplus delivery" },
+		"a price note past 200":            func(p *CommerceProduct) { p.PriceNote = strings.Repeat("v", MaxCommerceNote+1) },
 		"choices with no variations":       func(p *CommerceProduct) { p.Variations = nil },
 		"a choice missing an axis":         func(p *CommerceProduct) { delete(p.Choices[0].Selection, "size") },
 		"a choice naming no axis":          func(p *CommerceProduct) { p.Choices[0].Selection["material"] = "Clay" },

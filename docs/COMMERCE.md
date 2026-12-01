@@ -183,8 +183,12 @@ Core prints its own "From" before it, translated. Set it only beside a `Price`.
 **`UnitPrice`** (`"€12.40 / kg"`, formatted by you) is drawn beside every price Core draws for the product — a tile, the
 product page, a search hit, a choice. Where EU Directive 98/6/EC asks for it (goods sold by weight, volume or length) it is
 the shop's legal duty to send it. **`StockNote`** (`"Only 3 left"`) is your words, sent only when the merchant switched the
-line on; Core draws it under the price and still learns no count. Each is one plain line of at most `MaxCommerceNote`
-(200) characters.
+line on; Core draws it under the price and still learns no count. **`PriceNote`** (v0.81.0; `"incl. VAT, plus delivery"`,
+`"zzgl. MwSt., zzgl. Versand"`, in the call's language) is what the price says about tax and delivery, drawn beside every
+price Core draws for the product — a tile, the product page, a related or upsell tile, a search hit
+(`CommerceSearchHit.PriceNote`). Germany's PAngV § 3 and Austria's ECG § 5(2) ask for it beside every consumer price, not
+only the product page's; what it says is the shop's (and its merchant's) duty, Core never reads it. Each is one plain line
+of at most `MaxCommerceNote` (200) characters.
 
 ### Choices: the product page follows the shopper (`Choices`)
 

@@ -2627,7 +2627,8 @@ default: send a record only when you hold one, for the words you are answering �
 
 **And what the storefront draws beyond a tile (v0.58.0, commerce plan 1C; [COMMERCE.md](COMMERCE.md) §8).** All optional,
 all checked by `CommerceProduct.Validate` before a product leaves your plugin: `PriceFrom` (Core prints "From" before
-`Price`), `UnitPrice` (`"€12.40 / kg"`, beside every price Core draws), `StockNote` (`"Only 3 left"`), `Choices` — every
+`Price`), `UnitPrice` (`"€12.40 / kg"`, beside every price Core draws), `PriceNote` (v0.81.0, `"incl. VAT, plus delivery"`, beside
+every price Core draws), `StockNote` (`"Only 3 left"`), `Choices` — every
 combination of `Variations` as a `nilda.CommerceChoice` (its `Selection`, SKU, prices, stock, photo and facts; at most
 `nilda.MaxCommerceChoices`), for the product page to follow the shopper's choice — and `Facts`, a `nilda.CommerceFacts` of
 machine values Core writes into the page's structured data and never draws: a decimal `Amount` and its ISO 4217

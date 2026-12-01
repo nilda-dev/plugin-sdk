@@ -55,6 +55,9 @@ type CommerceSearchHit struct {
 	OldPrice  string `json:"old_price,omitempty"`
 	PriceFrom bool   `json:"price_from,omitempty"`
 	UnitPrice string `json:"unit_price,omitempty"`
+	// PriceNote is the product's CommerceProduct.PriceNote ("incl. VAT, plus delivery"), drawn beside the hit's price
+	// (v0.81.0); one plain line of at most MaxCommerceNote characters.
+	PriceNote string `json:"price_note,omitempty"`
 	// Badge is the product's own word, as CommerceProduct.Badge ("Sale", "Sold out").
 	Badge   string `json:"badge,omitempty"`
 	InStock bool   `json:"in_stock,omitempty"`
@@ -95,6 +98,9 @@ func (a CommerceSearchAnswer) Validate() error {
 		}
 		if !strings.HasPrefix(h.URL, "/") && !strings.HasPrefix(h.URL, "https://") || strings.HasPrefix(h.URL, "//") {
 			return fmt.Errorf("nilda: the search hit %q needs a page on this site (a rooted path or https), not %q", h.ID, h.URL)
+		}
+		if !commerceLine(h.PriceNote, MaxCommerceNote) {
+			return fmt.Errorf("nilda: the search hit %q's price_note is not one plain line of at most %d characters", h.ID, MaxCommerceNote)
 		}
 	}
 	return nil

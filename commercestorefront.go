@@ -31,7 +31,7 @@ import (
 // whose page asks its question and lets the add-to-cart answer it (Core draws no live update and says so).
 const MaxCommerceChoices = 250
 
-// MaxCommerceNote bounds a short formatted line the storefront draws beside a price — UnitPrice, StockNote, a choice's
+// MaxCommerceNote bounds a short formatted line the storefront draws beside a price — UnitPrice, StockNote, PriceNote, a choice's
 // Price and OldPrice — in characters: the same 200 Core trims an Extra value to.
 const MaxCommerceNote = 200
 
@@ -256,7 +256,7 @@ func planPrices(pl CommercePlan, price, old, unit, later string) error {
 }
 
 // Validate holds a product's storefront fields to what Core can draw and a search engine will read: PriceFrom only
-// beside a Price; UnitPrice and StockNote one plain line of at most MaxCommerceNote characters; Facts by
+// beside a Price; UnitPrice, StockNote and PriceNote one plain line of at most MaxCommerceNote characters; Facts by
 // CommerceFacts.Validate; and at most MaxCommerceChoices Choices, only on a product with Variations, each a complete
 // and distinct Selection of them, each SKU distinct, in the product's one currency; at most MaxCommercePlans Plans, none
 // on a pre-order, each with a distinct id, a name, a rhythm, terms SubscriptionCycles.Validate takes and a price (a later
@@ -270,8 +270,9 @@ func (p CommerceProduct) Validate() error {
 	if p.PriceFrom && strings.TrimSpace(p.Price) == "" {
 		return fail("price_from says its price is the lowest of several, and it has no price")
 	}
-	if !commerceLine(p.UnitPrice, MaxCommerceNote) || !commerceLine(p.StockNote, MaxCommerceNote) {
-		return fail("unit_price and stock_note are one plain line of at most %d characters each", MaxCommerceNote)
+	if !commerceLine(p.UnitPrice, MaxCommerceNote) || !commerceLine(p.StockNote, MaxCommerceNote) ||
+		!commerceLine(p.PriceNote, MaxCommerceNote) {
+		return fail("unit_price, stock_note and price_note are one plain line of at most %d characters each", MaxCommerceNote)
 	}
 	currency := ""
 	if p.Facts != nil {

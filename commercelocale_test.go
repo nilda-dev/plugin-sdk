@@ -68,7 +68,8 @@ func TestTheCommerceHooksCarryThePagesLanguage(t *testing.T) {
 // A SEARCH ANSWER IS HELD TO WHAT THE BOX DRAWS.
 func TestASearchAnswerIsBounded(t *testing.T) {
 	ok := CommerceSearchAnswer{Query: "candel", Corrected: "candle", Suggestions: []string{"candle holder"},
-		Products: []CommerceSearchHit{{ID: "C1", Title: "Candle", URL: "/product/candle", Price: "€5.00"}}}
+		Products: []CommerceSearchHit{{ID: "C1", Title: "Candle", URL: "/product/candle", Price: "€5.00",
+			PriceNote: "incl. VAT, plus delivery"}}}
 	if err := ok.Validate(); err != nil {
 		t.Fatalf("a good answer refused: %v", err)
 	}
@@ -79,6 +80,10 @@ func TestASearchAnswerIsBounded(t *testing.T) {
 		"another site":      {Query: "b", Products: []CommerceSearchHit{{ID: "x", Title: "X", URL: "//evil.example/x"}}},
 		"no title":          {Query: "b", Products: []CommerceSearchHit{{ID: "x", URL: "/x"}}},
 		"too many":          {Query: "b", Suggestions: strings.Fields("a b2 c d e f g h i")},
+		"a price note on two lines": {Query: "b", Products: []CommerceSearchHit{{ID: "x", Title: "X", URL: "/x",
+			PriceNote: "incl. VAT\nplus delivery"}}},
+		"a price note past 200": {Query: "b", Products: []CommerceSearchHit{{ID: "x", Title: "X", URL: "/x",
+			PriceNote: strings.Repeat("v", MaxCommerceNote+1)}}},
 	} {
 		if bad.Validate() == nil {
 			t.Errorf("%s: accepted", name)
