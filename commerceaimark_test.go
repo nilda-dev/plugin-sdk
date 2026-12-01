@@ -32,6 +32,18 @@ func TestAProductCarriesTheAIRecordOfItsWords(t *testing.T) {
 		t.Errorf("a record with no model did not travel as one (err %v):\n%s", err, got)
 	}
 
+	// A record that does not know when: valid, and the time is left off the wire rather than written as the year 1 —
+	// Core's own record (aiprovenance.Record) keeps "at" omitzero.
+	undated := mug()
+	undated.AIGenerated = &CommerceAIRecord{Capability: "commerce.product_write", Model: "claude-x"}
+	got, err = dispatchShop(t, oneProductShop{p: undated}, HookCommerceProduct, `{"id":"mug"}`)
+	if err != nil {
+		t.Fatalf("a record with no time was refused: %v", err)
+	}
+	if !strings.Contains(got, `"ai_generated":{"capability":"commerce.product_write","model":"claude-x"}`) || strings.Contains(got, "0001-01-01") {
+		t.Errorf("a record with no time did not travel without its time:\n%s", got)
+	}
+
 	// A person's words: nil, and nothing on the wire — what an older plugin sends, so an older Core and a newer one
 	// read the same unmarked product.
 	got, err = dispatchShop(t, oneProductShop{p: mug()}, HookCommerceProduct, `{"id":"mug"}`)
@@ -53,7 +65,6 @@ func TestAProductCarriesTheAIRecordOfItsWords(t *testing.T) {
 		"a bidi override in a model": func(r *CommerceAIRecord) {
 			r.Model = "claude\u202ex"
 		},
-		"no time": func(r *CommerceAIRecord) { r.At = time.Time{} },
 	}
 	for name, breakIt := range bad {
 		p := mug()

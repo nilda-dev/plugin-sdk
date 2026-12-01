@@ -260,7 +260,7 @@ draws the mark from it, in the form it already uses for its own AI-written pages
 |---|---|
 | `capability` | what wrote the words, as your record holds it: printable ASCII, no space, 1 to `MaxCommerceAICapability` (64) characters |
 | `model` | the model, when known; one plain line of at most `MaxCommerceAIModel` (128) characters, or empty |
-| `at` | when the words were written (RFC 3339 on the wire); required |
+| `at` | when the words were written (RFC 3339 on the wire), when known; the zero time is left off the wire, never sent as the year 1 |
 
 Nil is a person's words and the default. The record goes with the words answered: a translation answered in the query's
 `Locale` carries its own record, and words a person has since rewritten carry none.

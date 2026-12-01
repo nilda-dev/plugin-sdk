@@ -25,7 +25,8 @@ const (
 
 // CommerceAIRecord says the words a product is drawn with — its title, excerpt and description, in the language they
 // were answered in — were written by the site's assistant, not by a person. It is the same record Core keeps for its
-// own AI-written content: which capability wrote them, the model when it is known, and when.
+// own AI-written content (Core's aiprovenance.Record, the same keys): which capability wrote them, the model when it
+// is known, and when, when that is known.
 //
 // A CommerceProduct carries it as AIGenerated, and NIL MEANS A PERSON'S WORDS: there is nothing to mark. Send it only
 // when you hold the record; never invent one, and never send one for words a person has since rewritten — the record
@@ -38,8 +39,9 @@ type CommerceAIRecord struct {
 	// Model is the AI model that wrote them, when your record knows it ("" when it does not) — one plain line of at
 	// most MaxCommerceAIModel characters.
 	Model string `json:"model,omitempty"`
-	// At is when they were written. Required: a mark with no time says less than the law asks for.
-	At time.Time `json:"at"`
+	// At is when they were written, when your record knows it. The zero time is "not known" and is LEFT OFF THE WIRE —
+	// never sent as the year 1 — exactly as Core writes its own record.
+	At time.Time `json:"at,omitzero"`
 }
 
 // Validate checks a record before a product carrying it leaves your plugin; CommerceProduct.Validate calls it.
@@ -54,9 +56,6 @@ func (r CommerceAIRecord) Validate() error {
 	}
 	if !commerceLine(r.Model, MaxCommerceAIModel) || (r.Model != "" && strings.TrimSpace(r.Model) != r.Model) {
 		return fmt.Errorf("model is one plain line of at most %d characters, with no space around it", MaxCommerceAIModel)
-	}
-	if r.At.IsZero() {
-		return fmt.Errorf("at is when the words were written, and it is missing")
 	}
 	return nil
 }

@@ -2618,7 +2618,8 @@ told before paying. Set `InStock` too: a pre-order is bought whatever the stock.
 AI system generated be marked as such, machine-readably. When the site's assistant wrote the product's title, excerpt or
 description, answer its record in `AIGenerated` — a `nilda.CommerceAIRecord`: the `Capability` that wrote them (a token,
 at most `nilda.MaxCommerceAICapability` characters), the `Model` when your record knows it (at most
-`nilda.MaxCommerceAIModel`), and `At`, when. Core draws the mark from it on every tile and page it draws the product on,
+`nilda.MaxCommerceAIModel`), and `At`, when, if known (a zero time is left off the wire) — the keys of Core's own
+record. Core draws the mark from it on every tile and page it draws the product on,
 in the same form as on its own AI-written pages; you never format the mark. **Nil is a person's words**, and the
 default: send a record only when you hold one, for the words you are answering — a translation answered in
 `CommerceQuery.Locale` carries the translation's own record, and words a person has since rewritten carry none.
