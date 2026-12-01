@@ -287,6 +287,13 @@ type CommerceProduct struct {
 	// draws it under the price. Still no count: the words and when to say them are yours. One plain line of at most
 	// MaxCommerceNote characters (v0.58.0).
 	StockNote string `json:"stock_note,omitempty"`
+	// PriceNote is what the price says about tax and delivery — "incl. VAT, plus delivery", "zzgl. MwSt.", a small
+	// business's "No VAT charged" — FORMATTED BY YOU, in the call's language, which Core draws beside every price it
+	// draws for the product: a tile, the product page, a related or upsell tile, a search hit (v0.81.0). Where the law
+	// asks for it (Germany PAngV § 3, Austria ECG § 5(2): a consumer's price says whether it includes VAT and whether
+	// delivery comes on top) it belongs beside EVERY price, not only the product page's; what it says is the shop's
+	// duty, and Core never reads it. Empty draws nothing. One plain line of at most MaxCommerceNote characters.
+	PriceNote string `json:"price_note,omitempty"`
 	// Choices are every sellable combination of Variations, for the PRODUCT PAGE (Product and ProductForContent; leave
 	// it empty on a grid's Products, which never draws it): Core carries them as data so the page follows the shopper's
 	// choice — price, code, stock, photo — before anything is added. At most MaxCommerceChoices (v0.58.0).

@@ -8,6 +8,21 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.81.0 — 2026-12-01 (the price line beside every price)
+
+Additive. A legal fix (Germany PAngV § 3, Austria ECG § 5(2); commerce shop-gap-table T-12): a consumer's price must say
+whether it includes VAT and whether delivery comes on top, wherever it is shown. A shop could place that line only on its
+own product page (an `Extra` key its template placed), so a grid's tile, a related or upsell tile and a search hit showed
+the price alone; Core learns no shop's `Extra` keys, so the line needed a field of Core's own.
+
+Added:
+
+- `CommerceProduct.PriceNote` (`price_note`): the shop's line about tax and delivery ("incl. VAT, plus delivery"), in the
+  call's language, which Core draws beside every price it draws for the product, as it draws `UnitPrice`. Empty draws
+  nothing. One plain line of at most `MaxCommerceNote`; `CommerceProduct.Validate` holds it. An older Core ignores it.
+- `CommerceSearchHit.PriceNote` (`price_note`): the same line beside a search hit's price; `CommerceSearchAnswer.Validate`
+  holds it to the same rule.
+
 ## v0.80.0 — 2026-12-01 (a product says the assistant wrote its words)
 
 Additive. A legal fix (EU AI Act Art. 50(2), commerce CM-82): Core marks its own AI-written pages, but a storefront
