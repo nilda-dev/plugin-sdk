@@ -280,6 +280,11 @@ func (p CommerceProduct) Validate() error {
 		}
 		currency = p.Facts.Currency
 	}
+	if p.AIGenerated != nil {
+		if err := p.AIGenerated.Validate(); err != nil {
+			return fail("ai_generated: %v", err)
+		}
+	}
 	if p.ChoicesComplete && len(p.Choices) == 0 {
 		return fail("choices_complete says every combination is named, and it names none")
 	}

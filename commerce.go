@@ -306,6 +306,13 @@ type CommerceProduct struct {
 	// 409 {"code":"plan_unavailable"} rather than adding the item without it. At most MaxCommercePlans; none on a
 	// pre-order (v0.69.0, EXPERIMENTAL; see CommercePlan).
 	Plans []CommercePlan `json:"plans,omitempty"`
+	// AIGenerated is the record that the site's assistant wrote the words this product is drawn with — its title,
+	// excerpt and description, as answered in this call's language (a translation carries the translation's own
+	// record) — and Core draws the AI mark (EU AI Act Art. 50(2)) from it on every tile and page it draws the product
+	// on, in the same machine-readable form as on its own AI-written pages. NIL IS A PERSON'S WORDS, the default: an
+	// older plugin, and a product nobody's assistant wrote, are drawn unmarked as before. An older Core ignores it
+	// (v0.80.0, EXPERIMENTAL until Core draws it; see CommerceAIRecord).
+	AIGenerated *CommerceAIRecord `json:"ai_generated,omitempty"`
 }
 
 // CommercePreOrder is what a pre-order's buyer reads beside its button, both FORMATTED BY YOU in the shop's

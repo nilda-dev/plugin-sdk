@@ -250,6 +250,21 @@ the page's structured data (a Product's Offer; with choices, a ProductGroup with
 Core makes no Offer without an `amount` — it never guesses a number from your formatted `Price` (an `AggregateOffer` is
 never made either).
 
+### Who wrote the words: `AIGenerated` (v0.80.0, EXPERIMENTAL; CM-82)
+
+EU AI Act Art. 50(2): text an AI system generated is marked, machine-readably, as artificially generated. A product whose
+title, excerpt or description the site's assistant wrote carries the record in `AIGenerated` (`CommerceAIRecord`); Core
+draws the mark from it, in the form it already uses for its own AI-written pages, wherever it draws the product.
+
+| field | rule (`CommerceAIRecord.Validate`) |
+|---|---|
+| `capability` | what wrote the words, as your record holds it: printable ASCII, no space, 1 to `MaxCommerceAICapability` (64) characters |
+| `model` | the model, when known; one plain line of at most `MaxCommerceAIModel` (128) characters, or empty |
+| `at` | when the words were written (RFC 3339 on the wire), when known; the zero time is left off the wire, never sent as the year 1 |
+
+Nil is a person's words and the default. The record goes with the words answered: a translation answered in the query's
+`Locale` carries its own record, and words a person has since rewritten carry none.
+
 ### Filters and facets (EXPERIMENTAL)
 
 **Sort** gains `best-selling` and `rating` (highest first) beside `""` (your own order, which Core calls "Recommended"),
