@@ -8,6 +8,22 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.80.0 — unreleased (a product says the assistant wrote its words)
+
+Additive. A legal fix (EU AI Act Art. 50(2), commerce CM-82): Core marks its own AI-written pages, but a storefront
+product widget is drawn from a `CommerceProduct`, which had no word about who wrote it, so a product whose title and
+description the site's assistant wrote was drawn on the public shop page unmarked.
+
+Added:
+
+- `CommerceProduct.AIGenerated` (`ai_generated`): a `CommerceAIRecord` when the site's assistant wrote the words the
+  product is answered with (a translation carries its own record); nil — the default, and what an older plugin sends — is
+  a person's words. Core draws the mark from it in the form of its own AI-written pages. An older Core ignores it.
+  EXPERIMENTAL until Core draws it.
+- `CommerceAIRecord` (`capability`, `model`, `at`) and its `Validate`, which `CommerceProduct.Validate` calls:
+  `capability` a token of at most `MaxCommerceAICapability` (64), `model` one plain line of at most `MaxCommerceAIModel`
+  (128) or empty, `at` required.
+
 ## v0.79.0 — 2026-11-30 (a settings page shows whether it works)
 
 Additive. A gateway's Settings showed fixed text: whether the key just saved works was on a separate report page the

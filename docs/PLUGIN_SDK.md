@@ -2614,6 +2614,16 @@ picking that choice turns the gallery to it — the gallery never changes the sh
 language. Core's add-to-cart button then says "Pre-order" and draws both beneath it — the date is what a buyer must be
 told before paying. Set `InStock` too: a pre-order is bought whatever the stock.
 
+**And who wrote its words (v0.80.0, EXPERIMENTAL until Core draws it; CM-82).** EU AI Act Art. 50(2) asks that text an
+AI system generated be marked as such, machine-readably. When the site's assistant wrote the product's title, excerpt or
+description, answer its record in `AIGenerated` — a `nilda.CommerceAIRecord`: the `Capability` that wrote them (a token,
+at most `nilda.MaxCommerceAICapability` characters), the `Model` when your record knows it (at most
+`nilda.MaxCommerceAIModel`), and `At`, when. Core draws the mark from it on every tile and page it draws the product on,
+in the same form as on its own AI-written pages; you never format the mark. **Nil is a person's words**, and the
+default: send a record only when you hold one, for the words you are answering — a translation answered in
+`CommerceQuery.Locale` carries the translation's own record, and words a person has since rewritten carry none.
+`CommerceProduct.Validate` checks it (`CommerceAIRecord.Validate`); an older Core ignores it.
+
 **And what the storefront draws beyond a tile (v0.58.0, commerce plan 1C; [COMMERCE.md](COMMERCE.md) §8).** All optional,
 all checked by `CommerceProduct.Validate` before a product leaves your plugin: `PriceFrom` (Core prints "From" before
 `Price`), `UnitPrice` (`"€12.40 / kg"`, beside every price Core draws), `StockNote` (`"Only 3 left"`), `Choices` — every

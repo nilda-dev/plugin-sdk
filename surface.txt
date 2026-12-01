@@ -436,6 +436,8 @@ const MaxBasketLines
 const MaxBulkActionFields
 const MaxBulkBatch
 const MaxBulkSelection
+const MaxCommerceAICapability
+const MaxCommerceAIModel
 const MaxCommerceChoices
 const MaxCommerceFacetOptions
 const MaxCommerceFacets
@@ -1274,6 +1276,9 @@ field CatalogVariant.UnitPricing *CatalogUnitPricing json:unit_pricing
 field CatalogVariant.WeightGrams *int64 json:weight_grams
 field ChosenServicePoint.ID string json:id
 field ChosenServicePoint.PostNumber string json:post_number
+field CommerceAIRecord.At time.Time json:at
+field CommerceAIRecord.Capability string json:capability
+field CommerceAIRecord.Model string json:model
 field CommerceChoice.Facts *CommerceFacts json:facts
 field CommerceChoice.InStock bool json:in_stock
 field CommerceChoice.MediaID string json:media_id
@@ -1339,6 +1344,7 @@ field CommercePlan.Price string json:price
 field CommercePlan.UnitPrice string json:unit_price
 field CommercePreOrder.Note string json:note
 field CommercePreOrder.ShipsBy string json:ships_by
+field CommerceProduct.AIGenerated *CommerceAIRecord json:ai_generated
 field CommerceProduct.Badge string json:badge
 field CommerceProduct.Choices []CommerceChoice json:choices
 field CommerceProduct.ChoicesComplete bool json:choices_complete
@@ -3459,6 +3465,7 @@ method (CatalogVariant) Validate() (error)
 method (ChosenServicePoint) Validate() (error)
 method (ClientAction) GoString() (string)
 method (ClientAction) String() (string)
+method (CommerceAIRecord) Validate() (error)
 method (CommerceFacts) Validate() (error)
 method (CommerceFilters) Validate() (error)
 method (CommerceProduct) Validate() (error)
@@ -3697,6 +3704,7 @@ type ChosenServicePoint
 type Class
 type ClientAction
 type Commerce
+type CommerceAIRecord
 type CommerceChoice
 type CommerceChoicePlan
 type CommerceCounter
