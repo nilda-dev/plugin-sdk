@@ -24,8 +24,10 @@ Every event's data is a `ShopOrderEvent`: `event_id` (the shop's — the same on
 Core's CloudEvent id is per emission), `sequence` (rises with every event the shop records; it may skip a number, never
 go back), `order_id`, `ref`, `occurred_at`, `currency`, `net_minor` (the goods after discounts, tax and delivery
 excluded: the sum of the lines'), `shipping_minor`, `tax_minor`, `total_minor`, `refunded_minor` (so far), `lines` (SKU,
-quantities so far, `net_minor` and `tax_minor` each) and `consent`. No event carries the buyer's email, name or address:
-read them through `shop.orders/v1`, and only when the consent says you may.
+quantities so far, `net_minor` and `tax_minor` each) and `consent`. No event carries the buyer's email, name or address,
+and no contract hands them to a plugin that only listens: `shop.orders/v1`'s `order.get` gives the buyer's email only to
+a plugin that itself delivers a line of that order (something not posted: a key, a link), and never a name or a postal
+address. An ad or analytics plugin that delivers nothing gets none, whatever the consent says.
 
 Decode with `nilda.DecodeShopOrderEvent(eventType, data)`: it refuses a payload that is not a whole event of this contract,
 or one delivered under another name than its own. Subscribe with the `events` capability and the five names.
