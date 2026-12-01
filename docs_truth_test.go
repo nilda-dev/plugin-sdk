@@ -816,14 +816,14 @@ func TestARowActionsRefusalIsTheOwnersReasonAndNotAFailure(t *testing.T) {
 		"AdminActionHook: answersAPerson,",
 		"AdminReportHook: answersAPerson,",
 		"return answersAPerson, len(hook) > len(AbilityHookPrefix)",
-		"return r.errorIsAnswer && callCtx.Err() == nil && status.Code(err) == codes.Unknown",
+		"return r.errorIsAnswer && !timeRanOut(callCtx, now) && status.Code(err) == codes.Unknown",
 	} {
 		// Spaces flattened: gofmt aligns the table's values, and a new key re-aligns them all.
 		if !strings.Contains(strings.Join(strings.Fields(calls), " "), strings.Join(strings.Fields(want), " ")) {
 			t.Errorf("core's calltable.go no longer has %q — re-read DispatchAdminAction's error sentence and ANY_LANGUAGE's failure count", want)
 		}
 	}
-	if !strings.Contains(host, `case hook != "" && handlerAnswered(callCtx, hook, err):`) {
+	if !strings.Contains(host, `case hook != "" && handlerAnswered(callCtx, hook, err, r.host.now()):`) {
 		t.Error("core's host.go no longer spares a person's refusal from the failure count — re-read ANY_LANGUAGE's sentence")
 	}
 	// The code Core reads as an answer, for the consumer's hooks as for a person's: Unknown and nothing else —
