@@ -1082,7 +1082,7 @@ writes it) and `SettingField.Effect` to one of `nilda.Effects()`:
 | `EffectCredential` | an API key, a secret, a password — a person's to change, never a tool's | yes |
 | `EffectSignIn` | a setting that decides who can sign in (identity provider issuer, client id, preset, scopes/groups claim) — a person's to change, never a tool's, but the field is not secret: its value stays visible | yes |
 | `EffectRedirect` | where money, mail, data or sign-ins go: a payout account, a webhook, a mail relay | yes |
-| `EffectDeletePermanent` | gone for good, no recycle bin brings it back | yes |
+| `EffectDeletePermanent` | gone for good, no recycle bin brings it back — a person's to do, on your screen, never a tool's: the assistant and connected apps never delete for good | yes |
 | `EffectRole` | hands somebody powers: a role, an invite, who may sign in | yes |
 | `EffectOutboundMail` | mail to customers or visitors | yes |
 | `EffectBulk` | many items in one call | yes |

@@ -39,7 +39,10 @@ const (
 	EffectRedirect Effect = "redirect"
 	// EffectSpend: spends the owner's AI credit or a paid provider. A build asks before running it.
 	EffectSpend Effect = "spend"
-	// EffectDeletePermanent: gone for good, no recycle bin brings it back. Asked before every call.
+	// EffectDeletePermanent: gone for good, no recycle bin brings it back. A person's own act, like a credential: the
+	// assistant and connected apps never delete for good (the owner's rule; what they remove goes to the recycle bin), so
+	// Core refuses an ability, a settings field or a form field with it at every door and names your admin screen, where
+	// the person does it. Keep such an action on a screen; offer the assistant a bin-backed delete instead where one fits.
 	EffectDeletePermanent Effect = "delete_permanent"
 	// EffectRole: hands somebody powers — a role, an invite, who may sign in. Asked before every call.
 	EffectRole Effect = "role"
@@ -73,7 +76,7 @@ var effectRules = map[Effect]effectRule{
 	EffectPolicy:          {alwaysAsk: true},
 	EffectMoney:           {alwaysAsk: true},
 	EffectRedirect:        {alwaysAsk: true},
-	EffectDeletePermanent: {alwaysAsk: true},
+	EffectDeletePermanent: {humanOnly: true, alwaysAsk: true},
 	EffectRole:            {alwaysAsk: true},
 	EffectOutboundMail:    {alwaysAsk: true},
 	EffectBulk:            {alwaysAsk: true},
