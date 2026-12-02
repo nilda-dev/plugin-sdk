@@ -518,6 +518,13 @@ type RowAction struct {
 	// granted (v0.41.0) — for a button that moves money or lets data out, as the ability that does the same is
 	// declared (Ability.AlwaysAsk). A person's own press in the panel is not asked twice: Confirm already asks them.
 	AlwaysAsk bool `json:"always_ask,omitempty"`
+	// Effect is what a press does in the world, in the vocabulary an Ability and a SettingField declare. Declare
+	// EffectNone for a button that changes nothing a person must be asked about — a look-up, a resend of the owner's
+	// own copy — and the assistant may press it on a connected app's grant. Every other button, and one that declares
+	// nothing, is asked of the person before EVERY press the assistant makes, whatever the app was granted: Core cannot
+	// tell a Refund from a Resend. EffectDeletePermanent is a person's own act, never the assistant's. A person's own
+	// press in the panel is not asked twice: Confirm already asks them.
+	Effect Effect `json:"effect,omitempty"`
 	// Permission is the key of one of your manifest's `permissions` a person needs to press this button (v0.70.0).
 	// Empty: only those who may configure the whole plugin — the page's own permission does not open its buttons.
 	Permission string `json:"permission,omitempty"`

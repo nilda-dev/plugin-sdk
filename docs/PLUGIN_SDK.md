@@ -1071,6 +1071,13 @@ saves it, whatever a connector was granted; a person's own press in the panel is
 `CallOf(ctx).ViaAssistant` says when the assistant asked for a hook call, so your own limits (a daily refund count,
 say) hold on the screen's door as they do on the ability's.
 
+**A row button asks unless it says it need not (`RowAction.Effect`).** Since Core's U5 (2026-12-02) every button the
+assistant presses asks the person first, whatever a connected app was granted, unless the button declares
+`Effect: EffectNone` (`"effect": "none"` in plugin.json) — a look-up, a resend of the owner's own copy. Core cannot
+tell a Refund from a Resend, so a button that declares nothing asks; so does every other effect, `EffectOutward`,
+`EffectPublish` and `EffectSpend` included, and `EffectDeletePermanent` is a person's own act. Declare `none` only
+where nobody would want to be asked.
+
 **Say what it does: `Effect` (v0.65.0).** `AlwaysAsk` says *that* the person is asked; an effect says *why*, in the
 one vocabulary Core's own tools use, and Core holds each effect to one rule at every door — the panel's chat, a
 connected AI app, a build, an automation. Set `Ability.Effect` (`"effect"` in plugin.json; `nildatest.ManifestAbilities`

@@ -8,6 +8,18 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## Unreleased (a row button says what a press does)
+
+Additive. Core's U5 (2026-12-02): the assistant's press of a plugin's row button asks the person before every press,
+whatever a connected app was granted, unless the button declares it need not.
+
+Added:
+
+- `RowAction.Effect` (`effect`): what a press does, in the vocabulary of `Ability.Effect`. `EffectNone` lets the
+  assistant press it on a connected app's grant; a button that declares nothing, or any other effect, is asked of the
+  person every time. An older Core ignores it (and lets an unmarked button run on the grant).
+
+
 ## v0.81.0 — 2026-12-01 (the price line beside every price)
 
 Additive. A legal fix (Germany PAngV § 3, Austria ECG § 5(2); commerce shop-gap-table T-12): a consumer's price must say
