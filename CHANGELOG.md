@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## Unreleased (a row button says what a press does)
+## v0.82.0 — 2026-12-03 (a row button says what a press does)
 
 Additive. Core's U5 (2026-12-02): the assistant's press of a plugin's row button asks the person before every press,
 whatever a connected app was granted, unless the button declares it need not.
