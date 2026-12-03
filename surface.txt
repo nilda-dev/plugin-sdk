@@ -2263,6 +2263,7 @@ field RolePreset.Label string json:label
 field RolePreset.Permissions []string json:permissions
 field RowAction.AlwaysAsk bool json:always_ask
 field RowAction.Confirm string json:confirm
+field RowAction.Effect Effect json:effect
 field RowAction.Key string json:key
 field RowAction.Label string json:label
 field RowAction.Permission string json:permission
