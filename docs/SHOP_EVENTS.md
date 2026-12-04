@@ -25,7 +25,8 @@ Core's CloudEvent id is per emission), `sequence` (rises with every event the sh
 go back), `order_id`, `ref`, `occurred_at`, `currency`, `net_minor` (the goods after discounts, tax and delivery
 excluded: the sum of the lines'), `shipping_minor`, `tax_minor`, `total_minor`, `refunded_minor`, `lines` (SKU,
 quantities so far, `net_minor` and `tax_minor` each) and `consent`. `total_minor` is what the order was CHARGED: its total
-now plus what its own edits gave back (an order of 100 edited down to 60 says 100); `refunded_minor` is every refund so
+now plus what its own edits gave back (an order of 100 edited down to 60 says 100), never below `refunded_minor` (an
+edit down to nothing to pay still carries its refund); `refunded_minor` is every refund so
 far, an edit's included, never a chargeback (a dispute is not a refund, and no event of this contract carries one); both
 are read together when the event is recorded. So `total_minor − refunded_minor` is what the order is worth now, and only
 an order refunded in full reaches 0. An edit that raised the order raises `total_minor`; the lines are the order's now. No event carries the buyer's email, name or address,
