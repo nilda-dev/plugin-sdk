@@ -454,8 +454,15 @@ var shopEventsV1 = contractDef{
 			Idempotent: true, Agent: "none", AgentReason: shopEventsAgentReason,
 			Description: "EXPERIMENTAL. The shop's order events after a sequence, oldest first, at most 100 a page; more says another page follows. Each event is the same data its delivery carried."},
 			ShopEventsRequest{}, ShopEventsAnswer{}},
+		{ContractMethod{Name: ShopAdIdentifiersGet, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: adIdentifiersAgentReason,
+			Description: "EXPERIMENTAL. One order's buyer email hashed by a network's rule (sha256, or google with Gmail's dots and +tag dropped), only when the order's consent snapshot says ad_user_data granted; otherwise allowed is false and nothing else is said. Never the address itself."},
+			AdIdentifiersRequest{}, AdIdentifiersAnswer{}},
 	},
 }
+
+const adIdentifiersAgentReason = "a buyer's hashed email is for the ad plugin that sends it to the network with the buyer's " +
+	"consent, at the moment it sends; an assistant has no use for a hash and must not hold one"
 
 const shopEventsAgentReason = "the owner reads orders, refunds and shipments through the shop's own abilities (list_orders, " +
 	"get_order); this is how a measuring plugin catches up on what it was told"

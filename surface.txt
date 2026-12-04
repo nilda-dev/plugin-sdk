@@ -8,6 +8,8 @@ const AccountSectionView
 const AccountSectionsDescribe
 const AccountStartHook
 const AccountStatusHook
+const AdEmailGoogle
+const AdEmailSHA256
 const AddressSuggestPerMinute
 const AdminActionHook
 const AdminBulkActionHook
@@ -767,6 +769,7 @@ const SettingText
 const SettingTextarea
 const SettingURL
 const SetupStatusHook
+const ShopAdIdentifiersGet
 const ShopEventsRead
 const ShopImportAlready
 const ShopImportAttribute
@@ -987,6 +990,11 @@ field AccountStartResult.State string json:state
 field AccountStatus.Connected bool json:connected
 field AccountStatus.Problem string json:problem
 field AccountStatus.Who string json:who
+field AdIdentifiersAnswer.Allowed bool json:allowed
+field AdIdentifiersAnswer.Found bool json:found
+field AdIdentifiersAnswer.HashedEmail string json:hashed_email
+field AdIdentifiersRequest.OrderID string json:order_id
+field AdIdentifiersRequest.Scheme string json:scheme
 field AddToCartRequest.Attribution *FirstTouch json:attribution
 field AddToCartRequest.Product string json:product
 field AddToCartRequest.Quantity int64 json:quantity
@@ -3035,6 +3043,8 @@ func AccountSectionID(string, string) (string)
 func AccountSectionPageURL(string, string, string, url.Values) (string)
 func AccountSectionsFrom(ServiceResult) (AccountSectionsResult)
 func AccountSectionsMethods(AccountSectionsProvider) ([]ServiceMethod)
+func AdEmailSchemes() ([]string)
+func AdIdentifiersMethods(AdIdentifiersProvider) ([]ServiceMethod)
 func AdminFormURL(string, string, string, string) (string)
 func AdminPageURL(string, string, string) (string)
 func AgentOf(*http.Request) (Agent, bool)
@@ -3096,6 +3106,7 @@ func FormatMinor(int64, string) (string, bool)
 func GuardRoute(http.Handler) (http.Handler)
 func HTMLBody(string, func(HTMLImage) (string, bool)) (json.RawMessage, HTMLBodyLeft)
 func HTTPClient(time.Duration) (*http.Client)
+func HashEmailForAds(string, string) (string, error)
 func HostPluginMap() (map[int]plugin.PluginSet)
 func LabelIn(map[string]string, string) (string)
 func LicenceStates() ([]LicenceState)
@@ -3180,6 +3191,7 @@ imethod AccountHandler.AccountFinish(context.Context, AccountFinish) (AccountSta
 imethod AccountHandler.AccountStart(context.Context, AccountStart) (AccountStartResult, error)
 imethod AccountHandler.AccountStatus(context.Context) (AccountStatus, error)
 imethod AccountSectionsProvider.AccountSections(context.Context, AccountSectionsRequest) (AccountSectionsAnswer, error)
+imethod AdIdentifiersProvider.AdIdentifiers(context.Context, AdIdentifiersRequest) (AdIdentifiersAnswer, error)
 imethod AddressSuggester.ResolveAddress(context.Context, AddressResolveRequest) (AddressResolveAnswer, error)
 imethod AddressSuggester.SuggestAddresses(context.Context, AddressSuggestRequest) (AddressSuggestAnswer, error)
 imethod AssetProvider.FooterScripts(context.Context, RenderAssetsRequest) ([]ScriptAsset)
@@ -3397,6 +3409,7 @@ method (*Secrets) Delete(context.Context, string) (bool, error)
 method (*Secrets) Get(context.Context, string) (string, bool, error)
 method (*Secrets) Set(context.Context, string, string) (error)
 method (*Services) AccountSections(context.Context, AccountSectionsRequest) (AccountSectionsResult, error)
+method (*Services) AdIdentifiers(context.Context, AdIdentifiersRequest) (AdIdentifiersAnswer, error)
 method (*Services) ApplyShopImport(context.Context, string, ShopImportApplyRequest) (ShopImportActPage, error)
 method (*Services) AttributeFields(context.Context) ([]AttributeFieldsAnswer, []ServiceMiss, error)
 method (*Services) AttributeValuesOf(context.Context, AttributeTarget) ([]AttributeValue, error)
@@ -3437,6 +3450,8 @@ method (API) String() (string)
 method (AccountSection) Validate() (error)
 method (AccountSectionsAnswer) Validate() (error)
 method (AccountSectionsRequest) Validate() (error)
+method (AdIdentifiersAnswer) Validate() (error)
+method (AdIdentifiersRequest) Validate() (error)
 method (AddressResolveAnswer) Validate() (error)
 method (AddressResolveRequest) Validate() (error)
 method (AddressSuggestAnswer) ValidateFor(AddressSuggestRequest) (error)
@@ -3629,6 +3644,9 @@ type AccountSectionsResult
 type AccountStart
 type AccountStartResult
 type AccountStatus
+type AdIdentifiersAnswer
+type AdIdentifiersProvider
+type AdIdentifiersRequest
 type AddToCartRequest
 type AddressResolveAnswer
 type AddressResolveRequest
