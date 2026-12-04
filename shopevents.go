@@ -24,18 +24,21 @@ import (
 //     back, line by line), fulfilled (one per shipment). Their data is a ShopOrderEvent;
 //   - event_id is the shop's, kept by every redelivery and every re-emission (Core's own CloudEvent id is per emission);
 //     sequence rises with every event the shop records, so a subscriber orders them and sees what it missed;
-//   - events.read, the one method: the events after a sequence, a page at a time — how a subscriber installed later, or
-//     one whose delivery was dead-lettered, catches up;
+//   - events.read: the events after a sequence, a page at a time — how a subscriber installed later, or one whose
+//     delivery was dead-lettered, catches up;
+//   - ad_identifiers.get (shopadidentifiers.go): one order's buyer email, hashed by the shop, answered only when that
+//     order's snapshot says the visitor allowed ad data;
 //   - the consent is a SNAPSHOT copied onto the order when it was placed: a later change of mind does not rewrite what an
 //     event of that order says, and an order carries the words, never a guess.
 //
-// No event carries the buyer's email, name or address. A subscriber that needs one (an enhanced conversion) reads it
-// through shop.orders/v1, and only when the snapshot says the visitor allowed it.
+// No event carries the buyer's email, name or address. A subscriber that needs one (an enhanced conversion) asks
+// ad_identifiers.get, which answers the shop's hash of it, never the address, and only when the snapshot says the visitor
+// allowed ad data; shop.orders/v1's order.get gives the address only to a plugin that delivers a line of the order.
 
 // ContractShopEvents is the shop's order events and their read.
 const ContractShopEvents = "shop.events/v1"
 
-// ShopEventsRead is its one method.
+// ShopEventsRead is its catch-up read.
 const ShopEventsRead = "events.read"
 
 // The events of shop.events/v1, in the shop's namespace. The shop's older names (ecommerce.order_paid …) stay as they
