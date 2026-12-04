@@ -8,6 +8,15 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## Unreleased
+
+### Documentation
+
+- `shop.events/v1`: `total_minor` and `refunded_minor` are defined, so a subscriber can tell what an order is worth now
+  (`total_minor − refunded_minor`): the total is what the order was charged, its total now plus what its own edits gave
+  back; refunded is every refund so far, an edit's included, never a chargeback. Before, an edit that lowered an order
+  read as subtracted twice. No change to the types or to `Validate`.
+
 ## v0.83.0 — 2026-12-04 (an ad plugin's hashed email, only with the buyer's consent — door D1)
 
 - THE BUYER'S HASHED EMAIL FOR AN AD NETWORK (door D1, `shopadidentifiers.go`, `SHOP_EVENTS.md` §6). EXPERIMENTAL, part of
