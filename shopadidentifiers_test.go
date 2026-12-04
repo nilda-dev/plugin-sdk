@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -130,8 +132,12 @@ func TestTheAdIdentifiersMethodIsDoorD1s(t *testing.T) {
 	// Held once the shop pins an SDK that has the method: the shop cannot answer it before it can build against it, and
 	// it cannot pin a version before this one is tagged — so on a checkout where the shop is still older, this skips and
 	// says so instead of failing for an order of merges nobody can change.
-	if pin := sdkPinOf(t, siblingSource(t, "commerce", "go.mod")); olderThan(pin, adIdentifiersSince) {
-		t.Skipf("the shop pins plugin-sdk %s, older than %s, which brings ad_identifiers.get", pin, adIdentifiersSince)
+	// A shop that already has the file is held whatever its pin says (a branch pinned to this SDK's commit before the tag);
+	// only a shop that has neither the file nor a pin at or past the release skips.
+	if _, err := os.Stat(filepath.Join("..", "commerce", "shopadidentifiers.go")); err != nil {
+		if pin := sdkPinOf(t, siblingSource(t, "commerce", "go.mod")); olderThan(pin, adIdentifiersSince) {
+			t.Skipf("the shop pins plugin-sdk %s, older than %s, which brings ad_identifiers.get", pin, adIdentifiersSince)
+		}
 	}
 	src := siblingSource(t, "commerce", "shopadidentifiers.go")
 	for _, want := range []string{"AdIdentifiers(ctx context.Context, req nilda.AdIdentifiersRequest) (nilda.AdIdentifiersAnswer, error)",
@@ -149,6 +155,9 @@ const adIdentifiersSince = "v0.83.0"
 func sdkPinOf(t *testing.T, gomod string) string {
 	t.Helper()
 	for _, line := range strings.Split(gomod, "\n") {
+		if strings.Contains(line, "=>") {
+			continue // a replace line names no requirement
+		}
 		if f := strings.Fields(line); len(f) >= 2 && (f[0] == "github.com/nilda-dev/plugin-sdk" || (len(f) >= 3 && f[1] == "github.com/nilda-dev/plugin-sdk")) {
 			if f[0] == "require" {
 				return f[2]
