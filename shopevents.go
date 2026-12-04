@@ -185,10 +185,11 @@ type ShopOrderEvent struct {
 	NetMinor      int64 `json:"net_minor"`
 	ShippingMinor int64 `json:"shipping_minor"`
 	TaxMinor      int64 `json:"tax_minor"`
-	// TotalMinor is what the order was charged: its total now plus what its own edits gave back (SHOP_EVENTS.md §1).
+	// TotalMinor is RefundedMinor plus what the order is worth now (SHOP_EVENTS.md §1): TotalMinor − RefundedMinor is
+	// the worth, 0 only when the order owes nothing or everything taken was given back.
 	TotalMinor int64 `json:"total_minor"`
-	// RefundedMinor is every refund on the order so far, an edit's included, never a chargeback: TotalMinor minus it is
-	// what the order is worth now. RefundMinor is what THIS refund returned (refunded only).
+	// RefundedMinor is every refund that succeeded so far, an edit's included, never a chargeback. RefundMinor is what
+	// THIS refund returned (refunded only).
 	RefundedMinor int64 `json:"refunded_minor"`
 	RefundMinor   int64 `json:"refund_minor,omitempty"`
 	// FulfillmentID is the shipment a fulfilled event is about (fulfilled only).
