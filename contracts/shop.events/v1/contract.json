@@ -187,7 +187,7 @@
       "fallback": "block",
       "idempotent": true,
       "agent": "none",
-      "agent_reason": "the owner reads orders, refunds and shipments through the shop's own abilities (list_orders, get_order); this is how a measuring plugin catches up on what it was told",
+      "agent_reason": "a buyer's hashed email is for the ad plugin that sends it to the network with the buyer's consent, at the moment it sends; an assistant has no use for a hash and must not hold one",
       "input": {
         "type": "object",
         "properties": {
