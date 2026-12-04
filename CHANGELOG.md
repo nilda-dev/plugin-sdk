@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.83.0 — unreleased (an ad plugin's hashed email, only with the buyer's consent — door D1)
+## v0.83.0 — 2026-12-04 (an ad plugin's hashed email, only with the buyer's consent — door D1)
 
 - THE BUYER'S HASHED EMAIL FOR AN AD NETWORK (door D1, `shopadidentifiers.go`, `SHOP_EVENTS.md` §6). EXPERIMENTAL, part of
   `shop.events/v1`: method `ad_identifiers.get` (`ShopAdIdentifiersGet`). The shop gives an ad plugin no address
