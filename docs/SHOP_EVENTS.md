@@ -29,10 +29,11 @@ succeeded so far, an edit's included, never a chargeback (a dispute is not a ref
 one). `total_minor` is `refunded_minor` plus what the order is WORTH now, so `total_minor − refunded_minor` is that worth
 and refund ≤ refunded ≤ total always holds. The worth, never below 0: with nothing taken yet (unpaid, only held, cash on
 delivery or a transfer awaited) what the order owes less what was refunded; otherwise what it owes, at most the money taken
-plus a pre-order balance still to come, less what was refunded. Money given back beyond the order (a duplicate payment, an
+less what was refunded — and while the order goes on, what it still owes (an instalment, an edit's difference, a
+pre-order's balance) counts as money taken, so a refund of what was paid so far is no full refund. Money given back beyond the order (a duplicate payment, an
 edit's difference paid twice) does not lower it; an edit that lowered a paid order is worth its new total whether its
 refund is done or still on its way; a lost chargeback changes nothing. The worth reaches 0 only when the order owes
-nothing, or everything taken (and any balance still to come) was given back. Both figures are read together when the
+nothing, or it was called off or paid in full and everything taken was given back. Both figures are read together when the
 event is recorded; the lines are the order's now.
 
 No event carries the buyer's email, name or address, and no contract hands them to a plugin that only listens: `shop.orders/v1`'s `order.get` gives the buyer's email only to
