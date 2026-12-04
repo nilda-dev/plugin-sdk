@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -126,11 +127,70 @@ func TestTheAdIdentifiersMethodIsDoorD1s(t *testing.T) {
 	if m == nil || m.Agent != "none" || m.Write != nil || m.Fallback != "block" {
 		t.Fatalf("the method is %+v", m)
 	}
+	// Held once the shop pins an SDK that has the method: the shop cannot answer it before it can build against it, and
+	// it cannot pin a version before this one is tagged — so on a checkout where the shop is still older, this skips and
+	// says so instead of failing for an order of merges nobody can change.
+	if pin := sdkPinOf(t, siblingSource(t, "commerce", "go.mod")); olderThan(pin, adIdentifiersSince) {
+		t.Skipf("the shop pins plugin-sdk %s, older than %s, which brings ad_identifiers.get", pin, adIdentifiersSince)
+	}
 	src := siblingSource(t, "commerce", "shopadidentifiers.go")
 	for _, want := range []string{"AdIdentifiers(ctx context.Context, req nilda.AdIdentifiersRequest) (nilda.AdIdentifiersAnswer, error)",
 		"AdUserDataGranted()", "nilda.HashEmailForAds("} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the shop's shopadidentifiers.go no longer says %s", want)
+		}
+	}
+}
+
+// adIdentifiersSince is the release that brings ad_identifiers.get (CHANGELOG).
+const adIdentifiersSince = "v0.83.0"
+
+// sdkPinOf is the plugin-sdk version a go.mod requires.
+func sdkPinOf(t *testing.T, gomod string) string {
+	t.Helper()
+	for _, line := range strings.Split(gomod, "\n") {
+		if f := strings.Fields(line); len(f) >= 2 && (f[0] == "github.com/nilda-dev/plugin-sdk" || (len(f) >= 3 && f[1] == "github.com/nilda-dev/plugin-sdk")) {
+			if f[0] == "require" {
+				return f[2]
+			}
+			return f[1]
+		}
+	}
+	t.Fatal("the go.mod requires no plugin-sdk")
+	return ""
+}
+
+// olderThan says whether version a (a tag or a pseudo-version) comes before release b, both vX.Y.Z: a pseudo-version
+// v0.82.1-0.… is made after v0.82.0 and before v0.82.1, so it is older than v0.83.0.
+func olderThan(a, b string) bool {
+	parse := func(v string) [3]int {
+		v = strings.TrimPrefix(v, "v")
+		v, _, _ = strings.Cut(v, "-")
+		var out [3]int
+		for i, p := range strings.SplitN(v, ".", 3) {
+			if i < 3 {
+				out[i], _ = strconv.Atoi(p)
+			}
+		}
+		return out
+	}
+	pa, pb := parse(a), parse(b)
+	for i := range pa {
+		if pa[i] != pb[i] {
+			return pa[i] < pb[i]
+		}
+	}
+	return strings.Contains(a, "-") // a pre-release of the same numbers comes before the release
+}
+
+func TestOlderThanReadsTagsAndPseudoVersions(t *testing.T) {
+	for _, c := range []struct {
+		a    string
+		want bool
+	}{{"v0.81.0", true}, {"v0.82.1-0.20261204003416-f88bf381d175", true}, {"v0.83.0", false}, {"v0.83.1", false}, {"v1.0.0", false},
+		{"v0.83.0-rc.1", true}} {
+		if got := olderThan(c.a, "v0.83.0"); got != c.want {
+			t.Errorf("olderThan(%s, v0.83.0) = %v", c.a, got)
 		}
 	}
 }
