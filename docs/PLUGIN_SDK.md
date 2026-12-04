@@ -3667,6 +3667,10 @@ currency, its `ShopEventLine`s and the visitor's `ConsentSnapshot` copied when t
   and catches up with `Services.ShopEvents` (`ShopEventsRequest` → `ShopEventsAnswer`, `ValidateFor`).
 - The shop implements `ShopEventsProvider`; `ShopEventsMethods` answers `events.read` and checks every page; `Serve`
   finds it by itself.
+- `ad_identifiers.get`: the shop answers an order's buyer email HASHED by a network's rule (`HashEmailForAds`,
+  `AdEmailSchemes()`: `AdEmailSHA256`, `AdEmailGoogle`) only when its consent says `ad_user_data` granted —
+  `AdIdentifiersRequest` → `AdIdentifiersAnswer` (`Validate`), `AdIdentifiersProvider` / `AdIdentifiersMethods` for the
+  shop, `Services.AdIdentifiers` for an ad plugin (SHOP_EVENTS.md §6).
 - Test against `nildatest.ShopEvents` (`NewShopEvents`): it records events as the shop would, delivers them to your
   `HandleEvent`, and answers the read.
 

@@ -454,6 +454,10 @@ var shopEventsV1 = contractDef{
 			Idempotent: true, Agent: "none", AgentReason: shopEventsAgentReason,
 			Description: "EXPERIMENTAL. The shop's order events after a sequence, oldest first, at most 100 a page; more says another page follows. Each event is the same data its delivery carried."},
 			ShopEventsRequest{}, ShopEventsAnswer{}},
+		{ContractMethod{Name: ShopAdIdentifiersGet, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: shopEventsAgentReason,
+			Description: "EXPERIMENTAL. One order's buyer email hashed by a network's rule (sha256, or google with Gmail's dots and +tag dropped), only when the order's consent snapshot says ad_user_data granted; otherwise allowed is false and nothing else is said. Never the address itself."},
+			AdIdentifiersRequest{}, AdIdentifiersAnswer{}},
 	},
 }
 

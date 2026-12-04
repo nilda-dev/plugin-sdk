@@ -27,7 +27,8 @@ excluded: the sum of the lines'), `shipping_minor`, `tax_minor`, `total_minor`, 
 quantities so far, `net_minor` and `tax_minor` each) and `consent`. No event carries the buyer's email, name or address,
 and no contract hands them to a plugin that only listens: `shop.orders/v1`'s `order.get` gives the buyer's email only to
 a plugin that itself delivers a line of that order (something not posted: a key, a link), and never a name or a postal
-address. An ad or analytics plugin that delivers nothing gets none, whatever the consent says.
+address. An ad or analytics plugin that delivers nothing gets no address, whatever the consent says — only, for an order
+whose consent says `ad_user_data` granted, the address HASHED by the shop through `ad_identifiers.get` (§6).
 
 Decode with `nilda.DecodeShopOrderEvent(eventType, data)`: it refuses a payload that is not a whole event of this contract,
 or one delivered under another name than its own. Subscribe with the `events` capability and the five names.
@@ -62,3 +63,19 @@ install it reads from there until `more` is false. `Services.ShopEvents` asks; `
 - Drop repeats by `event_id`, not by Core's CloudEvent id.
 - Order by `sequence`; an event older than one handled for the same order is history, not news.
 - Never treat `unknown` consent as granted. Never read the buyer's address book for an event the consent does not allow.
+
+## 6. The buyer's hashed email for an ad network: `ad_identifiers.get`
+
+An ad network matches a conversion to a person by their hashed email (Google Ads' enhanced conversions, Meta's
+Conversions API). The shop never hands an ad plugin the address; it hashes it itself and answers the hash for ONE order,
+and only when that order's consent snapshot says `ad_user_data` granted:
+
+- request `{"order_id": "…", "scheme": "sha256" | "google"}` (`AdIdentifiersRequest`) → `{"found": bool, "allowed": bool,
+  "hashed_email": "…"}` (`AdIdentifiersAnswer`). `allowed` false — denied, unknown, no email — carries nothing else.
+- `sha256` (`AdEmailSHA256`): trimmed, lower case, SHA-256, lower-case hex. `google` (`AdEmailGoogle`): the same after
+  Google's own step, a gmail.com or googlemail.com name without its dots and +tag. `HashEmailForAds` is the one rule.
+- The shop implements `AdIdentifiersProvider` (`AdIdentifiersMethods`; Serve finds it); a plugin asks with
+  `Services.AdIdentifiers`. `Validate` refuses an answer that carries a hash without consent, or anything but a hash.
+- Ask it when you are about to send, never ahead: the consent rule is the shop's, and a plugin keeps neither the hash
+  nor anything it was derived from.
+

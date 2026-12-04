@@ -106,6 +106,7 @@ func TestEveryExportedProviderInterfaceIsInTheTable(t *testing.T) {
 		"AddressSuggester":          "rides on AttributeProvider: AttributeMethods answers address.suggest and address.resolve with it",
 		"AttributeValuesProvider":   "Serve answers it through AttributeValuesMethods; Core subscribes it from provides — ATTRIBUTES.md",
 		"ShopEventsProvider":        "Serve answers it through ShopEventsMethods; Core subscribes it from provides — SHOP_EVENTS.md",
+		"AdIdentifiersProvider":     "Serve answers it through AdIdentifiersMethods beside ShopEventsMethods; Core subscribes it from provides — SHOP_EVENTS.md",
 		"RewardsProvider":           "Serve answers it through RewardsMethods; Core subscribes it from provides — SHOP_REWARDS.md",
 		"SubscriptionsProvider":     "Serve answers it through SubscriptionsMethods; Core subscribes it from provides — SHOP_SUBSCRIPTIONS.md",
 		"SubscriptionLinksProvider": "an optional half of SubscriptionsProvider: SubscriptionsMethods answers it when the shop implements it — SHOP_SUBSCRIPTIONS.md",

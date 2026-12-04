@@ -8,6 +8,18 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.83.0 — unreleased (an ad plugin's hashed email, only with the buyer's consent — door D1)
+
+- THE BUYER'S HASHED EMAIL FOR AN AD NETWORK (door D1, `shopadidentifiers.go`, `SHOP_EVENTS.md` §6). EXPERIMENTAL, part of
+  `shop.events/v1`: method `ad_identifiers.get` (`ShopAdIdentifiersGet`). The shop gives an ad plugin no address
+  (shop.orders/v1 gives it only to a plugin that delivers a line); it answers one order's email HASHED by a network's rule,
+  and only when the order's consent snapshot says `ad_user_data` granted. `AdIdentifiersRequest{OrderID, Scheme}` →
+  `AdIdentifiersAnswer{Found, Allowed, HashedEmail}`, `Validate` on both (a hash without consent, or anything but 64
+  lower-case hex, is refused). `HashEmailForAds(email, scheme)` and `AdEmailSchemes()` — `AdEmailSHA256` (trim, lower
+  case) and `AdEmailGoogle` (Gmail's dots and +tag dropped as Google asks). `AdIdentifiersProvider` /
+  `AdIdentifiersMethods` for the shop (Serve finds it), `Services.AdIdentifiers` for the plugin.
+  `TestTheAdIdentifiersMethodIsDoorD1s` holds the shop's `shopadidentifiers.go` to it.
+
 ## v0.82.0 — 2026-12-03 (a row button says what a press does)
 
 Additive. Core's U5 (2026-12-02): the assistant's press of a plugin's row button asks the person before every press,

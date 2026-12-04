@@ -165,8 +165,14 @@ func TestTheEventsContractIsDoorD1(t *testing.T) {
 	if !c.Experimental() {
 		t.Error("shop.events/v1 is not experimental")
 	}
-	if len(c.Methods) != 1 || c.Methods[0].Name != ShopEventsRead || c.Methods[0].Fallback != "block" || c.Methods[0].Write != nil {
-		t.Errorf("the contract's methods are %+v", c.Methods)
+	// Two reads, both answered by the one shop, neither a write: events.read and ad_identifiers.get (SHOP_EVENTS.md §4, §6).
+	if len(c.Methods) != 2 {
+		t.Errorf("the contract has %d methods, want events.read and ad_identifiers.get", len(c.Methods))
+	}
+	for i, want := range []string{ShopEventsRead, ShopAdIdentifiersGet} {
+		if i >= len(c.Methods) || c.Methods[i].Name != want || c.Methods[i].Fallback != "block" || c.Methods[i].Write != nil {
+			t.Errorf("method %d is not the read %s", i, want)
+		}
 	}
 	for _, typ := range ShopEventTypes() {
 		if !strings.HasPrefix(typ, "ecommerce.order.") {
