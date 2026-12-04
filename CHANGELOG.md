@@ -13,9 +13,10 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 ### Documentation
 
 - `shop.events/v1`: `total_minor` and `refunded_minor` are defined, so a subscriber can tell what an order is worth now
-  (`total_minor − refunded_minor`): the total is what the order was charged, its total now plus what its own edits gave
-  back, never below what was refunded; refunded is every refund so far, an edit's included, never a chargeback. Before, an edit that lowered an order
-  read as subtracted twice. No change to the types or to `Validate`.
+  (`total_minor − refunded_minor`): refunded is every refund that succeeded, an edit's included, never a chargeback; the
+  worth is what the order owes, at most the money taken (plus a pre-order balance still to come) less the refunds, so a
+  duplicate payment given back or an edit that lowered the order never reads as a full refund. No change to the types or
+  to `Validate`.
 
 ## v0.83.0 — 2026-12-04 (an ad plugin's hashed email, only with the buyer's consent — door D1)
 
