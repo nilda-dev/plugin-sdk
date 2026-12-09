@@ -379,6 +379,9 @@ func asAnswer(err error) error {
 	if err == nil {
 		return nil
 	}
+	if refused, ok := visitorRefusalAnswer(err); ok { // a visitor tool's refusal keeps its code (visitorrefusal.go)
+		return refused
+	}
 	return status.Error(codes.Unknown, err.Error())
 }
 

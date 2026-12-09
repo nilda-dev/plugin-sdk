@@ -8,7 +8,18 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## Unreleased
+## v0.84.0 — 2026-12-09 (a visitor tool's refusal carries a code an agent can act on)
+
+Additive. A visitor tool that said no reached Core only as words; an agent that wanted to know WHY had to read them.
+
+Added:
+
+- `RefuseVisitor(code, message)` and `VisitorRefusal{Code, Message}` (`visitorrefusal.go`): return it from
+  `VisitorTool.Run` and the refusal goes to Core as before — the plugin's answer, `codes.Unknown`, its words — with its
+  code beside them in an `ErrorInfo` of domain `VisitorRefusalDomain` (`visitor_tool.nilda.dev`). A code is a short
+  lowercase word (`out_of_stock`, `cart_expired`); one of another shape is dropped and the words still go. A Core that
+  does not read the code reads the words, as before.
+- `VisitorRefusalCode(err)`: the code a refusal carried — Core's side, and a test's.
 
 ### Documentation
 
