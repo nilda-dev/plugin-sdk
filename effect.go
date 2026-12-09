@@ -8,13 +8,14 @@ import (
 // Effect is WHAT A CALL DOES IN THE WORLD that its risk class cannot say: money moving, a credential, the place the
 // site's mail or money goes, paid credit spent, something deleted for good, a role handed out, mail to customers,
 // many things at once, something made public, the terms a business holds its customers to, an address outside the site
-// reached. The class says how dangerous the action is to the site's content; the effect says what a person must be
-// asked before the assistant does it.
+// reached, a plugin's code taken off the site, what no bin or undo brings back. The class says how dangerous the action
+// is to the site's content; the effect says what a person must be asked before the assistant does it.
 //
 // It is Core's one vocabulary for that (Core's module.ToolEffect, its agent-control unit A0): Core's own tools
 // declare one, and so does an ability (Ability.Effect) and a settings field (SettingField.Effect). Core holds each
 // effect to one rule, the same at every door — the panel's chat, a connected AI app, a build, an automation. A guard
-// in this package holds the words and which of them ask (AlwaysAsks) to Core's own (core's internal/module/effect.go).
+// in this package holds the words, which of them ask (AlwaysAsks) and the whole rule each obliges to Core's own (core's
+// internal/module/effect.go).
 //
 // Declare the TRUEST effect. Empty means none declared: the class gates the call as before. An effect this Core does
 // not know is asked before every call (it fails closed); Serve refuses one at Init, so a typo is caught at your
@@ -59,11 +60,27 @@ const (
 	EffectPolicy Effect = "policy"
 	// EffectOutward: fetches from or sends to an address outside the site. A build asks before running it.
 	EffectOutward Effect = "outward"
+	// EffectUninstall: takes a plugin's code off the site, or puts it back from the recycle bin (Core's own uninstall
+	// and its restore, 2026-12-07). It stops at once what that plugin serves — its pages, a checkout, a sign-in — and
+	// drops the credentials it was given, which no undo brings back; putting it back installs code. Asked before every
+	// call, as money is; never a step of a build or an automation. A Core before it refuses the plugin at install, as it
+	// does any effect it does not know.
+	EffectUninstall Effect = "uninstall"
+	// EffectUnrecoverable: takes what no recycle bin and no undo brings back — fewer backups kept, a shorter retention
+	// window the next cleanup then enforces, a plugin uploaded from a file uninstalled (Core's, 2026-12-08). The
+	// assistant PREPARES it and only a PERSON'S TAP applies it, on a card that shows exactly what goes (in the Nilda app
+	// and the panel's notifications, or the panel chat's own card). Never a connected app's question: a connection that
+	// answers its own questions could say yes to it with nobody there. Asked before every call too, so no grant answers
+	// it, and never a step of a build or an automation. Unlike EffectDeletePermanent the assistant may prepare it: the
+	// person reads the card and taps, rather than redoing the change by hand on your screen. A Core before it refuses
+	// the plugin at install, as it does any effect it does not know.
+	EffectUnrecoverable Effect = "unrecoverable"
 )
 
 // effectRule is what an effect obliges every door to do — Core's module.Rule, field for field.
 type effectRule struct {
 	humanOnly bool // a person's own act: no tool performs it
+	onCard    bool // the assistant prepares it and only a person's tap on a card applies it; never a connection's question
 	alwaysAsk bool // the person is asked before every call; never a step of a build or an automation
 	asksInRun bool // a build asks before running it
 	billed    bool // counted as charged
@@ -84,6 +101,8 @@ var effectRules = map[Effect]effectRule{
 	EffectSignIn:          {humanOnly: true, alwaysAsk: true},
 	EffectSpend:           {asksInRun: true, billed: true},
 	EffectOutward:         {asksInRun: true},
+	EffectUninstall:       {alwaysAsk: true},
+	EffectUnrecoverable:   {alwaysAsk: true, onCard: true},
 }
 
 // ruleOf is the rule e obliges, as Core's RuleOf: nothing for an undeclared effect, Core's failClosed for one outside
@@ -108,8 +127,8 @@ func abilityRule(a Ability) effectRule {
 }
 
 // loses names every obligation r has that to lacks, in Core's words (module Rule.Loses): a rule that asks every time,
-// or is a person's, is never in a run, so it keeps the question before one; being charged is kept only by a person's
-// act.
+// or is a person's, is never in a run, so it keeps the question before one; a person's own act keeps a person's tap on
+// a card, and being charged, as no tool performs it.
 func (r effectRule) loses(to effectRule) []string {
 	neverInARun := to.alwaysAsk || to.humanOnly
 	var out []string
@@ -118,6 +137,7 @@ func (r effectRule) loses(to effectRule) []string {
 		words    string
 	}{
 		{r.humanOnly, to.humanOnly, "a person's own act"},
+		{r.onCard, to.onCard || to.humanOnly, "applied only by a person's tap on a card"},
 		{r.alwaysAsk, to.alwaysAsk, "asks before every call"},
 		{r.asksInRun, to.asksInRun || neverInARun, "asks before a build runs it"},
 		{r.billed, to.billed || to.humanOnly, "is counted as charged"},

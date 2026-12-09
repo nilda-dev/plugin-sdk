@@ -542,21 +542,35 @@ func itoa(n int) string {
 }
 
 // TestTheKitsDecisionIsCores holds nildatest's Payments.Decide to Core's Decide (internal/payments/admin.go),
-// rule by rule: the words a decision takes, only a pending payment, a held mismatch resolved at the processor's
-// amount and refused in another currency, and a rejection's reason and message. A consumer tests what it is
-// told after a person decides; told something else than Core tells it, the test proves nothing.
+// rule by rule: the words a decision takes, only a pending payment, no person's resolve of one still waiting at its card
+// reader, a held mismatch resolved at the processor's amount and refused in another currency, and a rejection's reason
+// and message. A consumer tests what it is told after a person decides; told something else than Core tells it, the test
+// proves nothing.
 func TestTheKitsDecisionIsCores(t *testing.T) {
 	core := strings.Join(strings.Fields(coreSource(t, "internal", "payments", "admin.go")), " ")
 	kit := strings.Join(strings.Fields(readText(t, "nildatest/payments.go")), " ")
 	for _, pair := range []struct{ core, kit string }{
 		{`DecisionResolve = "resolve" DecisionReject = "reject"`, `if decision != "resolve" && decision != "reject" {`},
 		// Core's d6f8fed90 (2026-10-30) moved the two refusals about the payment itself into decisionRefused, one home
-		// for the assistant's preview and the apply; Decide's apply asks it first, as before.
-		{`if err := decisionRefused(decision, cur.Status, cur.FailureCode, cur.Currency, cur.ReportedAmountMinor, cur.ReportedCurrency); err != nil { return false, err }`,
+		// for the assistant's preview and the apply; Decide's apply asks it first, as before. Core's 69530251
+		// (2026-12-04) gave decisionRefused a third refusal and the `waiting` parameter it reads (waitingAtReader), so
+		// these two Core lines changed with it; the kit's halves did not.
+		{`if err := decisionRefused(decision, cur.Status, cur.FailureCode, cur.Currency, cur.ReportedAmountMinor, cur.ReportedCurrency, waitingAtReader(cur)); err != nil { return false, err }`,
 			`if s.Status != nilda.PaymentPending {`},
-		{`func decisionRefused(decision, status, failureCode, currency string, reported *int64, reportedCurrency string) error { ` +
+		{`func decisionRefused(decision, status, failureCode, currency string, reported *int64, reportedCurrency string, waiting bool) error { ` +
 			`if status != StatusPending { return apperr.Conflict("only a payment that is pending can be decided by a person")`,
 			`if s.Status != nilda.PaymentPending { return nilda.PaymentSession{}, fmt.Errorf("nildatest: only a payment that is pending can be decided by a person;`},
+		// …and a person's resolve of a payment still waiting at its card reader (Core's 69530251): asked of the gateway
+		// first (payment.sync), answered resolved when it reported the money, and refused, in Core's words, while the
+		// reader still waits.
+		{`if decision == DecisionResolve && waiting { return apperr.Conflict("this payment is still waiting at its card reader, and the gateway has not said the " + ` +
+			`"payer paid; it resolves by itself when the gateway reports the money. To stop it, reject it: the " + "reader is called off first") }`,
+			`if decision == "resolve" && p.waitingAtReader(*s) { return nilda.PaymentSession{}, errors.New("nildatest: this payment is still waiting at its card reader, and the gateway has not said the " + ` +
+				`"payer paid; it resolves by itself when the gateway reports the money. To stop it, reject it: the " + "reader is called off first") }`},
+		{`if decision == DecisionResolve { if sid, ok := parseID(id); ok { if cur, err := s.store.GetSession(ctx, sid); err == nil && waitingAtReader(cur) { s.lookedUp(ctx, cur)`,
+			`if s, ok := p.sessions[id]; ok && decision == "resolve" && p.waitingAtReader(*s) { p.mu.Unlock() _ = p.Sync(context.Background(), id)`},
+		{`if after.Status == StatusResolved { return s.decided(ctx, sid, decision, note) }`,
+			`if after, ok := p.sessions[id]; ok && after.Status == nilda.PaymentResolved {`},
 		{`if decision == DecisionResolve && failureCode == FailAmountMismatch && reported != nil && reportedCurrency != currency {`,
 			`if decision == "resolve" { if held { if took.currency != s.Currency {`},
 		{`if cur.FailureCode == FailAmountMismatch && cur.ReportedAmountMinor != nil { next.AmountMinor = *cur.ReportedAmountMinor`,
@@ -802,6 +816,9 @@ func TestDoorD5sRulesAreCores(t *testing.T) {
 		{capture, "capture.go", "case cur.Status == StatusCreated && cur.Reader != \"\":"},
 		{kitCapture, "nildatest/paymentcapture.go", "case s.Status == nilda.PaymentCreated && s.Reader != \"\":"},
 		{kit, "nildatest/paymentinperson.go", "return s.Status == nilda.PaymentAuthorized || (s.Status == nilda.PaymentPending && s.Reader != \"\" && s.FailureCode != nilda.PaymentFailAmountMismatch)"},
+		// Still waiting at its reader, which a person's resolve may not end (Core's 69530251, 2026-12-04; Decide).
+		{inperson, "inperson.go", "return status == StatusPending && reader != \"\" && failureCode != FailAmountMismatch && !(voidRequested && !holdAskPending)"},
+		{kit, "nildatest/paymentinperson.go", "return s.Status == nilda.PaymentPending && s.Reader != \"\" && s.FailureCode != nilda.PaymentFailAmountMismatch && !(s.VoidRequested && !p.holdDue[s.ID])"},
 		// A reader left waiting: Core's figures, the kit's too.
 		{inperson, "inperson.go", "readerWait = 5 * time.Minute"},
 		{kit, "nildatest/paymentinperson.go", "readerWait = 5 * time.Minute"},

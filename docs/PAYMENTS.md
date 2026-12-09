@@ -173,7 +173,12 @@ and clears the failure code; a held mismatch is resolved **at the amount the pro
 mismatch in another CURRENCY cannot be resolved: it is refunded at the processor and rejected). Reject moves it
 to `rejected` with `amount_mismatch` if that is why it was held, `cancelled` otherwise, and the person's note
 becomes its `failure_message`. A `resolved` session carries no failure message; the note is in the audit log.
-The consumer is told the change like any other.
+The consumer is told the change like any other. A payment still waiting at its card reader is **not** resolved by a
+person (Core, 2026-12-04): the reader is still armed and nobody knows yet whether the payer paid. A resolve asks its
+gateway to look first (`payment.sync`) and ends on what it reports — paid, the person is answered the resolved payment;
+still waiting, the resolve is refused (409). The person rejects it instead, which calls the reader off first, or decides
+it either way once Core has given up calling the reader off. `nildatest.Payments.Decide` does the same, refusing with
+Core's sentence (a Go error, not a status code).
 
 ## 4. Writing a gateway
 
@@ -427,7 +432,8 @@ any other method. A gateway that lists it implements **`nilda.PaymentCapturer`**
    payment a **deadline** — your start answer's `ExpiresAt`, at most 30 minutes away, or five minutes when you name none —
    and past it asks you to look (`payment.sync`), then sends `payment.void` itself. A void you leave unanswered eight
    times (about two hours, with the usual backoff) is left `pending` for a person on Settings → Payments, logged as an
-   error; a person's reject of a payment still waiting at its reader asks the void first, too.
+   error; a person's reject of a payment still waiting at its reader asks the void first, too, and a person's resolve of
+   one asks you to look it up (`payment.sync`) and is refused unless you report the money.
 
 A reader's `ID` and `Label` are one plain line: no control character (a newline forges a log line) and no
 bidirectional override or isolate (U+202A–U+202E, U+2066–U+2069), which would show staff a name that is not the

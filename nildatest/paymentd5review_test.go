@@ -3,6 +3,7 @@ package nildatest
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -226,5 +227,78 @@ func TestAPersonsRejectStopsTheReaderInTheKit(t *testing.T) {
 	decided, err := w.pay.Decide(s.ID, "reject", "the payer left")
 	if err != nil || decided.Status != nilda.PaymentRejected || decided.FailureCode != nilda.PaymentFailVoided || len(w.gw.Voided) != 2 {
 		t.Fatalf("a reject that stopped the reader: %+v, %v, asked %d", decided, err, len(w.gw.Voided))
+	}
+}
+
+// paidOnSync is a reader gateway whose look-up (payment.sync) finds the payer paid and reports it.
+type paidOnSync struct {
+	StubGateway
+	synced []string
+	report func(ctx context.Context, id string)
+}
+
+func (g *paidOnSync) SyncPayment(ctx context.Context, s nilda.PaymentSession) error {
+	g.synced = append(g.synced, s.ID)
+	g.report(ctx, s.ID)
+	return nil
+}
+
+// A person's resolve of a payment still waiting at its reader (Core's 69530251, 2026-12-04): refused while the reader
+// waits, since "paid" there hands the goods over on no money and leaves the reader armed; ended on the gateway's word
+// when its look-up finds the money; and the person's to decide either way once the kit gave up calling the reader off.
+func TestAPersonCannotResolveAPaymentStillWaitingAtItsReaderInTheKit(t *testing.T) {
+	w := tillWorld(t)
+	ctx := context.Background()
+	s, err := w.shopAPI.CreateSession(ctx, "till-1#1", atTill())
+	if err != nil || s.Status != nilda.PaymentPending {
+		t.Fatalf("a till's payment: %+v, %v", s, err)
+	}
+	if _, err := w.pay.Decide(s.ID, "resolve", "the payer said they paid"); err == nil ||
+		!strings.Contains(err.Error(), "still waiting at its card reader") {
+		t.Fatalf("a resolve of a payment still at its reader: %v — want refused in Core's words", err)
+	}
+	if got, _ := w.pay.GetSession(s.ID); got.Status != nilda.PaymentPending || got.VoidRequested || len(w.gw.Voided) != 0 {
+		t.Fatalf("the refused resolve changed the payment: %+v, voids asked %d", got, len(w.gw.Voided))
+	}
+	// A reject still calls the reader off: the way to stop it.
+	if got, err := w.pay.Decide(s.ID, "reject", "the payer left"); err != nil || got.Status != nilda.PaymentRejected ||
+		len(w.gw.Voided) != 1 {
+		t.Fatalf("a reject of the same payment: %+v, %v, voids asked %d", got, err, len(w.gw.Voided))
+	}
+
+	// The gateway's word ends it: its look-up finds the money, and the resolve answers the resolved payment.
+	g := &paidOnSync{StubGateway: *w.gw}
+	g.report = func(ctx context.Context, id string) {
+		if _, err := w.gwAPI.Resolve(ctx, id, nilda.PaymentResolution{AmountMinor: 450, Currency: "EUR"}); err != nil {
+			t.Errorf("the gateway's report of the money: %v", err)
+		}
+	}
+	w.pay.Gateway("testpay", g)
+	paid, err := w.shopAPI.CreateSession(ctx, "till-2#1", atTill())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := w.pay.Decide(paid.ID, "resolve", "")
+	if err != nil || got.Status != nilda.PaymentResolved || got.AmountMinor != 450 || len(g.synced) != 1 || g.synced[0] != paid.ID {
+		t.Fatalf("a resolve the gateway's look-up answered: %+v, %v, looked up %v", got, err, g.synced)
+	}
+
+	// A reader that will not stop, its void given up: the person decides it, resolve included.
+	w.pay.Gateway("testpay", w.gw)
+	stuck, err := w.shopAPI.CreateSession(ctx, "till-3#1", atTill())
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.gw.VoidErr = errors.New("the reader did not answer")
+	_ = w.pay.ExpireReader(ctx, stuck.ID)
+	for range maxReaderVoidAsks + 2 {
+		w.pay.Deliver(ctx)
+	}
+	if got, _ := w.pay.GetSession(stuck.ID); got.Status != nilda.PaymentPending || !got.VoidRequested {
+		t.Fatalf("a reader that will not stop: %+v", got)
+	}
+	decided, err := w.pay.Decide(stuck.ID, "resolve", "the processor's dashboard shows it paid")
+	if err != nil || decided.Status != nilda.PaymentResolved || decided.VoidRequested {
+		t.Fatalf("a person resolves a payment whose call-off was given up: %+v, %v", decided, err)
 	}
 }

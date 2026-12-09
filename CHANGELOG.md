@@ -10,7 +10,33 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 
 ## Unreleased
 
+### Added
+
+- `EffectUninstall` (`"uninstall"`) and `EffectUnrecoverable` (`"unrecoverable"`), Core's two new effects (2026-12-07,
+  2026-12-08). `uninstall`: a plugin's code taken off the site or put back from the recycle bin — asked before every call.
+  `unrecoverable`: what no bin and no undo brings back (fewer backups kept, a shorter retention window) — asked before
+  every call, and applied only by a person's tap on a card that shows what goes, never a connected app's question.
+  `Effects()`, `Known()`, `AlwaysAsks()` (true for both), Init's check and a `SettingField`'s marshalling know them. A
+  Core before them refuses a plugin that declares one at install, as it does any effect it does not know.
+
+### Changed
+
+- An Undo whose inverse drops "applied only by a person's tap on a card" is refused at Init (an `unrecoverable` change
+  undone by an `uninstall` ability, say), as Core's module `Rule.Loses` now refuses it. The SDK's rule table carries
+  Core's fifth obligation (`OnCard`) for it; nothing exported changed. No `OnCard` predicate is exported: nothing on the
+  wire carries it (Core reads it from the effect) and the effect's own documentation says it.
+- `nildatest.Payments.Decide`: a person's `resolve` of a payment still waiting at its card reader now does what Core's
+  Decide does since 2026-12-04 — it asks the gateway to look first (`payment.sync`, as `Sync`), answers the resolved
+  payment when the gateway reported the money, and is refused while the reader still waits ("this payment is still
+  waiting at its card reader, …", Core's sentence). A reject still calls the reader off first; a payment whose call-off
+  the kit gave up is decided either way. Before, the kit resolved it at once and left the reader armed. A test that
+  resolved such a payment by hand now gets the refusal: report the gateway's outcome instead, or reject it.
+
 ### Documentation
+
+- `VisitorCall.Path` is `""` when the agent is on no page: Core's MCP endpoint (`/mcp`) lists every offered visitor tool
+  whatever its `Paths`, and a call from there carries no page. A tool that needs a page asks for it in its arguments.
+  No change to the types.
 
 - `shop.events/v1`: `total_minor` and `refunded_minor` are defined, so a subscriber can tell what an order is worth now
   (`total_minor − refunded_minor`): refunded is every refund that succeeded, an edit's included, never a chargeback; the
