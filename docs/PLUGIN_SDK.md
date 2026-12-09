@@ -1301,8 +1301,10 @@ answer. Leave `Run` nil and the call reaches `HandleHook` under `nilda.VisitorTo
 
 When the tool says no ("that size is sold out"), return `nilda.RefuseVisitor(code, message)`: the message is what
 the agent reads, and the code — a short lowercase word such as `out_of_stock` — reaches it beside the words, through
-Core, so it can act without parsing English (from v0.84.0; an older Core passes the words alone). Any other error is
-the site failing, and a stranger is told only that it could not answer just now.
+Core, so it can act without parsing English (from v0.84.0; an older Core passes the words alone). It is a
+`nilda.VisitorRefusal{Code, Message}`, and an error type of your own can stand for one by answering `errors.As` with it;
+`nilda.VisitorRefusalCode(err)` reads the code back, as Core does and a test can. Any other error is the site failing,
+and a stranger is told only that it could not answer just now.
 
 Requires the `visitor_tools` capability, and each tool declared in `plugin.json`'s `"visitor_tools"` (name,
 description, effect, paths) exactly as Init returns it — Core offers only those. Do not type the list:
