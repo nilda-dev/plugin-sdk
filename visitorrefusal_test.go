@@ -35,6 +35,7 @@ func TestAVisitorToolsRefusalReachesCoreWithItsCode(t *testing.T) {
 		"a capital code":      {RefuseVisitor("OutOfStock", "sold out"), "", "sold out"},
 		"no code":             {RefuseVisitor("", "sold out"), "", "sold out"},
 		"no refusal":          {errors.New("the catalogue did not answer"), "", "the catalogue did not answer"},
+		"a pointer refusal":   {&VisitorRefusal{Code: "cart_expired", Message: "make a new basket"}, "cart_expired", "make a new basket"},
 	} {
 		err := answer(c.err)
 		if status.Code(err) != codes.Unknown || status.Convert(err).Message() != c.said {

@@ -56,8 +56,8 @@ func visitorRefusalCode(code string) bool {
 // visitorRefusalAnswer is the status a refusal is sent back as: the plugin's answer (codes.Unknown, as every handler
 // error is) with its words, and its code in an ErrorInfo. ok is false for an error that is no refusal.
 func visitorRefusalAnswer(err error) (error, bool) {
-	var r VisitorRefusal
-	if !errors.As(err, &r) {
+	r, ok := visitorRefusalOf(err)
+	if !ok {
 		return nil, false
 	}
 	st := status.New(codes.Unknown, err.Error())
@@ -72,8 +72,7 @@ func visitorRefusalAnswer(err error) (error, bool) {
 // VisitorRefusalCode is the code a visitor tool's refusal carried — Core's side of RefuseVisitor, and a test's.
 // "" when err is no refusal, or one sent with no code.
 func VisitorRefusalCode(err error) string {
-	var r VisitorRefusal
-	if errors.As(err, &r) {
+	if r, ok := visitorRefusalOf(err); ok {
 		if visitorRefusalCode(r.Code) {
 			return r.Code
 		}
@@ -89,4 +88,18 @@ func VisitorRefusalCode(err error) string {
 		}
 	}
 	return ""
+}
+
+// visitorRefusalOf is the refusal inside err, returned as a value or as a pointer: a tool that returned
+// &VisitorRefusal{…} would otherwise keep its words and lose its code.
+func visitorRefusalOf(err error) (VisitorRefusal, bool) {
+	var r VisitorRefusal
+	if errors.As(err, &r) {
+		return r, true
+	}
+	var p *VisitorRefusal
+	if errors.As(err, &p) && p != nil {
+		return *p, true
+	}
+	return VisitorRefusal{}, false
 }
