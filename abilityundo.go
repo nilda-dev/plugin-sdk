@@ -40,8 +40,8 @@ import (
 type AbilityUndo struct {
 	// By is the inverse: an ability of this plugin — this one, for a change that is its own inverse (set a price back)
 	// — that Core calls with the result's undo.args when a person presses Undo. It changes something (not read or
-	// analyze), and its effect obliges at least what this ability's does (Core's Rule.Loses: a person's act, asked
-	// every call, asked before a run, charged; no effect counts as outward) — stricter, never weaker.
+	// analyze), and its effect obliges at least what this ability's does (Core's Rule.Loses: a person's act, a person's
+	// tap on a card, asked every call, asked before a run, charged; no effect counts as outward) — stricter, never weaker.
 	By string
 	// Check is a read-class ability of this plugin that says whether the target is still as the change left it. Core
 	// calls it with {"kind": …, "id": …} (the result's undo.target) — its InputSchema must be exactly that object, both
@@ -208,8 +208,9 @@ func checkAbilityUndo(list []Ability) error {
 					"change back moves money too, so declare the inverse's effect money", a.Name, u.By)
 			}
 			// AN INVERSE MAY BE STRICTER, NEVER WEAKER (Core's module Rule.Loses): an Undo is a call of its own, and an
-			// inverse that drops an obligation the change had — asked every call, asked before a run, charged — is a
-			// door round it. An ability with no effect is outward to Core, so its inverse must ask before a run too.
+			// inverse that drops an obligation the change had — a person's tap on a card, asked every call, asked before a
+			// run, charged — is a door round it. An ability with no effect is outward to Core, so its inverse must ask
+			// before a run too.
 			if lost := abilityRule(a).loses(abilityRule(inv)); len(lost) > 0 {
 				return fmt.Errorf("ability %q is undone by %q, which drops what %q obliges: %s — declare an inverse "+
 					"whose effect obliges at least as much", a.Name, u.By, a.Name, strings.Join(lost, ", "))

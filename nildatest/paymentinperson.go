@@ -62,6 +62,15 @@ func (p *Payments) voidGivenUp(s nilda.PaymentSession) bool {
 	return s.Status == nilda.PaymentPending && s.Reader != "" && s.VoidRequested && !p.holdDue[s.ID]
 }
 
+// waitingAtReader is Core's (inperson.go, its 69530251, 2026-12-04): a payment still waiting at its card reader with
+// the kit calling it off or able to — pending at a reader, not held for an amount mismatch, and not one whose void the
+// kit stopped asking (voidGivenUp). A person never resolves one: only the gateway's word does (Decide). Callers hold
+// p.mu.
+func (p *Payments) waitingAtReader(s nilda.PaymentSession) bool {
+	return s.Status == nilda.PaymentPending && s.Reader != "" && s.FailureCode != nilda.PaymentFailAmountMismatch &&
+		!(s.VoidRequested && !p.holdDue[s.ID])
+}
+
 // voidAskAfter is Core's (capture.go): after s moved from status was, a void asked of it stays only while it has
 // something to let go — dropped once the payment is over; handed on, owed from now, when a payment whose start had not
 // answered now waits at its reader. Callers hold p.mu.

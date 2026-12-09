@@ -243,6 +243,8 @@ const EffectRedirect
 const EffectRole
 const EffectSignIn
 const EffectSpend
+const EffectUninstall
+const EffectUnrecoverable
 const EmailDate
 const EmailHTML
 const EmailList

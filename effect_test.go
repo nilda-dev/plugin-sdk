@@ -201,9 +201,9 @@ func TestACredentialSettingMustBeSecret(t *testing.T) {
 }
 
 // B4a review F1: an inverse is held to every obligation of the change it takes back, by Core's own rule (module
-// Rule.Loses). So the SDK's whole rule table — a person's act, asked every call, asked before a run, charged — is Core's,
-// row by row, and its loses reads as Core's does: the four obligations and the one shortcut (a rule that asks every
-// time, or is a person's, is never in a run).
+// Rule.Loses). So the SDK's whole rule table — a person's act, a person's tap on a card, asked every call, asked before a
+// run, charged — is Core's, row by row, and its loses reads as Core's does: the five obligations and the shortcuts (a
+// rule that asks every time, or is a person's, is never in a run; a person's act keeps the card).
 func TestTheEffectRulesAreCores(t *testing.T) {
 	src := coreSource(t, "internal", "module", "effect.go")
 	table := src[strings.Index(src, "var effectRules = map[ToolEffect]Rule{"):]
@@ -222,9 +222,12 @@ func TestTheEffectRulesAreCores(t *testing.T) {
 			t.Errorf("core's effectRules row %s is no SDK effect", m[1])
 			continue
 		}
+		// OnCard is Core's fifth obligation (its 7ca744d6, 2026-12-08: a person's tap on a card applies it), read as the
+		// other four are, so the SDK's row for an effect is Core's whole rule rather than four fifths of it.
 		want := effectRule{
 			humanOnly: strings.Contains(m[2], "HumanOnly: true"), alwaysAsk: strings.Contains(m[2], "AlwaysAsk: true"),
 			asksInRun: strings.Contains(m[2], "AsksInRun: true"), billed: strings.Contains(m[2], "Billed: true"),
+			onCard: strings.Contains(m[2], "OnCard: true"),
 		}
 		if got := ruleOf(e); got != want {
 			t.Errorf("ruleOf(%q) = %+v, core's effectRules says %+v", e, got, want)
@@ -238,6 +241,7 @@ func TestTheEffectRulesAreCores(t *testing.T) {
 	for _, line := range []string{
 		"neverInARun := to.AlwaysAsk || to.HumanOnly",
 		`{r.HumanOnly, to.HumanOnly, "a person's own act"},`,
+		`{r.OnCard, to.OnCard || to.HumanOnly, "applied only by a person's tap on a card"},`, // Core's 7ca744d6
 		`{r.AlwaysAsk, to.AlwaysAsk, "asks before every call"},`,
 		`{r.AsksInRun, to.AsksInRun || neverInARun, "asks before a build runs it"},`,
 		`{r.Billed, to.Billed || to.HumanOnly, "is counted as charged"},`,
@@ -384,5 +388,50 @@ func TestDeletingForGoodIsAPersonsOwnAct(t *testing.T) {
 	raw, err := json.Marshal(SettingField{Key: "keep_months", Effect: EffectDeletePermanent})
 	if err != nil || !strings.Contains(string(raw), `"always_ask":true`) {
 		t.Errorf("a delete_permanent field = %s, %v", raw, err)
+	}
+}
+
+// uninstall and unrecoverable (Core's module.EffectUninstall, 2026-12-07, and module.EffectUnrecoverable, 2026-12-08):
+// both ask before every call; unrecoverable is also applied only by a person's tap on a card, which an inverse must
+// keep — only a person's own act, which no tool performs at all, keeps it without saying it.
+func TestUninstallAsksAndUnrecoverableIsAPersonsTap(t *testing.T) {
+	if EffectUninstall != "uninstall" || EffectUnrecoverable != "unrecoverable" {
+		t.Fatalf("EffectUninstall = %q, EffectUnrecoverable = %q", EffectUninstall, EffectUnrecoverable)
+	}
+	for _, e := range []Effect{EffectUninstall, EffectUnrecoverable} {
+		if !e.Known() || !e.AlwaysAsks() || ruleOf(e).humanOnly {
+			t.Errorf("%s: known %v, asks %v, rule %+v — want known, asked every call, not a person's own act", e,
+				e.Known(), e.AlwaysAsks(), ruleOf(e))
+		}
+		raw, err := json.Marshal(SettingField{Key: "k", Effect: e})
+		if err != nil || !strings.Contains(string(raw), `"always_ask":true`) {
+			t.Errorf("a %s settings field = %s, %v", e, raw, err)
+		}
+		if err := checkAbilityEffects([]Ability{{Name: "act", Effect: e, AlwaysAsk: true}}); err != nil {
+			t.Errorf("%s on an ability, AlwaysAsk beside it, refused: %v", e, err)
+		}
+	}
+	if ruleOf(EffectUninstall).onCard || !ruleOf(EffectUnrecoverable).onCard {
+		t.Errorf("onCard: uninstall %v, unrecoverable %v — want only unrecoverable", ruleOf(EffectUninstall).onCard,
+			ruleOf(EffectUnrecoverable).onCard)
+	}
+	if l := ruleOf(EffectUnrecoverable).loses(ruleOf(EffectUninstall)); strings.Join(l, ",") != "applied only by a person's tap on a card" {
+		t.Errorf("unrecoverable -> uninstall loses %v", l)
+	}
+	for _, to := range []Effect{EffectUnrecoverable, EffectDeletePermanent, EffectCredential} {
+		if l := ruleOf(EffectUnrecoverable).loses(ruleOf(to)); len(l) != 0 {
+			t.Errorf("unrecoverable -> %s loses %v", to, l)
+		}
+	}
+	if l := ruleOf(EffectUninstall).loses(ruleOf(EffectMoney)); len(l) != 0 {
+		t.Errorf("uninstall -> money loses %v", l)
+	}
+	// An Undo is refused at Init when its inverse drops the card, as Core's AbilityUndoRefusals refuses it.
+	err := checkAbilityUndo([]Ability{
+		{Name: "keep_fewer", Class: ClassWrite, Effect: EffectUnrecoverable, Undo: UndoBy("keep_more")},
+		{Name: "keep_more", Class: ClassWrite, Effect: EffectUninstall},
+	})
+	if err == nil || !strings.Contains(err.Error(), "applied only by a person's tap on a card") {
+		t.Errorf("an inverse that drops the card passed or did not say so: %v", err)
 	}
 }

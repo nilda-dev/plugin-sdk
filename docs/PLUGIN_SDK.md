@@ -1094,6 +1094,8 @@ writes it) and `SettingField.Effect` to one of `nilda.Effects()`:
 | `EffectOutboundMail` | mail to customers or visitors | yes |
 | `EffectBulk` | many items in one call | yes |
 | `EffectPolicy` | what the business holds its customers to: the terms they accept, a privacy notice, whether it takes bookings or orders online at all (v0.78.0; a Core before it refuses the plugin at install) | yes |
+| `EffectUninstall` | takes a plugin's code off the site, or puts it back from the recycle bin: what it serves stops at once and the credentials it was given are dropped (a Core before it refuses the plugin at install) | yes |
+| `EffectUnrecoverable` | takes what no recycle bin and no undo brings back (fewer backups kept, a shorter retention window). The assistant prepares it and only a person's tap on a card that shows what goes applies it — never a connected app's question; unlike `EffectDeletePermanent` the person need not redo it by hand on your screen (a Core before it refuses the plugin at install) | yes |
 | `EffectSpend` | spends the owner's AI credit or a paid provider (a build asks before running it) | no |
 | `EffectOutward` | fetches from or sends to an address outside the site (a build asks before running it) | no |
 | `EffectPublish` | makes something visible to the public (the class's own preview is the question) | no |
@@ -1147,9 +1149,9 @@ ledger line, cannot call a Go function.
 not declare; one whose effect is a person's own act (`EffectCredential`, `EffectSignIn`); one an Undo's door does not reach — an Undo
 is pressed in the panel and by a connected app, so the inverse names no `Callers`, or both `CallerKindAI` and
 `CallerKindMCP`; an inverse of class `read` or `analyze`, which changes nothing; **an inverse that obliges less than
-the change** — Core's rule for its effect may be stricter, never weaker: a person's act, asked every call, asked before
-a build runs it, counted as charged (an ability with no `Effect` is outward to Core, so a build asks before running
-it, and its inverse must ask too); a money change (`EffectMoney`) whose inverse is not money; a check that is not
+the change** — Core's rule for its effect may be stricter, never weaker: a person's act, applied only by a person's tap
+on a card (`EffectUnrecoverable`), asked every call, asked before a build runs it, counted as charged (an ability with
+no `Effect` is outward to Core, so a build asks before running it, and its inverse must ask too); a money change (`EffectMoney`) whose inverse is not money; a check that is not
 `read`, or whose schema takes more or less than the target; `By` and `NoUndo` together, or a compensation beside `By`;
 and any `Undo` on a `read` or `analyze` ability. A reason is a
 `nilda.UndoReason`, one of `nilda.UndoReasons()` (`UndoReason.Known()` asks), which Core says in the reader's language:
