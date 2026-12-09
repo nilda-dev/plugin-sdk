@@ -80,7 +80,9 @@ type VisitorTool struct {
 type VisitorCall struct {
 	// Args is the raw JSON arguments the visitor's agent sent, already checked by Core to be a JSON object.
 	Args json.RawMessage `json:"args,omitempty"`
-	// Path is the page the agent was on, with its leading slash: "/shop/product/mug".
+	// Path is the page the agent was on, with its leading slash: "/shop/product/mug". "" when the agent is on no page:
+	// it called through the site's MCP endpoint (/mcp), where every offered tool is listed whatever its Paths, so a
+	// tool that needs a page asks for one in its arguments rather than reading this.
 	Path string `json:"path"`
 	// VisitorKey is Core's opaque key for the caller's address — a keyed hash that changes every UTC day and is not the
 	// same for two plugins, never the address (VisitorKey reads the same thing on your route). Limit a caller by it.

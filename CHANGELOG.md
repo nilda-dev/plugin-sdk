@@ -12,6 +12,10 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 
 ### Documentation
 
+- `VisitorCall.Path` is `""` when the agent is on no page: Core's MCP endpoint (`/mcp`) lists every offered visitor tool
+  whatever its `Paths`, and a call from there carries no page. A tool that needs a page asks for it in its arguments.
+  No change to the types.
+
 - `shop.events/v1`: `total_minor` and `refunded_minor` are defined, so a subscriber can tell what an order is worth now
   (`total_minor − refunded_minor`): refunded is every refund that succeeded, an edit's included, never a chargeback; the
   worth is what the order owes, at most the money taken less the refunds (while the order goes on, what it still owes
