@@ -923,6 +923,7 @@ const UserStatusBanned
 const UserStatusPending
 const UserStatusSuspended
 const VisitorRead
+const VisitorRefusalDomain
 const VisitorSubmit
 const VoidKeyPrefix
 const VoidPending
@@ -2976,6 +2977,8 @@ field VisitorCall.IP string json:ip
 field VisitorCall.Path string json:path
 field VisitorCall.UserAgent string json:user_agent
 field VisitorCall.VisitorKey string json:visitor_key
+field VisitorRefusal.Code string
+field VisitorRefusal.Message string
 field VisitorTool.Description string
 field VisitorTool.Effect VisitorEffect
 field VisitorTool.InputSchema json.RawMessage
@@ -3137,6 +3140,7 @@ func ProtocolForSDK(string) (int, bool)
 func ReadImportCall([]byte) (ImportCall, error)
 func RefundCanMove(string, string) (bool)
 func RefundRefusalOf(error) (RefundRefusal, bool)
+func RefuseVisitor(string, string) (error)
 func RegisterContractForTest(ServiceContract) (func())
 func ReportScreens() ([]string)
 func RewardRefusals() ([]string)
@@ -3183,6 +3187,7 @@ func VisitorConsent(*http.Request) (ConsentSnapshot, bool)
 func VisitorCountry(*http.Request) (string, bool)
 func VisitorKey(*http.Request) (string)
 func VisitorLocale(*http.Request) (string, bool)
+func VisitorRefusalCode(error) (string)
 func VisitorToolHook(string) (string)
 func WithCallInfo(context.Context, CallInfo) (context.Context)
 func WriteAccountSection(http.ResponseWriter, int, string)
@@ -3623,6 +3628,7 @@ method (TrackRequest) Validate() (error)
 method (TrackResult) Validate() (error)
 method (TrashItem) Validate() (error)
 method (UndoReason) Known() (bool)
+method (VisitorRefusal) Error() (string)
 method (VisitorTool) Validate() (error)
 method (VoidRequest) Validate() (error)
 method (VoidResult) Validate() (error)
@@ -4095,6 +4101,7 @@ type UserQuery
 type Viewer
 type VisitorCall
 type VisitorEffect
+type VisitorRefusal
 type VisitorTool
 type VoidRequest
 type VoidResult
