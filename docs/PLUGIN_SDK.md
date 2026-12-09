@@ -1151,8 +1151,9 @@ is pressed in the panel and by a connected app, so the inverse names no `Callers
 `CallerKindMCP`; an inverse of class `read` or `analyze`, which changes nothing; **an inverse that obliges less than
 the change** — Core's rule for its effect may be stricter, never weaker: a person's act, applied only by a person's tap
 on a card (`EffectUnrecoverable`), asked every call, asked before a build runs it, counted as charged (an ability with
-no `Effect` is outward to Core, so a build asks before running it, and its inverse must ask too); a money change (`EffectMoney`) whose inverse is not money; a check that is not
-`read`, or whose schema takes more or less than the target; `By` and `NoUndo` together, or a compensation beside `By`;
+no `Effect` is outward to Core, so a build asks before running it, and its inverse must ask too); a money change
+(`EffectMoney`) whose inverse is not money; a check that is not `read`, or whose schema takes more or less than the
+target; `By` and `NoUndo` together, or a compensation beside `By`;
 and any `Undo` on a `read` or `analyze` ability. A reason is a
 `nilda.UndoReason`, one of `nilda.UndoReasons()` (`UndoReason.Known()` asks), which Core says in the reader's language:
 

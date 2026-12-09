@@ -177,7 +177,8 @@ The consumer is told the change like any other. A payment still waiting at its c
 person (Core, 2026-12-04): the reader is still armed and nobody knows yet whether the payer paid. A resolve asks its
 gateway to look first (`payment.sync`) and ends on what it reports — paid, the person is answered the resolved payment;
 still waiting, the resolve is refused (409). The person rejects it instead, which calls the reader off first, or decides
-it either way once Core has given up calling the reader off. `nildatest.Payments.Decide` does the same.
+it either way once Core has given up calling the reader off. `nildatest.Payments.Decide` does the same, refusing with
+Core's sentence (a Go error, not a status code).
 
 ## 4. Writing a gateway
 
