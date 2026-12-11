@@ -233,6 +233,7 @@ const DisputeWon
 const EffectBulk
 const EffectCredential
 const EffectDeletePermanent
+const EffectEndpoint
 const EffectMoney
 const EffectNone
 const EffectOutboundMail
@@ -241,8 +242,11 @@ const EffectPolicy
 const EffectPublish
 const EffectRedirect
 const EffectRole
+const EffectSecretOnCard
 const EffectSignIn
 const EffectSpend
+const EffectUninstall
+const EffectUnrecoverable
 const EmailDate
 const EmailHTML
 const EmailList
@@ -3579,6 +3583,8 @@ method (RewardCreditRequest) Validate() (error)
 method (RewardDiscountRequest) Validate() (error)
 method (RewardIssuedAnswer) Validate() (error)
 method (RewardWriteAnswer) Validate() (error)
+method (RowAction) MarshalJSON() ([]byte, error)
+method (RowAction) Validate() (error)
 method (ServiceAnswer) Decode(any) (error)
 method (ServiceContract) AssistantTools() ([]string)
 method (ServiceContract) Experimental() (bool)

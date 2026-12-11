@@ -370,7 +370,34 @@ func TestThePaymentRoutesAreCores(t *testing.T) {
 	}
 	consumer, gateway := grants("CapPaymentSession"), grants("CapPaymentGateway")
 	core := map[string]string{} // "METHOD /payments/…" -> who
-	for _, m := range regexp.MustCompile(`[gr]\.(GET|POST|PUT|PATCH|DELETE)\("([^"]+)", h\.(\w+)\)`).FindAllStringSubmatch(src, -1) {
+	// Every group rest.go declares on the payments prefix — the standards chain's, the gateway reports' and, since Core's
+	// keys-kept-by-route change, the writes whose key the payment tables keep — read from its declaration, never listed.
+	var groups []string
+	for _, m := range regexp.MustCompile(`(?m)^\s*(\w+) := rg\.Group\("`+regexp.QuoteMeta(group[1])+`"`).FindAllStringSubmatch(src, -1) {
+		groups = append(groups, m[1])
+	}
+	if len(groups) == 0 {
+		t.Fatal("core's rest.go declares no route group on the payments prefix this guard can read — repoint it")
+	}
+	routeRe := regexp.MustCompile(`\b(?:` + strings.Join(groups, "|") + `)\.(GET|POST|PUT|PATCH|DELETE)\("([^"]+)", h\.(\w+)\)`)
+	// Every route registration in rest.go is one this guard reads: a route on a receiver it does not know (a sub-group,
+	// `x := g.Group(""); x.POST(…)`) or in a shape it cannot parse would otherwise pass unnoticed.
+	known := map[string]bool{}
+	for _, g := range groups {
+		known[g] = true
+	}
+	all := regexp.MustCompile(`\b(\w+)\.(GET|POST|PUT|PATCH|DELETE)\(`).FindAllStringSubmatch(src, -1)
+	for _, m := range all {
+		if !known[m[1]] {
+			t.Errorf("core's rest.go registers a route on %q (%s), a receiver this guard does not read — teach it the group",
+				m[1], m[2])
+		}
+	}
+	if read := routeRe.FindAllStringSubmatch(src, -1); len(read) != len(all) {
+		t.Errorf("core's rest.go has %d route registrations and this guard reads %d — one is in a shape it cannot parse",
+			len(all), len(read))
+	}
+	for _, m := range routeRe.FindAllStringSubmatch(src, -1) {
 		fn := from(t, src, "func (h *RESTHandlers) "+m[3]+"(c *gin.Context) {", "core's rest.go")
 		c := regexp.MustCompile(`caller\(c, apistandards\.(\w+), (side\w+)\)`).FindStringSubmatch(upTo(t, fn, "\n}", "core's "+m[3]))
 		if c == nil {
@@ -552,11 +579,19 @@ func TestTheKitsDecisionIsCores(t *testing.T) {
 		{`DecisionResolve = "resolve" DecisionReject = "reject"`, `if decision != "resolve" && decision != "reject" {`},
 		// Core's d6f8fed90 (2026-10-30) moved the two refusals about the payment itself into decisionRefused, one home
 		// for the assistant's preview and the apply; Decide's apply asks it first, as before.
-		{`if err := decisionRefused(decision, cur.Status, cur.FailureCode, cur.Currency, cur.ReportedAmountMinor, cur.ReportedCurrency); err != nil { return false, err }`,
+		{`if err := decisionRefused(decision, cur.Status, cur.FailureCode, cur.Currency, cur.ReportedAmountMinor, cur.ReportedCurrency, waitingAtReader(cur)); err != nil { return false, err }`,
 			`if s.Status != nilda.PaymentPending {`},
-		{`func decisionRefused(decision, status, failureCode, currency string, reported *int64, reportedCurrency string) error { ` +
+		{`func decisionRefused(decision, status, failureCode, currency string, reported *int64, reportedCurrency string, waiting bool) error { ` +
 			`if status != StatusPending { return apperr.Conflict("only a payment that is pending can be decided by a person")`,
 			`if s.Status != nilda.PaymentPending { return nilda.PaymentSession{}, fmt.Errorf("nildatest: only a payment that is pending can be decided by a person;`},
+		// A resolve of a payment still waiting at its card reader (Core's audit of 2026-12-04): the gateway is asked
+		// first (payment.sync), the payment ends on its word, and one still waiting is refused in Core's words.
+		{`if cur, err := s.store.GetSession(ctx, sid); err == nil && waitingAtReader(cur) { s.lookedUp(ctx, cur) after, err := s.store.GetSession(ctx, sid)`,
+			`if s, ok := p.sessions[id]; ok && decision == "resolve" && p.waitingAtReader(*s) { p.mu.Unlock() _ = p.Sync(context.Background(), id)`},
+		{`if after.Status == StatusResolved { return s.decided(ctx, sid, decision, note) }`,
+			`if after, ok := p.sessions[id]; ok && after.Status == nilda.PaymentResolved { p.mu.Unlock() return *after, nil }`},
+		{`if decision == DecisionResolve && waiting { return apperr.Conflict("this payment is still waiting at its card reader, and the gateway has not said the " + "payer paid; it resolves by itself when the gateway reports the money. To stop it, reject it: the " + "reader is called off first")`,
+			`if decision == "resolve" && p.waitingAtReader(*s) { return nilda.PaymentSession{}, fmt.Errorf("nildatest: this payment is still waiting at its card reader, and the " + "gateway has not said the payer paid; it resolves by itself when the gateway reports the money. To stop it, " + "reject it: the reader is called off first")`},
 		{`if decision == DecisionResolve && failureCode == FailAmountMismatch && reported != nil && reportedCurrency != currency {`,
 			`if decision == "resolve" { if held { if took.currency != s.Currency {`},
 		{`if cur.FailureCode == FailAmountMismatch && cur.ReportedAmountMinor != nil { next.AmountMinor = *cur.ReportedAmountMinor`,
@@ -576,6 +611,15 @@ func TestTheKitsDecisionIsCores(t *testing.T) {
 		if !strings.Contains(kit, pair.kit) {
 			t.Errorf("nildatest's Decide no longer says %q, the kit's half of Core's %q", pair.kit, pair.core)
 		}
+	}
+	// What "waiting at its reader" is: Core's readerAwaited, field for field (the kit's holdDue is Core's HoldAskPending).
+	inPerson := strings.Join(strings.Fields(coreSource(t, "internal", "payments", "inperson.go")), " ")
+	kitInPerson := strings.Join(strings.Fields(readText(t, "nildatest/paymentinperson.go")), " ")
+	if !strings.Contains(inPerson, `return status == StatusPending && reader != "" && failureCode != FailAmountMismatch && !(voidRequested && !holdAskPending)`) {
+		t.Error("core's readerAwaited changed — re-read nildatest's waitingAtReader against it")
+	}
+	if !strings.Contains(kitInPerson, `return s.Status == nilda.PaymentPending && s.Reader != "" && s.FailureCode != nilda.PaymentFailAmountMismatch && !(s.VoidRequested && !p.holdDue[s.ID])`) {
+		t.Error("nildatest's waitingAtReader is no longer Core's readerAwaited")
 	}
 }
 
