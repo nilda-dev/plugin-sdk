@@ -87,9 +87,9 @@ func (h *kindHandler) HandleHook(ctx context.Context, _ string, _ []byte) ([]byt
 }
 
 // ADR-7(b) of booking's import plan (card T56b): which door Core took a call through is CALL CONTEXT, a field of the
-// wire message Core sets, read by the SDK and handed to the plugin; the four kinds are the strings Core sends.
+// wire message Core sets, read by the SDK and handed to the plugin; the five kinds are the strings Core sends.
 func TestTheCallerKindIsWhatCoreSaidOnTheWire(t *testing.T) {
-	for _, kind := range []string{CallerKindAI, CallerKindMCP, CallerKindImporter, CallerKindOwnerUI} {
+	for _, kind := range []string{CallerKindAI, CallerKindMCP, CallerKindImporter, CallerKindOwnerUI, CallerKindSiteBuild} {
 		h := &kindHandler{}
 		s := &pluginServer{handler: h}
 		if _, err := s.HandleHook(context.Background(), &contract.HookRequest{Hook: "admin.action", CallerKind: kind}); err != nil {
@@ -99,8 +99,9 @@ func TestTheCallerKindIsWhatCoreSaidOnTheWire(t *testing.T) {
 			t.Errorf("Core said %q; CallerKind inside the handler = %q, %v", kind, h.kind, h.ok)
 		}
 	}
-	if CallerKindAI != "ai" || CallerKindMCP != "mcp" || CallerKindImporter != "importer" || CallerKindOwnerUI != "owner_ui" {
-		t.Error("the caller kinds are the strings Core sends: ai, mcp, importer, owner_ui")
+	if CallerKindAI != "ai" || CallerKindMCP != "mcp" || CallerKindImporter != "importer" || CallerKindOwnerUI != "owner_ui" ||
+		CallerKindSiteBuild != "site_build" {
+		t.Error("the caller kinds are the strings Core sends: ai, mcp, importer, owner_ui, site_build")
 	}
 	ctx := withCall(context.Background(), &contract.HookRequest{Hook: "x", CallerKind: CallerKindImporter})
 	if CallOf(ctx).CallerKind != CallerKindImporter {
