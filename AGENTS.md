@@ -90,7 +90,8 @@ repository alone, so there they all skip. Run them with Core checked out beside 
 the skips: `go test -count=1 -v ./... | grep 'core is not checked out'` must print nothing (`go test -v`
 prints a skip's reason on the line BEFORE its `--- SKIP`, so grepping the `--- SKIP` lines never shows it). With
 Core beside it, a file a guard reads that has moved FAILS the guard rather than skipping it. A change that
-passes CI and was never run beside Core has not been checked against Core.
+passes CI and was never run beside Core has not been checked against Core. Failures already known beside Core's current
+`main` are listed in `KNOWN_ISSUES.md`.
 
 If `pins_test.go` goes red, a consumer's pin cannot resolve — fix the pin or cut the tag; never "fix" it by
 loosening what it checks. If you change
