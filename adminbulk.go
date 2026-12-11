@@ -57,6 +57,12 @@ type BulkAction struct {
 	// Permission is the key of one of your manifest's `permissions` a person needs to start this action (see
 	// PermissionDecl). Empty: only those who may configure the whole plugin.
 	Permission string `json:"permission,omitempty"`
+	// Undo is how a whole run is taken back on Core's AI changes ledger, or why it cannot be (v0.85.0,
+	// actionundo.go): By an ability of this plugin that takes back every batch of the run by its run id
+	// (AdminBulkActionResult.Run), with an optional read Check; or NoUndo with a reason and an optional Compensation.
+	// Not Bin: a run bins many rows, and a way back names one. Declared at Init too (InitResult.AdminPages) and in
+	// plugin.json, as a row action's. The zero value declares nothing.
+	Undo AbilityUndo `json:"undo,omitzero"`
 }
 
 // AdminBulkActionHook is the hook Core calls with each batch of a bulk action's run. SUBSCRIBE IT, as you do
@@ -97,6 +103,11 @@ type AdminBulkActionResult struct {
 	// Open names a row of one of your own list pages the owner should open when the run ends — the preview a run
 	// gathered, with its Apply button. Core draws it as a link.
 	Open *BulkOpen `json:"open,omitempty"`
+	// Undo is the run's way back so far (v0.85.0), when its BulkAction declares By: any batch may carry one, and Core
+	// keeps the LATEST batch's, so its Args must take back every batch of the run up to and including this one — name
+	// the run (your Run) rather than this batch's ids. Target is the run as your own record ("price_run", its id).
+	// Serve takes off one the declaration does not call for or that breaks it, as for a row action.
+	Undo *WayBack `json:"undo,omitempty"`
 }
 
 // BulkRowResult is one row's outcome in a batch.

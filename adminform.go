@@ -89,6 +89,10 @@ type PageForm struct {
 	// Permission is the key of one of your manifest's `permissions` a person needs to SAVE this form (v0.70.0);
 	// opening it is the page's. Empty: only those who may configure the whole plugin.
 	Permission string `json:"permission,omitempty"`
+	// Undo is how a save is taken back on Core's AI changes ledger (v0.85.0, actionundo.go): an edit by saving the
+	// row's previous values again (Resave), or by an ability; a new row by an ability that removes it (Create). The
+	// zero value declares nothing. Declared at Init too (InitResult.AdminPages) and in plugin.json, as a row action's.
+	Undo FormUndo `json:"undo,omitzero"`
 }
 
 // AskChangedFields is the one value Ask takes: ask only for the fields a save changes (v0.77.0).
@@ -322,6 +326,11 @@ type AdminFormResult struct {
 	// section as its Section, and its key must not be one of the form's declared fields. Their values ride in Values
 	// like any other field's. Ignored on a save's answer.
 	Fields []FormField `json:"fields,omitempty"`
+	// Undo is a save's way back (v0.85.0), when the form declares an ability for it: FormUndo.Create.By for a new row
+	// (its Args name the row this save created), the edit's By for a changed one. A Resave form answers none — Core
+	// keeps the values and the version the row had before the save itself. Serve takes off one the declaration does
+	// not call for, one on a load, and one on a save that saved nothing (Errors or Conflict).
+	Undo *WayBack `json:"undo,omitempty"`
 }
 
 // FormError is one thing wrong (or worth saying) about a field. Field is a path: "price", or "variants.1.price"

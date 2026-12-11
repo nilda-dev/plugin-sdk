@@ -42,6 +42,7 @@ type manifestUndo struct {
 	Check        string `json:"check,omitempty"`
 	NoUndo       string `json:"no_undo,omitempty"`
 	Compensation string `json:"compensation,omitempty"`
+	Bin          bool   `json:"bin,omitempty"`
 }
 
 // undoOf is u as plugin.json declares it; nil when it declares nothing, so a manifest before v0.66.0 holds.
@@ -49,7 +50,7 @@ func undoOf(u nilda.AbilityUndo) *manifestUndo {
 	if u == (nilda.AbilityUndo{}) {
 		return nil
 	}
-	return &manifestUndo{By: u.By, Check: u.Check, NoUndo: string(u.NoUndo), Compensation: u.Compensation}
+	return &manifestUndo{By: u.By, Check: u.Check, NoUndo: string(u.NoUndo), Compensation: u.Compensation, Bin: u.Bin}
 }
 
 // sameUndo compares two declared ways back, none with none.
