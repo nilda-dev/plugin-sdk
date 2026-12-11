@@ -135,7 +135,7 @@ func (f PageForm) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	type plain PageForm // without this method
-	return json.Marshal(plain(f))
+	return encodeWire(plain(f))
 }
 
 // hiddenRune is Core's hiddenRune (core internal/plugin/plaintext.go), the rule validateForm holds every word of a form
@@ -272,7 +272,7 @@ func (f FormField) MarshalJSON() ([]byte, error) {
 			"secret: true, or the assistant would show its value to the model", f.Key, f.Effect)
 	}
 	type plain FormField // without this method
-	return json.Marshal(plain(f))
+	return encodeWire(plain(f))
 }
 
 // FieldCondition names another field of the same form (or of the same repeater row) and the value it must hold.

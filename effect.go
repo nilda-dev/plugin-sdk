@@ -59,14 +59,34 @@ const (
 	EffectPolicy Effect = "policy"
 	// EffectOutward: fetches from or sends to an address outside the site. A build asks before running it.
 	EffectOutward Effect = "outward"
+	// EffectUninstall: takes a plugin's code off the site, or puts it back from the recycle bin (v0.85.0; Core's
+	// 2026-12-07 rule). It stops what the plugin serves at once and drops the credentials it was given. Asked before
+	// every call.
+	EffectUninstall Effect = "uninstall"
+	// EffectUnrecoverable: takes what no recycle bin or undo brings back — fewer backups kept, a shorter retention
+	// window (v0.85.0; Core's 2026-12-08 rule). The assistant prepares it and only a person's tap on a card that shows
+	// exactly what goes applies it: asked before every call, never answered by a connection's own question, never in a
+	// build.
+	EffectUnrecoverable Effect = "unrecoverable"
+	// EffectEndpoint: an address the server itself connects to and hands its own credentials (v0.85.0; Core's security
+	// review of 2026-12-08). Prepared by the assistant, applied only by a person's tap on a card, as EffectUnrecoverable.
+	EffectEndpoint Effect = "endpoint"
+	// EffectSecretOnCard: a call that leaves a secret for the PERSON to type on the hand-off card, or whose apply shows
+	// them a new one once (v0.85.0; Core's D1 as amended 2026-12-10). Core's own reading of a call — a settings save
+	// naming secret fields in secrets_on_card — never a plugin's declaration: Serve refuses it on an ability, and a
+	// SettingField or FormField with it does not marshal, as Core refuses it at install. Mark the field Secret, and
+	// declare EffectCredential if it needs an effect.
+	EffectSecretOnCard Effect = "secret_on_card"
 )
 
 // effectRule is what an effect obliges every door to do — Core's module.Rule, field for field.
 type effectRule struct {
-	humanOnly bool // a person's own act: no tool performs it
-	alwaysAsk bool // the person is asked before every call; never a step of a build or an automation
-	asksInRun bool // a build asks before running it
-	billed    bool // counted as charged
+	humanOnly    bool // a person's own act: no tool performs it
+	alwaysAsk    bool // the person is asked before every call; never a step of a build or an automation
+	onCard       bool // the assistant prepares it and only a person's tap on a card applies it (always with alwaysAsk)
+	asksInRun    bool // a build asks before running it
+	secretOnCard bool // the card carries a secret the person types, or is shown once (always with onCard)
+	billed       bool // counted as charged
 }
 
 // effectRules is Core's rule table (module.effectRules), row by row; TestTheEffectRulesAreCores holds it there.
@@ -84,6 +104,10 @@ var effectRules = map[Effect]effectRule{
 	EffectSignIn:          {humanOnly: true, alwaysAsk: true},
 	EffectSpend:           {asksInRun: true, billed: true},
 	EffectOutward:         {asksInRun: true},
+	EffectUninstall:       {alwaysAsk: true},
+	EffectUnrecoverable:   {alwaysAsk: true, onCard: true},
+	EffectEndpoint:        {alwaysAsk: true, onCard: true},
+	EffectSecretOnCard:    {alwaysAsk: true, onCard: true, secretOnCard: true},
 }
 
 // ruleOf is the rule e obliges, as Core's RuleOf: nothing for an undeclared effect, Core's failClosed for one outside
@@ -118,6 +142,7 @@ func (r effectRule) loses(to effectRule) []string {
 		words    string
 	}{
 		{r.humanOnly, to.humanOnly, "a person's own act"},
+		{r.onCard, to.onCard || to.humanOnly, "applied only by a person's tap on a card"},
 		{r.alwaysAsk, to.alwaysAsk, "asks before every call"},
 		{r.asksInRun, to.asksInRun || neverInARun, "asks before a build runs it"},
 		{r.billed, to.billed || to.humanOnly, "is counted as charged"},
@@ -176,6 +201,9 @@ func checkEffect(what, name string, e Effect, alwaysAsk bool) error {
 		return nil
 	case !e.Known():
 		return fmt.Errorf("%s %q declares the effect %q, which Core does not know — use one of %v", what, name, e, Effects())
+	case e == EffectSecretOnCard:
+		return fmt.Errorf("%s %q declares the effect %q, which Core reads from a call and a plugin does not declare — "+
+			"mark the field secret, and declare %q if it needs an effect", what, name, e, EffectCredential)
 	case alwaysAsk && !e.AlwaysAsks():
 		return fmt.Errorf("%s %q sets AlwaysAsk beside the effect %q, whose rule does not ask — declare the effect "+
 			"that says why it asks (money, redirect, outbound_mail, …) and drop AlwaysAsk", what, name, e)

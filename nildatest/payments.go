@@ -343,6 +343,12 @@ type reportedMoney struct {
 // the processor, never booked as this payment. "reject" closes it without money: amount_mismatch stays the
 // reason when that is why it was held, cancelled otherwise, and the note is its failure message. Only a pending
 // payment can be decided. The consumer is owed the news, as after any change.
+//
+// A payment still waiting at its card reader (in person, not held for a mismatch, its void not given up) is decided
+// as Core decides it: a reject calls the reader off first (payment.void), and a RESOLVE asks the gateway to look first
+// (payment.sync, through Sync). If the look-up reports the money, the payment ends on the gateway's word. While it
+// still waits, the resolve is refused, in Core's words (Core's audit of 2026-12-04): nobody knows yet whether the
+// payer paid. To resolve one in a test, report it from the gateway; or reject it.
 func (p *Payments) Decide(id, decision, note string) (nilda.PaymentSession, error) {
 	if decision != "resolve" && decision != "reject" {
 		return nilda.PaymentSession{}, fmt.Errorf("nildatest: a decision is resolve or reject, not %q", decision)
@@ -368,6 +374,17 @@ func (p *Payments) Decide(id, decision, note string) (nilda.PaymentSession, erro
 		}
 		p.mu.Lock()
 	}
+	// A resolve of a payment still waiting at its reader asks the gateway first (payment.sync, as Core's Decide does):
+	// what it finds it reports, and the payment ends on its word. Still waiting after that, the resolve is refused below.
+	if s, ok := p.sessions[id]; ok && decision == "resolve" && p.waitingAtReader(*s) {
+		p.mu.Unlock()
+		_ = p.Sync(context.Background(), id) // Core goes on whatever the look-up answered
+		p.mu.Lock()
+		if after, ok := p.sessions[id]; ok && after.Status == nilda.PaymentResolved {
+			p.mu.Unlock()
+			return *after, nil
+		}
+	}
 	defer p.mu.Unlock()
 	s, ok := p.sessions[id]
 	if !ok {
@@ -375,6 +392,11 @@ func (p *Payments) Decide(id, decision, note string) (nilda.PaymentSession, erro
 	}
 	if s.Status != nilda.PaymentPending {
 		return nilda.PaymentSession{}, fmt.Errorf("nildatest: only a payment that is pending can be decided by a person; this one is %s", s.Status)
+	}
+	if decision == "resolve" && p.waitingAtReader(*s) {
+		return nilda.PaymentSession{}, fmt.Errorf("nildatest: this payment is still waiting at its card reader, and the " +
+			"gateway has not said the payer paid; it resolves by itself when the gateway reports the money. To stop it, " +
+			"reject it: the reader is called off first")
 	}
 	took, held := p.reported[s.ID]
 	held = held && s.FailureCode == nilda.PaymentFailAmountMismatch

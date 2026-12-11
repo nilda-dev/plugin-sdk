@@ -878,7 +878,12 @@ func TestTheAssistantSavesSettingsThroughTheSectionsOwnSave(t *testing.T) {
 	flat := strings.Join(strings.Fields(src), " ")
 	for _, want := range []string{
 		"if !CanConfigure(can, key) {",
-		"if err := s.SaveAdminPage(ctx, man.Key, page.Key, in.Values); err != nil {",
+		"if err := s.SaveAdminPage(ctx, man.Key, page.Key, save); err != nil {",
+		// "or the call may name the field in secrets_on_card": what the person typed on the card joins the values for
+		// that same save, on the card's yes only; a door that skipped the card has none and is refused as a credential.
+		"typed, ok := withCardSecrets(ctx, \"plugin_settings_set\", settingsCardTarget(man.Key, page.Key), module.SecretsOnCard(mustArgs(in)), in.Values) if !ok { return nil, module.PersonsCredential(in.SecretsOnCard[0], pluginPageScreen(man.Key, page.Key)) } save = typed",
+		// "a value for a field whose effect is delete_permanent is refused the same way, naming your screen".
+		"if field := deletesForGoodGiven(page.Fields, in.Values); field != \"\" { return Manifest{}, AdminPageSpec{}, module.PersonsDeletePermanent(field, pluginPageScreen(man.Key, page.Key)) }",
 		// "a secret is never read back or repeated": the read tool's answer names it and says only whether it is set.
 		`if f.Secret { row["secret"], row["set"] = true, f.Set if f.Unreadable { row["unreadable"], row["note"] = true, settings.UnreadableSecretNote } } else { row["value"] = pg.Values[f.Key] }`,
 		// "only after they approved the change": the tool stages a preview and needs a person's own sign-in.

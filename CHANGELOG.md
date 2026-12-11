@@ -8,11 +8,13 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.85.0 — unreleased (a row press, a bulk run and a form save can be taken back)
+## v0.85.0 — unreleased (a row press, a bulk run and a form save can be taken back; in step with Core's main)
 
 Additive. Nilda's D-120 C (2026-12-11): everything the assistant does can be taken back. Its presses of a plugin's row
 buttons, its bulk runs and its form saves land on Core's AI changes ledger like its ability calls, and said "undo it in
-the plugin"; they now declare their way back in the vocabulary an ability does (v0.66.0).
+the plugin"; they now declare their way back in the vocabulary an ability does (v0.66.0). And the SDK is back in
+step with Core's main of 2026-12-11 (`e11d57e`). Five guards that read Core's source had failed beside it, though CI,
+which clones this repository alone, skips them. Core removed nothing a plugin uses.
 
 Added:
 
@@ -35,12 +37,38 @@ Added:
   logs them at Init.
 - `nildatest.ManifestAdminUndo`: holds plugin.json's row, bulk and form ways back to Init's, and writes them with
   `NILDA_WRITE_MANIFEST=1`.
+- `EffectUninstall`, `EffectUnrecoverable`, `EffectEndpoint` and `EffectSecretOnCard`: Core's four new effects, and
+  their rules — each asks before every call. The last three are applied only by a person's tap on a card (Core's
+  `OnCard`), and an inverse (`AbilityUndo.By`) of such a change must keep that. `EffectSecretOnCard` is Core's reading
+  of a call, never a declaration: `Serve` refuses it on an ability, and a `SettingField` or `FormField` with it does not
+  marshal, as Core refuses it at install.
+- `RowAction.Validate` (and `MarshalJSON`, which calls it): a button's effect by Core's `validateRowActionEffect` —
+  known, not `none` beside `always_ask`, and never `credential`, `sign_in` or `secret_on_card`, which name a value a
+  person types. A `RowAction` Core would refuse at install does not marshal.
+
+Fixed:
+
+- `RowAction`, `SettingField`, `FormField` and `PageForm` marshal through the SDK's wire encoder, as the struct
+  without the method does: `<`, `>` and `&` in their words are no longer written `\u003c`, `\u003e`, `\u0026` under an
+  encoder that does not escape HTML, so a plugin.json written from Go holds byte for byte against Core's corpus.
+
+Changed (the test kit):
+
+- `nildatest.Payments.Decide` refuses a person's resolve of a payment still waiting at its card reader, after asking
+  the gateway first (`payment.sync`), as Core's `Decide` does since its audit of 2026-12-04. If the look-up reports the
+  money, the payment resolves on the gateway's word. A test that resolved a waiting reader's payment by hand now gets
+  Core's refusal; report the payment from the gateway instead, or reject it.
 
 ### Documentation
 
 - The site's bin: an entry stays for the earlier of the plugin's own stay (`TrashItem.ExpiresAfter`, at most
   `TrashRetention`) and the site's bin period — the person's setting, which may keep entries indefinitely (D-120). No
   change to `TrashItem.Validate`.
+- "Who saves them": a secret setting may also be typed by the person on the assistant's hand-off card
+  (`secrets_on_card`, Core's D1 as amended 2026-12-10), and a value for a `delete_permanent` field is refused naming
+  your screen.
+- The guards that hold the payment routes and the kit's `Decide` to Core read Core's new route group (the writes whose
+  key the payment tables keep) and its new `decisionRefused`. The routes themselves did not change.
 
 ## v0.84.0 — 2026-12-09 (a visitor tool's refusal carries a code an agent can act on)
 

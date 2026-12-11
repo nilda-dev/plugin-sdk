@@ -298,8 +298,9 @@ return nilda.PaymentStartResult{Status: nilda.PaymentRedirected, RedirectURL: ch
   processor's dashboard** (`ReportExternalRefund`) — see §3.
 - **Answer `payment.sync`** by implementing `nilda.PaymentSyncer`: look the session up at the processor and
   report what you find with the ordinary calls. Core asks when a payer is back on the return page and the session
-  is still open, and in a sweep of sessions nothing has decided for a while — so a webhook the processor gave up
-  on is not a payment lost. An error means "could not look now".
+  is still open, in a sweep of sessions nothing has decided for a while — so a webhook the processor gave up on is
+  not a payment lost — and before a person's resolve of a payment still waiting at its card reader (§4). An error
+  means "could not look now".
 - **Name each method's acceptance marks** (v0.58.0, `paymentmarks.go`): `Marks` — a card method the networks it takes
   (`visa`, `mastercard`, `amex`, `maestro`), a wallet or a local method its own (`paypal`, `klarna`, `apple-pay`,
   `google-pay`, `sepa`, `ideal`, `bancontact`, `eps`); each one of `nilda.PaymentMarks()`, none twice — a describe naming
@@ -427,7 +428,11 @@ any other method. A gateway that lists it implements **`nilda.PaymentCapturer`**
    payment a **deadline** — your start answer's `ExpiresAt`, at most 30 minutes away, or five minutes when you name none —
    and past it asks you to look (`payment.sync`), then sends `payment.void` itself. A void you leave unanswered eight
    times (about two hours, with the usual backoff) is left `pending` for a person on Settings → Payments, logged as an
-   error; a person's reject of a payment still waiting at its reader asks the void first, too.
+   error; a person's reject of a payment still waiting at its reader asks the void first, too. A person's **resolve**
+   of one asks you to look first (`payment.sync`): what you report decides it, and while it still waits — nobody
+   knows yet whether the payer paid — the resolve is refused (Core's audit of 2026-12-04): "paid" there would hand
+   the goods over on no money. Only your report resolves it, or the person rejects it. Once Core has stopped asking
+   the void, the person decides it either way.
 
 A reader's `ID` and `Label` are one plain line: no control character (a newline forges a log line) and no
 bidirectional override or isolate (U+202A–U+202E, U+2066–U+2069), which would show staff a name that is not the
