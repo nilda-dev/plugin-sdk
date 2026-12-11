@@ -396,8 +396,8 @@ func TestAnAbilityNamingAnUnknownCallerStopsInit(t *testing.T) {
 			t.Errorf("callers %q: Init went on (%v)", bad, err)
 		}
 	}
-	ok := []string{CallerKindImporter, CallerKindOwnerUI, CallerKindAI, CallerKindMCP}
+	ok := []string{CallerKindImporter, CallerKindOwnerUI, CallerKindAI, CallerKindMCP, CallerKindSiteBuild}
 	if _, err := s.wire(InitResult{Abilities: []Ability{{Name: "import_apply", Callers: ok}, {Name: "plain"}}}); err != nil {
-		t.Errorf("the four kinds were refused: %v", err)
+		t.Errorf("the five kinds were refused: %v", err)
 	}
 }

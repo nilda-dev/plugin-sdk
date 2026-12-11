@@ -94,6 +94,7 @@ const CallerKindAI
 const CallerKindImporter
 const CallerKindMCP
 const CallerKindOwnerUI
+const CallerKindSiteBuild
 const CapAbilities
 const CapAdminPage
 const CapAuthProvider

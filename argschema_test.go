@@ -71,7 +71,9 @@ func TestOnlyAModelsArgumentsToAnAbilityAreHeld(t *testing.T) {
 			t.Fatalf("a %q call was refused: %v", kind, err)
 		}
 	}
-	for _, kind := range []string{CallerKindAI, CallerKindMCP} {
+	// Core's site build (v0.84.1) is held as the assistant was: its sample names are a model's, and before it had a kind
+	// of its own its calls were the assistant's, held here.
+	for _, kind := range []string{CallerKindAI, CallerKindMCP, CallerKindSiteBuild} {
 		if _, err := s.HandleHook(context.Background(), &contract.HookRequest{Hook: AbilityHook("import_rows"),
 			Payload: []byte(`{}`), CallerKind: kind}); err == nil {
 			t.Fatalf("a %q call with a missing required argument ran", kind)

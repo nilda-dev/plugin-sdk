@@ -8,6 +8,21 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.84.1 — 2026-12-11 (Core's site build is a caller kind of its own)
+
+Additive, a security fix tagged at once (`docs/RELEASE_TRAIN.md`, rule 2), cut from v0.84.0 so a consumer can pin it
+without the work waiting on `main` for v0.85.0.
+
+Added:
+
+- `CallerKindSiteBuild` (`site_build`): Core's site build calls a plugin's abilities as a kind of its own, where it
+  called as `ai` before, so a plugin can tell the build from the site's assistant (plugin-commerce's security backlog
+  row 338, item 1: the shop let the assistant publish products marked `sample` because the build, calling as the
+  assistant, had to). `ViaAssistant` stays true on its calls and an ability's arguments from it are held to the
+  schema as the assistant's are; `Callers` may name it. Let the build do what the assistant may not only when the kind
+  is this one: an older Core sends the build as `ai`, and Core sends `site_build` only to a plugin whose manifest's
+  `sdk_version` is v0.84.1 or later.
+
 ## v0.84.0 — 2026-12-09 (a visitor tool's refusal carries a code an agent can act on)
 
 Additive. A visitor tool that said no reached Core only as words; an agent that wanted to know WHY had to read them.
