@@ -1079,7 +1079,8 @@ tell a Refund from a Resend, so a button that declares nothing asks; so does eve
 where nobody would want to be asked. A button never declares `EffectCredential`, `EffectSignIn` or
 `EffectSecretOnCard`: each names a value a person types, and a button carries none, so declare it on the settings or
 form field instead. Nor does it declare `none` beside `AlwaysAsk`, or an effect Core does not know. Core refuses each
-of these at install; `RowAction.Validate` says so first (v0.85.0), and a `RowAction` that breaks it does not marshal.
+of these at install; `RowAction.Validate` says so first (v0.85.0), a `RowAction` that breaks it does not marshal, and
+`Init` refuses one among `InitResult.AdminPages`, naming its page.
 A button that changes something says how a press is taken back with `RowAction.Undo` (v0.85.0) — see "Take
 back a press, a run or a save too" below.
 

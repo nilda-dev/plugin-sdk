@@ -560,6 +560,19 @@ func (a RowAction) Validate() error {
 	return nil
 }
 
+// checkRowActions holds every row button of the Init's admin pages (InitResult.AdminPages) to Validate, naming the page:
+// a button Core would refuse at install is refused at Init too, where the author meets it, rather than left to Core.
+func checkRowActions(pages []AdminPage) error {
+	for _, p := range pages {
+		for _, a := range p.Actions {
+			if err := a.Validate(); err != nil {
+				return fmt.Errorf("admin page %q: %w", p.Key, err)
+			}
+		}
+	}
+	return nil
+}
+
 // MarshalJSON writes the button as plugin.json declares it, refusing what Validate refuses.
 func (a RowAction) MarshalJSON() ([]byte, error) {
 	if err := a.Validate(); err != nil {

@@ -67,10 +67,11 @@ type InitResult struct {
 	// `visitor_tools`): read what the pages show, or submit what a form on them submits. See visitortools.go.
 	VisitorTools []VisitorTool
 	// AdminPages are the admin pages your plugin.json declares, as typed values (v0.85.0). Core reads the pages from
-	// the manifest FILE and nothing here goes to it; Serve reads only their ways back — RowAction.Undo,
-	// BulkAction.Undo, PageForm.Undo — to refuse at Init one Core could not take (naming Abilities as the inverses,
-	// checks and compensations) and to hold each press's, batch's and save's answer to its declaration
-	// (actionundo.go). Leave it nil and every admin answer's `undo` is taken off: nothing was declared to Serve.
+	// the manifest FILE and nothing here goes to it. Serve reads two things from them. Their ways back —
+	// RowAction.Undo, BulkAction.Undo, PageForm.Undo — it refuses at Init when Core could not take one (naming
+	// Abilities as the inverses, checks and compensations), and holds each press's, batch's and save's answer to
+	// (actionundo.go). Each row button's Effect it holds at Init to RowAction.Validate, Core's rules for a button.
+	// Leave it nil and every admin answer's `undo` is taken off: nothing was declared to Serve.
 	// nildatest.ManifestAdminUndo holds these declarations equal to plugin.json's.
 	AdminPages []AdminPage
 }
@@ -308,6 +309,9 @@ func (s *pluginServer) wire(res InitResult) (*contract.InitResponse, error) {
 		return nil, err
 	}
 	if err := checkAbilityUndo(res.Abilities); err != nil {
+		return nil, err
+	}
+	if err := checkRowActions(res.AdminPages); err != nil {
 		return nil, err
 	}
 	if err := checkAdminUndo(res.AdminPages, res.Abilities); err != nil {

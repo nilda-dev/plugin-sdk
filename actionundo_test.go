@@ -578,3 +578,34 @@ func TestUndoWarningsNameWhatDeclaresNoWayBack(t *testing.T) {
 		t.Errorf("a warning stopped Init: %v", err)
 	}
 }
+
+// Init holds every row button of InitResult.AdminPages to RowAction.Validate — Core's validateRowActionEffect — naming
+// the page: a button Core would refuse at install is refused where its author meets it (the review of #103, round 1).
+func TestInitRefusesARowButtonCoreWouldRefuse(t *testing.T) {
+	for why, a := range map[string]RowAction{
+		"an unknown effect":  {Key: "act", Effect: "refundd"},
+		"none beside asking": {Key: "act", Effect: EffectNone, AlwaysAsk: true},
+		"a credential":       {Key: "act", Effect: EffectCredential},
+		"who may sign in":    {Key: "act", Effect: EffectSignIn},
+		"a secret on a card": {Key: "act", Effect: EffectSecretOnCard},
+	} {
+		s := &pluginServer{handler: &recordingHandler{}}
+		_, err := s.wire(InitResult{Abilities: undoActionAbilities(),
+			AdminPages: []AdminPage{{Key: "orders", Actions: []RowAction{{Key: "fine"}, a}}}})
+		if err == nil || !strings.Contains(err.Error(), `admin page "orders"`) || !strings.Contains(err.Error(), `"act"`) {
+			t.Errorf("%s: Init answered %v", why, err)
+		}
+	}
+	// Checked before the ways back, so a button's own effect is the refusal an author reads first.
+	s := &pluginServer{handler: &recordingHandler{}}
+	_, err := s.wire(InitResult{Abilities: undoActionAbilities(), AdminPages: []AdminPage{{Key: "orders",
+		Actions: []RowAction{{Key: "act", Effect: EffectCredential, Undo: UndoBy("nowhere")}}}}})
+	if err == nil || !strings.Contains(err.Error(), "names a value a person types") {
+		t.Errorf("a credential button with a broken way back: %v", err)
+	}
+	// Every button undoPages declares — none, money, outbound mail, bulk, delete_permanent, nothing — passes.
+	if _, err := (&pluginServer{handler: &recordingHandler{}}).wire(InitResult{Abilities: undoActionAbilities(),
+		AdminPages: undoPages()}); err != nil {
+		t.Errorf("sound buttons refused: %v", err)
+	}
+}
