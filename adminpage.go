@@ -131,7 +131,7 @@ func (f SettingField) MarshalJSON() ([]byte, error) {
 	type plain SettingField // without this method
 	p := plain(f)
 	p.AlwaysAsk = f.AlwaysAsk || f.Effect.AlwaysAsks()
-	return json.Marshal(p)
+	return encodeWire(p)
 }
 
 // AdminPage is one page inside your plugin's section of the sidebar.
@@ -557,7 +557,7 @@ func (a RowAction) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	type plain RowAction // without this method
-	return json.Marshal(plain(a))
+	return encodeWire(plain(a))
 }
 
 // RowCondition is a test on one cell of a row. Column is a column of the page's table; a null cell reads as the

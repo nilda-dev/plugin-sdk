@@ -26,6 +26,12 @@ Added:
   known, not `none` beside `always_ask`, and never `credential`, `sign_in` or `secret_on_card`, which name a value a
   person types. A `RowAction` Core would refuse at install does not marshal.
 
+Fixed:
+
+- `RowAction`, `SettingField`, `FormField` and `PageForm` marshal through the SDK's wire encoder, as the struct
+  without the method does: `<`, `>` and `&` in their words are no longer written `\u003c`, `\u003e`, `\u0026` under an
+  encoder that does not escape HTML, so a plugin.json written from Go holds byte for byte against Core's corpus.
+
 Changed (the test kit):
 
 - `nildatest.Payments.Decide` refuses a person's resolve of a payment still waiting at its card reader, after asking
