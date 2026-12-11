@@ -7,7 +7,7 @@ import (
 
 // A manifest type with its own MarshalJSON must write the bytes the SDK's wire encoder writes for the struct without the
 // method: encodeWire (SetEscapeHTML(false)) is how the SDK hands JSON to Core, and Core's corpus drift test compares
-// plugin.json byte for byte. json.Marshal inside the method escaped < > & as < > & — even under an encoder
+// plugin.json byte for byte. json.Marshal inside the method escaped < > & as \u003c \u003e \u0026 — even under an encoder
 // that does not — so a label such as "Refund <now> & more" changed bytes (the review of #103, round 2).
 func TestTheManifestMarshallersWriteTheWireEncodersBytes(t *testing.T) {
 	const text = "Refund <now> & more"
