@@ -328,3 +328,173 @@ func TestTheFakeRefusesARefundThatWouldPayTwice(t *testing.T) {
 		t.Fatalf("the 8.34 left: %v", err)
 	}
 }
+
+// chargeback is a chargeback report of ref for amount minor units of EUR.
+func chargeback(ref, status string, amount int64) nilda.PaymentDisputeReport {
+	return nilda.PaymentDisputeReport{ProviderRef: ref, Stage: nilda.DisputeChargeback, Status: status, AmountMinor: amount,
+		Currency: "EUR", FundsHeld: status != nilda.DisputeWon && status != nilda.DisputeClosed}
+}
+
+// As Core (v0.85.0): one money movement a processor shows twice — a reversal reported as its own chargeback, booked
+// lost, and the claim that turns out to be its case — is counted once. The gateway supersedes the reversal by the claim:
+// it is closed even after its verdict, holds no funds, names the claim, the consumer hears it, and the refund room
+// counts only the claim. A retry answers the same; a superseded dispute takes no report that would change it.
+func TestAGatewaySupersedesItsOwnDisputeByTheOneThatCarriesItsMoney(t *testing.T) {
+	w, s := paidWorld(t) // 12.34 EUR
+	ctx := context.Background()
+	shop := &disputeShop{shopConsumer: shopConsumer{confirm: nilda.PaymentConfirmResult{Proceed: true}}}
+	w.pay.Consumer("shop", shop)
+	reversal, err := w.gwAPI.ReportDispute(ctx, s.ID, chargeback("reversal-1", nilda.DisputeLost, 300))
+	if err != nil {
+		t.Fatal(err)
+	}
+	claim, err := w.gwAPI.ReportDispute(ctx, s.ID, chargeback("PP-D-1", nilda.DisputeLost, 300))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Both lost: 6.00 counted as already given back, so 6.35 is past what is left.
+	if _, err := w.shopAPI.CreateRefund(ctx, "r1", s.ID, nilda.PaymentRefundParams{AmountMinor: 635}); httpStatus(t, err) != http.StatusUnprocessableEntity {
+		t.Fatalf("a refund past two lost chargebacks: %v, want 422", err)
+	}
+	w.pay.Deliver(ctx)
+	heard := len(shop.disputes)
+
+	got, err := w.gwAPI.SupersedeDispute(ctx, reversal.ID, claim.ID)
+	if err != nil {
+		t.Fatalf("superseding the reversal by its claim: %v", err)
+	}
+	if got.Status != nilda.DisputeClosed || got.FundsHeld || got.Refundable || got.SupersededBy != claim.ID ||
+		got.AmountMinor != 300 || got.ClosedAt == nil {
+		t.Fatalf("superseded = %+v; want closed, no funds held, superseded by the claim, its amount kept", got)
+	}
+	w.pay.Deliver(ctx)
+	if len(shop.disputes) != heard+1 || shop.disputes[heard].SupersededBy != claim.ID ||
+		shop.disputes[heard].Status != nilda.DisputeClosed {
+		t.Fatalf("the consumer heard %+v after the supersede; want the reversal closed, naming the claim", shop.disputes[heard:])
+	}
+	again, err := w.gwAPI.SupersedeDispute(ctx, reversal.ID, claim.ID)
+	if err != nil || again.SupersededBy != claim.ID || !again.UpdatedAt.Equal(got.UpdatedAt) {
+		t.Fatalf("a retry = %+v %v; want the dispute as it is", again, err)
+	}
+	if w.pay.Deliver(ctx); len(shop.disputes) != heard+1 {
+		t.Fatalf("a retry told the consumer again: %+v", shop.disputes[heard:])
+	}
+	if _, err := w.gwAPI.ReportDispute(ctx, s.ID, chargeback("reversal-1", nilda.DisputeLost, 300)); httpStatus(t, err) != http.StatusConflict {
+		t.Fatalf("a report taking the supersede back: %v, want 409", err)
+	}
+	closed := chargeback("reversal-1", nilda.DisputeClosed, 300)
+	closed.FundsHeld = true
+	if _, err := w.gwAPI.ReportDispute(ctx, s.ID, closed); httpStatus(t, err) != http.StatusConflict {
+		t.Fatalf("a report changing a superseded dispute's money: %v, want 409", err)
+	}
+	// Only the claim counts now: 9.34 left.
+	if _, err := w.shopAPI.CreateRefund(ctx, "r2", s.ID, nilda.PaymentRefundParams{AmountMinor: 935}); httpStatus(t, err) != http.StatusUnprocessableEntity {
+		t.Fatalf("a refund past the claim alone: %v, want 422", err)
+	}
+	if _, err := w.shopAPI.CreateRefund(ctx, "r3", s.ID, nilda.PaymentRefundParams{AmountMinor: 934}); err != nil {
+		t.Fatalf("the 9.34 the claim leaves: %v", err)
+	}
+	if got, _ := w.pay.GetSession(s.ID); got.Status != nilda.PaymentResolved {
+		t.Fatalf("a supersede moved the session to %s", got.Status)
+	}
+}
+
+// What a supersede may not do, as Core refuses it: make money vanish (a dispute carrying none, or less, or in another
+// currency; one already superseded; an inquiry or a won dispute superseded), cross payments, or touch another
+// gateway's disputes — those are not found.
+func TestASupersedeNeverMakesMoneyVanishNorCrossesAGateway(t *testing.T) {
+	w, s := paidWorld(t)
+	ctx := context.Background()
+	rep := func(sid string, r nilda.PaymentDisputeReport) nilda.PaymentDispute {
+		t.Helper()
+		d, err := w.gwAPI.ReportDispute(ctx, sid, r)
+		if err != nil {
+			t.Fatalf("report %s: %v", r.ProviderRef, err)
+		}
+		return d
+	}
+	r1 := rep(s.ID, chargeback("reversal-1", nilda.DisputeLost, 200))
+	r2 := rep(s.ID, chargeback("reversal-2", nilda.DisputeUnderReview, 200))
+	claim := rep(s.ID, chargeback("claim", nilda.DisputeNeedsResponse, 300))
+	won := rep(s.ID, chargeback("won", nilda.DisputeWon, 500))
+	inquiry := rep(s.ID, nilda.PaymentDisputeReport{ProviderRef: "inq", Stage: nilda.DisputeInquiry,
+		Status: nilda.DisputeNeedsResponse, AmountMinor: 100, Currency: "EUR"})
+	usd := rep(s.ID, nilda.PaymentDisputeReport{ProviderRef: "usd", Stage: nilda.DisputeChargeback,
+		Status: nilda.DisputeLost, AmountMinor: 100, Currency: "USD"})
+
+	conflict := func(name, id, by string) {
+		t.Helper()
+		if _, err := w.gwAPI.SupersedeDispute(ctx, id, by); httpStatus(t, err) != http.StatusConflict {
+			t.Errorf("%s: %v, want 409", name, err)
+		}
+	}
+	conflict("by a dispute the seller won", r1.ID, won.ID)
+	conflict("by an inquiry", r1.ID, inquiry.ID)
+	conflict("by one in another currency", usd.ID, claim.ID)
+	conflict("an inquiry", inquiry.ID, claim.ID)
+	conflict("a won dispute", won.ID, claim.ID)
+	big := rep(s.ID, chargeback("big", nilda.DisputeLost, 400))
+	conflict("by one carrying less than it", big.ID, claim.ID)
+
+	if _, err := w.gwAPI.SupersedeDispute(ctx, r1.ID, claim.ID); err != nil {
+		t.Fatalf("the first reversal by the claim: %v", err)
+	}
+	conflict("a second reversal past what the claim carries", r2.ID, claim.ID)
+	conflict("by a superseded one", r2.ID, r1.ID)
+	conflict("again, by another", r1.ID, big.ID)
+
+	// Another payment of the same gateway: its dispute cannot carry this one's money.
+	s2, err := w.shopAPI.CreateSession(ctx, "k2", params())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.gwAPI.Resolve(ctx, s2.ID, nilda.PaymentResolution{AmountMinor: 1234, Currency: "EUR"}); err != nil {
+		t.Fatal(err)
+	}
+	elsewhere := rep(s2.ID, chargeback("elsewhere", nilda.DisputeLost, 1000))
+	conflict("by one on another payment", r2.ID, elsewhere.ID)
+
+	// Another gateway: neither its disputes nor ours are each other's to supersede.
+	w.pay.Gateway("othergw", &StubGateway{})
+	otherCore, _, srv := w.pay.Core("othergw", "payment_gateway")
+	t.Cleanup(srv.Close)
+	other := otherCore.API().Payments()
+	op := params()
+	op.Gateway = "othergw"
+	s3, err := w.shopAPI.CreateSession(ctx, "k3", op)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.Resolve(ctx, s3.ID, nilda.PaymentResolution{AmountMinor: 1234, Currency: "EUR"}); err != nil {
+		t.Fatal(err)
+	}
+	theirs, err := other.ReportDispute(ctx, s3.ID, chargeback("theirs", nilda.DisputeLost, 1000))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, call := range map[string]func() error{
+		"theirs by ours": func() error { _, err := w.gwAPI.SupersedeDispute(ctx, theirs.ID, claim.ID); return err },
+		"ours by theirs": func() error { _, err := w.gwAPI.SupersedeDispute(ctx, r2.ID, theirs.ID); return err },
+		"ours, asked by them": func() error {
+			_, err := other.SupersedeDispute(ctx, r2.ID, claim.ID)
+			return err
+		},
+		"by a dispute nobody has": func() error { _, err := w.gwAPI.SupersedeDispute(ctx, r2.ID, "no-such-dispute"); return err },
+	} {
+		if httpStatus(t, call()) != http.StatusNotFound {
+			t.Errorf("%s: want 404", name)
+		}
+	}
+	if _, err := w.shopAPI.SupersedeDispute(ctx, r2.ID, claim.ID); httpStatus(t, err) != http.StatusForbidden {
+		t.Errorf("a consumer superseding a dispute: %v, want 403", err)
+	}
+	if d, _ := w.pay.GetDispute(r2.ID); d.Status != nilda.DisputeUnderReview || d.SupersededBy != "" {
+		t.Fatalf("a refused supersede changed the dispute: %+v", d)
+	}
+	if _, err := w.gwAPI.SupersedeDispute(ctx, r2.ID, r2.ID); err == nil {
+		t.Error("a dispute superseding itself was sent")
+	}
+	if _, err := w.gwAPI.SupersedeDispute(ctx, r2.ID, " "); err == nil {
+		t.Error("a supersede by nothing was sent")
+	}
+}

@@ -42,6 +42,13 @@ Added:
   `OnCard`), and an inverse (`AbilityUndo.By`) of such a change must keep that. `EffectSecretOnCard` is Core's reading
   of a call, never a declaration: `Serve` refuses it on an ability, and a `SettingField` or `FormField` with it does not
   marshal, as Core refuses it at install.
+- `Payments.SupersedeDispute(ctx, id, by)` (`POST /payments/disputes/{id}/supersede`, EXPERIMENTAL until Core serves
+  it), `PaymentDispute.SupersededBy` (`superseded_by`) and `DisputeCarriesMoney`: a gateway closes its own dispute that
+  another of its disputes on the same payment carries — one money movement its processor showed twice, such as PayPal's
+  reversal of a capture and the claim that is its case (plugin-paypal P-33) — even after a verdict of lost, so the payment
+  is not counted lost twice. Core refuses (409) a supersede that would make money vanish, and answers 404 for a dispute
+  that is not the gateway's. `nildatest.Payments` decides it as Core does; a superseded dispute takes no report that
+  would change it there too.
 - `RowAction.Validate` (and `MarshalJSON`, which calls it): a button's effect by Core's `validateRowActionEffect` —
   known, not `none` beside `always_ask`, and never `credential`, `sign_in` or `secret_on_card`, which name a value a
   person types. A `RowAction` that breaks it does not marshal, and `Init` refuses one among `InitResult.AdminPages`,

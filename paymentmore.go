@@ -227,11 +227,25 @@ type PaymentDispute struct {
 	// Refundable is whether a refund can still stop the loss.
 	Refundable bool `json:"refundable"`
 	// URL is where a PERSON answers the dispute at the processor.
-	URL       string     `json:"url,omitempty"`
-	OpenedAt  *time.Time `json:"opened_at,omitempty"`
-	ClosedAt  *time.Time `json:"closed_at,omitempty"`
-	CreatedAt time.Time  `json:"created_at"`
-	UpdatedAt time.Time  `json:"updated_at"`
+	URL      string     `json:"url,omitempty"`
+	OpenedAt *time.Time `json:"opened_at,omitempty"`
+	ClosedAt *time.Time `json:"closed_at,omitempty"`
+	// SupersededBy is the ID of the dispute that carries this one's money since its gateway superseded it
+	// (Payments.SupersedeDispute; v0.85.0, EXPERIMENTAL until Core serves it): a chargeback of the same gateway on the
+	// same payment. A superseded dispute is closed and holds no funds — count the other one, never both. A consumer
+	// that booked this one as lost takes that booking back, as for a verdict that became "won". "" when nothing
+	// superseded it.
+	SupersededBy string    `json:"superseded_by,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+// DisputeCarriesMoney reports whether a dispute holds the payer's money as Core counts it — a chargeback still open
+// or lost. Only such a dispute may supersede another (Payments.SupersedeDispute; v0.85.0, EXPERIMENTAL until Core
+// serves it).
+func DisputeCarriesMoney(stage, status string) bool {
+	return stage == DisputeChargeback && (status == DisputeNeedsResponse || status == DisputeUnderReview ||
+		status == DisputeLost)
 }
 
 // PaymentDisputeReport is what a GATEWAY reports (Payments.ReportDispute): the dispute as the processor holds it

@@ -195,3 +195,25 @@ func TestADisputeTimeSurvivesTheWire(t *testing.T) {
 		t.Fatalf("respond_by did not survive: %s → %+v %v", b, back, err)
 	}
 }
+
+// DisputeCarriesMoney is Core's rule for what may carry another dispute's money (Payments.SupersedeDispute): a
+// chargeback still open, or lost — never an inquiry, and never one won or closed.
+func TestOnlyAChargebackOpenOrLostCarriesMoney(t *testing.T) {
+	for _, tc := range []struct {
+		stage, status string
+		want          bool
+	}{
+		{DisputeChargeback, DisputeNeedsResponse, true},
+		{DisputeChargeback, DisputeUnderReview, true},
+		{DisputeChargeback, DisputeLost, true},
+		{DisputeChargeback, DisputeWon, false},
+		{DisputeChargeback, DisputeClosed, false},
+		{DisputeInquiry, DisputeNeedsResponse, false},
+		{DisputeInquiry, DisputeLost, false},
+		{"", DisputeLost, false},
+	} {
+		if got := DisputeCarriesMoney(tc.stage, tc.status); got != tc.want {
+			t.Errorf("DisputeCarriesMoney(%q, %q) = %v, want %v", tc.stage, tc.status, got, tc.want)
+		}
+	}
+}

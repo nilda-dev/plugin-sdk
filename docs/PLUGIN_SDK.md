@@ -2998,6 +2998,11 @@ checked with `nilda.ValidPaymentMark`, none twice; a describe naming any other i
 `PaymentOption.TestHint` beside the method, in its own language with `nilda.TestHintFor` (English when the gateway
 wrote none in it).
 
+**v0.85.0 adds** (EXPERIMENTAL until Core serves it; PAYMENTS.md §3): a gateway closes one of its disputes that another
+of its disputes on the same payment carries with `SupersedeDispute`, so one money movement is not counted lost twice;
+the superseded one names the other in `PaymentDispute.SupersededBy`, and `nilda.DisputeCarriesMoney` says which
+disputes may carry another's money.
+
 `nildatest.Payments` is Core's side in memory, `nildatest.StubGateway` a gateway to test a consumer with, and
 `nildatest.Webhook` delivers a request the way Core's proxy delivers a webhook — PAYMENTS.md shows each.
 

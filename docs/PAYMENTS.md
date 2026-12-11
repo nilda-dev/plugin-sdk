@@ -145,6 +145,18 @@ inquiry, is 409 — answer the processor 200, as for a session. The consumer hea
 and Core shows the owner that it does not take dispute news. Nothing in the contract ANSWERS a dispute: the owner
 does that at the processor, through `url`.
 
+**One money movement shown twice** (v0.85.0, EXPERIMENTAL until Core serves it). A processor may show one loss as two
+objects with two ids — PayPal reports a bank's reversal of a capture first, and the claim that is its case may be
+listed only later. A gateway that reported both closes the first with `SupersedeDispute(ctx, id, by)`: both are its
+own disputes on one payment, Core's ids. Core closes `id` — even after a verdict of `lost`, the one way a verdict is
+taken back — with `funds_held` false and `superseded_by` naming `by`, and tells the consumer, so only `by` counts: in the
+refund room (a lost chargeback's money is not given back twice) and in the consumer's books, which take back what they
+booked for `id` as for a verdict that became `won`. `DisputeCarriesMoney` says which disputes may supersede: a
+chargeback still open, or lost. Refused with **409**, so no money vanishes: `by` carrying none, in another currency, or
+less than everything it would then supersede; `by` itself superseded; `id` an inquiry, won, or already superseded by
+another; the two on different payments. **404** for a dispute that is not the gateway's. The same call again answers
+the dispute as it is; a superseded dispute takes no report that would change it (409 — answer the processor 200).
+
 **Money on a payment already refused** — a bank transfer that cleared after the payment was rejected, a charge
 made before a lost `payment.start` answer — is still a 409 to the gateway: rejected is final. Core records it for
 the owner (the amount on Settings → Payments, "Money to refund", the reference in the audit log): the payer paid
@@ -294,7 +306,8 @@ return nilda.PaymentStartResult{Status: nilda.PaymentRedirected, RedirectURL: ch
   core.Route("/webhook")`. Core restarts a plugin that has a route when the address changes.
 - **Keep a secret your processor shows once** (a webhook signing secret): `Payments.SetSecret(ctx, name, value)`
   and `GetSecret`. Core keeps it encrypted; it survives a restart and a lost kv.
-- **Report disputes** (`ReportDispute`), **reversed refunds** (`ReverseRefund`) and **refunds made in the
+- **Report disputes** (`ReportDispute`; `SupersedeDispute` when two of yours turn out to be one money movement),
+  **reversed refunds** (`ReverseRefund`) and **refunds made in the
   processor's dashboard** (`ReportExternalRefund`) — see §3.
 - **Answer `payment.sync`** by implementing `nilda.PaymentSyncer`: look the session up at the processor and
   report what you find with the ordinary calls. Core asks when a payer is back on the return page and the session
@@ -1029,7 +1042,7 @@ A session is `{"id","consumer","gateway","method","reference","amount_minor","cu
 "provider_ref","failure_code","failure_message","external","reversed_at","created_at","updated_at"}`; an address
 is `{"name","line1","line2","city","postal_code","region","country"}`; a dispute is `{"id","session",
 "provider_ref","stage","status","reason","amount_minor","currency","respond_by","evidence_submitted_at",
-"funds_held","refundable","url","opened_at","closed_at","created_at","updated_at"}`.
+"funds_held","refundable","url","opened_at","closed_at","superseded_by","created_at","updated_at"}`.
 
 Calls into Core, under `/api/rest/v1`, with the plugin's token; answers inside `{"data": …}`, refusals as
 `{"error":{"code","message"}}`:
@@ -1055,6 +1068,7 @@ Calls into Core, under `/api/rest/v1`, with the plugin's token; answers inside `
 | `POST /payments/refunds/{id}/reverse` | gateway | `{"failure_code","failure_message","provider_ref"}` | the refund, `reversed_at` set |
 | `POST /payments/sessions/{id}/external-refunds` | gateway | `{"amount_minor","currency","provider_ref","reason"}` | the refund, `external` — or one with `failure_code` `"unmatched"`, kept for the owner; 503: report it again shortly |
 | `POST /payments/sessions/{id}/disputes` | gateway | `{"provider_ref","stage","status","reason","amount_minor","currency","respond_by","evidence_submitted_at","funds_held","refundable","url","opened_at"}` | the dispute |
+| `POST /payments/disputes/{id}/supersede` | gateway | `{"by"}` | the dispute, closed, `superseded_by` set (v0.85.0, EXPERIMENTAL) |
 | `GET /payments/sessions/{id}/disputes` | either side of it | — | `[dispute]`, oldest first |
 | `GET /payments/disputes/{id}` | either side of it | — | the dispute |
 | `PUT /payments/secrets/{name}` | gateway | `{"value"}` | `{}` |

@@ -3869,6 +3869,9 @@
                   "string"
                 ]
               },
+              "superseded_by": {
+                "type": "string"
+              },
               "created_at": {
                 "type": "string"
               },
