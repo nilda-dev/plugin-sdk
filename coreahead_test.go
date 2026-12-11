@@ -32,13 +32,13 @@ var aheadOfCore = map[string]struct {
 
 	// The basket door (v0.75.0): Core keeps the shop's Basket beside its other doors (CommerceEndpointSet, kept by
 	// sameOriginOnly under the shop's route), so a widget finds it on WidgetRenderRequest.Shop.
+	"commerce endpoint basket": {"Core keeps CommerceEndpoints.Basket (v0.75.0)",
+		[]string{"internal", "plugin", "commerce.go"}, `json:"basket`},
+
 	// A gateway supersedes its own dispute by the one that carries its money (v0.85.0; PayPal's P-33): the route, and
 	// the dispute's superseded_by.
 	"route POST /payments/disputes/:id/supersede": {"Core serves a gateway's supersede of its own dispute (v0.85.0)",
 		[]string{"internal", "payments", "rest.go"}, `"/disputes/:id/supersede"`},
-
-	"commerce endpoint basket": {"Core keeps CommerceEndpoints.Basket (v0.75.0)",
-		[]string{"internal", "plugin", "commerce.go"}, `json:"basket`},
 }
 
 // coreLacks reports whether item is SDK surface Core does not serve yet (aheadOfCore).

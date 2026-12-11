@@ -498,3 +498,58 @@ func TestASupersedeNeverMakesMoneyVanishNorCrossesAGateway(t *testing.T) {
 		t.Error("a supersede by nothing was sent")
 	}
 }
+
+// As Core (money review of the supersede): a dispute that carried another's money is never reported smaller than that,
+// nor in another currency, while it still holds money — the money it carried would count nowhere; won, it came back. And
+// a dispute with no amount, which counts as the whole payment, is carried only by another with none.
+func TestACarrierKeepsCarryingAndNoAmountIsTheWholePayment(t *testing.T) {
+	w, s := paidWorld(t) // 12.34 EUR
+	ctx := context.Background()
+	rev, err := w.gwAPI.ReportDispute(ctx, s.ID, chargeback("reversal-1", nilda.DisputeLost, 300))
+	if err != nil {
+		t.Fatal(err)
+	}
+	claim, err := w.gwAPI.ReportDispute(ctx, s.ID, chargeback("claim", nilda.DisputeNeedsResponse, 300))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.gwAPI.SupersedeDispute(ctx, rev.ID, claim.ID); err != nil {
+		t.Fatal(err)
+	}
+	usd := chargeback("claim", nilda.DisputeLost, 300)
+	usd.Currency = "USD"
+	for name, r := range map[string]nilda.PaymentDisputeReport{
+		"lost, smaller":       chargeback("claim", nilda.DisputeLost, 100),
+		"still open, smaller": chargeback("claim", nilda.DisputeUnderReview, 299),
+		"in another currency": usd,
+	} {
+		if _, err := w.gwAPI.ReportDispute(ctx, s.ID, r); httpStatus(t, err) != http.StatusConflict {
+			t.Errorf("the carrier reported %s: %v, want 409", name, err)
+		}
+	}
+	if _, err := w.shopAPI.CreateRefund(ctx, "r1", s.ID, nilda.PaymentRefundParams{AmountMinor: 1}); httpStatus(t, err) != http.StatusConflict {
+		t.Fatalf("a refund beside the open claim: %v, want 409", err)
+	}
+	if _, err := w.gwAPI.ReportDispute(ctx, s.ID, chargeback("claim", nilda.DisputeWon, 300)); err != nil {
+		t.Fatalf("the carrier won: %v", err)
+	}
+
+	zero, err := w.gwAPI.ReportDispute(ctx, s.ID, chargeback("reversal-0", nilda.DisputeLost, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	some, err := w.gwAPI.ReportDispute(ctx, s.ID, chargeback("claim-2", nilda.DisputeLost, 100))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.gwAPI.SupersedeDispute(ctx, zero.ID, some.ID); httpStatus(t, err) != http.StatusConflict {
+		t.Fatalf("no amount superseded by 1.00: %v, want 409", err)
+	}
+	none, err := w.gwAPI.ReportDispute(ctx, s.ID, chargeback("claim-3", nilda.DisputeLost, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.gwAPI.SupersedeDispute(ctx, zero.ID, none.ID); err != nil {
+		t.Fatalf("no amount superseded by another with none: %v", err)
+	}
+}

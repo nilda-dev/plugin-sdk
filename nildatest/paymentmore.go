@@ -143,6 +143,14 @@ func (p *Payments) reportDispute(caller, sessionID string, body []byte) (nilda.P
 		return nilda.PaymentDispute{}, &apiError{http.StatusConflict, "CONFLICT",
 			"this dispute was superseded by another that carries its money; report that one"}
 	}
+	// A dispute that carries others' money keeps carrying all of it while it still holds money, as Core holds it:
+	// smaller than what it superseded, or in another currency, their money would count nowhere. Won or closed, it came back.
+	if nilda.DisputeCarriesMoney(next.Stage, next.Status) {
+		if carried := p.supersededBy(cur.ID, ""); carried > 0 && (next.Currency != cur.Currency || next.AmountMinor < carried) {
+			return nilda.PaymentDispute{}, &apiError{http.StatusConflict, "CONFLICT", "this dispute carries the money of " +
+				"disputes it superseded; it cannot be reported smaller than that, or in another currency"}
+		}
+	}
 	*cur = next
 	p.owe(owed{session: sessionID, dispute: cur.ID})
 	p.resettleLocked(sessionID) // a chargeback won or closed: a duplicate's money is staying (paymentsaved.go)
@@ -229,6 +237,10 @@ func supersedeRefusal(cur, by nilda.PaymentDispute, carried int64) error {
 		return conflict("the dispute that would carry its money carries none: only a chargeback still open, or lost, does")
 	case !strings.EqualFold(cur.Currency, by.Currency):
 		return conflict("the dispute that would carry its money is in another currency")
+	case cur.AmountMinor == 0 && by.AmountMinor != 0:
+		// A lost dispute with no amount counts as the whole payment (the refund room's rule): only another with none
+		// carries it.
+		return conflict("this dispute has no amount, which counts as the whole payment: only another with no amount can carry it")
 	case cur.AmountMinor > by.AmountMinor || carried > by.AmountMinor-cur.AmountMinor:
 		return conflict("the dispute that would carry its money carries less than it would then supersede")
 	}

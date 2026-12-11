@@ -309,7 +309,9 @@ func (p *Payments) ReportDispute(ctx context.Context, sessionID string, r Paymen
 //
 // Core refuses (409) what would make money vanish: byID must be a chargeback that carries money
 // (DisputeCarriesMoney) in the same currency, not itself superseded, carrying at least what it would then supersede
-// in all; disputeID must be a chargeback not won. A dispute already superseded by byID answers as it is (a retry
+// in all; disputeID must be a chargeback not won, and one with no amount (the whole payment) only by another with
+// none. Once byID carries a dispute, a report of it that still holds money may not shrink below what it carries, nor
+// change its currency (409). A dispute already superseded by byID answers as it is (a retry
 // is safe); one superseded by another is 409. 404 for a dispute that is not yours: a gateway supersedes only what it
 // reported, on its own payments. Once superseded, a dispute takes no report that would change it (409).
 func (p *Payments) SupersedeDispute(ctx context.Context, disputeID, byID string) (PaymentDispute, error) {
