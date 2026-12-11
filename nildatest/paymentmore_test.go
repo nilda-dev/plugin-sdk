@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	nilda "github.com/nilda-dev/plugin-sdk"
@@ -555,5 +557,32 @@ func TestACarrierKeepsCarryingAndNoAmountIsTheWholePayment(t *testing.T) {
 	}
 	if _, err := w.gwAPI.SupersedeDispute(ctx, zero.ID, none.ID); httpStatus(t, err) != http.StatusConflict {
 		t.Fatalf("no amount superseded by another with none: %v, want 409", err)
+	}
+}
+
+// As Core: a supersede is answered in Core's order — an id that is no id is 404 before the body is weighed (422).
+func TestASupersedeAnswersInCoresOrder(t *testing.T) {
+	w, s := paidWorld(t)
+	ctx := context.Background()
+	d, err := w.gwAPI.ReportDispute(ctx, s.ID, chargeback("reversal-1", nilda.DisputeLost, 100))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := w.pay.routes("testpay")
+	for _, tc := range []struct {
+		id, body string
+		want     int
+	}{
+		{"not-an-id", `{"by":""}`, http.StatusNotFound},
+		{d.ID, `{"by":""}`, http.StatusUnprocessableEntity},
+		{d.ID, `{"by":"not-an-id"}`, http.StatusNotFound},
+		{d.ID, `{"by":"` + d.ID + `"}`, http.StatusUnprocessableEntity},
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/payments/disputes/"+tc.id+"/supersede",
+			strings.NewReader(tc.body)))
+		if rec.Code != tc.want {
+			t.Errorf("POST %s with %s: %d %s; want %d", tc.id, tc.body, rec.Code, rec.Body, tc.want)
+		}
 	}
 }

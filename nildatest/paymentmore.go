@@ -173,6 +173,10 @@ func (p *Payments) supersedeDispute(caller, id string, body []byte) (nilda.Payme
 	if err := p.may(caller, "payment_gateway"); err != nil {
 		return nilda.PaymentDispute{}, err
 	}
+	// Core's order: an id that is no id is 404 before anything in the body is weighed (internal/payments/disputes.go).
+	if !uuidShape(id) {
+		return nilda.PaymentDispute{}, notFound("no dispute %q", id)
+	}
 	var in struct {
 		By string `json:"by"`
 	}
@@ -181,6 +185,9 @@ func (p *Payments) supersedeDispute(caller, id string, body []byte) (nilda.Payme
 	}
 	if strings.TrimSpace(in.By) == "" {
 		return nilda.PaymentDispute{}, invalid("superseding a dispute needs the dispute that carries its money (by)")
+	}
+	if !uuidShape(in.By) {
+		return nilda.PaymentDispute{}, notFound("no dispute %q", in.By)
 	}
 	if in.By == id {
 		return nilda.PaymentDispute{}, invalid("a dispute cannot supersede itself")
