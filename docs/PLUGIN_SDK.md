@@ -1346,7 +1346,8 @@ Declare such an ability `Callers: []string{nilda.CallerKindImporter}` (`"callers
 `nilda.CallerKindMCP` is in no tool list a model reads, and Core refuses a call to it from a kind it does not name.
 Empty `Callers` is every ability before: the assistant's and connected AI apps'. Then check the kind in `Run` as well,
 because an older Core does not know the field — `nilda.CallerKind(ctx)` answers which door Core took the call through
-(`ai`, `mcp`, `importer`, `owner_ui`) and `false` when Core did not say, so a door fails closed on `false`:
+(`ai`, `mcp`, `importer`, `owner_ui`, `site_build`) and `false` when Core did not say, so a door fails closed on
+`false`:
 
 ```go
 kind, ok := nilda.CallerKind(ctx)
@@ -1356,7 +1357,15 @@ if !ok || kind != nilda.CallerKindImporter {
 ```
 
 Core sets the kind on the hook call's wire message from its own code — never from your arguments, which are what a
-model wrote; do not read a kind from them. Init refuses a kind Core does not send (`"importr"`) or one named twice.
+model wrote; do not read a kind from them.
+
+**Core's site build is a kind of its own (`site_build`, v0.85.0).** The build that makes a new site's starting content
+calls a plugin's abilities — the shop's draft products, its sample products, its pages — and before v0.85.0 it called
+as `ai`, so a plugin could not tell it from the assistant, and anything it let the build do the assistant could do too.
+Now Core sends `nilda.CallerKindSiteBuild` for the build and never for an agent door. The build's words are a model's,
+so `ViaAssistant` is true on its calls and its arguments are held to your schema: hold it to the assistant's limits,
+and let it do what the assistant may not only when the kind is `site_build` — an older Core sends the build as `ai`,
+and such a call gets the assistant's answer. Init refuses a kind Core does not send (`"importr"`) or one named twice.
 
 **Declare the truest `Class`, not the most convenient one.** The class is what Core's guardrails run on:
 each connector has a risk ceiling the owner sets, and an ability above it is refused before your plugin is

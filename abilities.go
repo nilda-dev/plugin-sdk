@@ -105,8 +105,8 @@ type Ability struct {
 	// Declare it in plugin.json too (nildatest.ManifestAbilities writes it).
 	Effect Effect
 	// Callers names the caller kinds Core may call this ability for (v0.53.0): CallerKindImporter,
-	// CallerKindOwnerUI, CallerKindAI, CallerKindMCP. Empty means the site's assistant and connected AI apps, as
-	// before. An ability that names neither CallerKindAI nor CallerKindMCP is in no tool list a model reads, and Core
+	// CallerKindOwnerUI, CallerKindAI, CallerKindMCP, CallerKindSiteBuild (v0.85.0). Empty means the site's assistant
+	// and connected AI apps, as before. An ability that names neither CallerKindAI nor CallerKindMCP is in no tool list a model reads, and Core
 	// refuses a call to it from any kind it does not name — for a door that takes what no model may hold, such as an
 	// import of the owner's guest list. Still check CallerKind(ctx) in Run: an older Core does not know this field.
 	// Declare it in plugin.json too (nildatest.ManifestAbilities writes it).
@@ -222,7 +222,7 @@ func checkAbilityCallers(list []Ability) error {
 		seen := map[string]bool{}
 		for _, kind := range a.Callers {
 			if !knownCallerKind(kind) {
-				return fmt.Errorf("ability %q names the caller %q, which Core does not send — use CallerKindImporter, CallerKindOwnerUI, CallerKindAI or CallerKindMCP", a.Name, kind)
+				return fmt.Errorf("ability %q names the caller %q, which Core does not send — use CallerKindImporter, CallerKindOwnerUI, CallerKindAI, CallerKindMCP or CallerKindSiteBuild", a.Name, kind)
 			}
 			if seen[kind] {
 				return fmt.Errorf("ability %q names the caller %q twice", a.Name, kind)
