@@ -512,6 +512,10 @@ func (p *Payments) routes(caller string) http.Handler {
 			list, err := p.listDisputes(caller, parts[2])
 			answer(w, http.StatusOK, list, err)
 
+		case r.Method == http.MethodPost && len(parts) == 4 && parts[1] == "disputes" && parts[3] == "supersede":
+			d, err := p.supersedeDispute(caller, parts[2], body)
+			answer(w, http.StatusOK, d, err)
+
 		case r.Method == http.MethodGet && len(parts) == 3 && parts[1] == "disputes":
 			d, err := p.readDispute(caller, parts[2])
 			answer(w, http.StatusOK, d, err)

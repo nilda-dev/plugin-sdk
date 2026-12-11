@@ -480,10 +480,11 @@ func TestThePaymentRoutesAreCores(t *testing.T) {
 			_, _ = pay.ReportDispute(ctx, "sid", PaymentDisputeReport{ProviderRef: "dp_1", Stage: DisputeChargeback,
 				Status: DisputeNeedsResponse, AmountMinor: 1, Currency: "EUR"})
 		},
-		"ListDisputes": func() { _, _ = pay.ListDisputes(ctx, "sid") },
-		"GetDispute":   func() { _, _ = pay.GetDispute(ctx, "did") },
-		"SetSecret":    func() { _ = pay.SetSecret(ctx, "proof_secret", "v") },
-		"GetSecret":    func() { _, _, _ = pay.GetSecret(ctx, "proof_secret") },
+		"SupersedeDispute": func() { _, _ = pay.SupersedeDispute(ctx, "did", "did2") },
+		"ListDisputes":     func() { _, _ = pay.ListDisputes(ctx, "sid") },
+		"GetDispute":       func() { _, _ = pay.GetDispute(ctx, "did") },
+		"SetSecret":        func() { _ = pay.SetSecret(ctx, "proof_secret", "v") },
+		"GetSecret":        func() { _, _, _ = pay.GetSecret(ctx, "proof_secret") },
 		"ChargeSaved": func() {
 			_, _ = pay.ChargeSaved(ctx, "k3", PaymentChargeParams{SavedMethod: "smid", Reference: "r", AmountMinor: 1, Currency: "EUR"})
 		},

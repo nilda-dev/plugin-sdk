@@ -94,6 +94,7 @@ const CallerKindAI
 const CallerKindImporter
 const CallerKindMCP
 const CallerKindOwnerUI
+const CallerKindSiteBuild
 const CapAbilities
 const CapAdminPage
 const CapAuthProvider
@@ -1930,6 +1931,7 @@ field PaymentDispute.RespondBy *time.Time json:respond_by
 field PaymentDispute.Session string json:session
 field PaymentDispute.Stage string json:stage
 field PaymentDispute.Status string json:status
+field PaymentDispute.SupersededBy string json:superseded_by
 field PaymentDispute.URL string json:url
 field PaymentDispute.UpdatedAt time.Time json:updated_at
 field PaymentDisputeReport.AmountMinor int64 json:amount_minor
@@ -3116,6 +3118,7 @@ func DispatchServiceHook(context.Context, ServiceProvider, string, []byte) ([]by
 func DispatchSetupStatus(context.Context, string, []byte, func(context.Context) (SetupStatus, error)) ([]byte, bool, error)
 func DispatchTrash(context.Context, string, []byte, func(context.Context, TrashRef) error, func(context.Context, TrashRef) error) ([]byte, bool, error)
 func DisputeCanMove(string, string) (bool)
+func DisputeCarriesMoney(string, string) (bool)
 func DisputeFinal(string) (bool)
 func DocumentData(string, string, []byte) (DocumentRef)
 func Effects() ([]Effect)
@@ -3425,6 +3428,7 @@ method (*Payments) Resolve(context.Context, string, PaymentResolution) (PaymentS
 method (*Payments) ResolveRefund(context.Context, string, string) (PaymentRefund, error)
 method (*Payments) ReverseRefund(context.Context, string, PaymentRejection) (PaymentRefund, error)
 method (*Payments) SetSecret(context.Context, string, string) (error)
+method (*Payments) SupersedeDispute(context.Context, string, string) (PaymentDispute, error)
 method (*Payments) Void(context.Context, string, string) (PaymentSession, error)
 method (*Reference) EUVATRates(context.Context, time.Time) (EUVATRateSet, error)
 method (*Reference) ExchangeRates(context.Context, time.Time) (ExchangeRateSet, error)

@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.85.0 — unreleased (a row press, a bulk run and a form save can be taken back; in step with Core's main)
+## v0.85.0 — 2026-12-11 (a row press, a bulk run and a form save can be taken back; a gateway supersedes its own dispute; in step with Core's main)
 
 Additive. Nilda's D-120 C (2026-12-11): everything the assistant does can be taken back. Its presses of a plugin's row
 buttons, its bulk runs and its form saves land on Core's AI changes ledger like its ability calls, and said "undo it in
@@ -42,6 +42,14 @@ Added:
   `OnCard`), and an inverse (`AbilityUndo.By`) of such a change must keep that. `EffectSecretOnCard` is Core's reading
   of a call, never a declaration: `Serve` refuses it on an ability, and a `SettingField` or `FormField` with it does not
   marshal, as Core refuses it at install.
+- `Payments.SupersedeDispute(ctx, id, by)` (`POST /payments/disputes/{id}/supersede`, EXPERIMENTAL until Core serves
+  it), `PaymentDispute.SupersededBy` (`superseded_by`) and `DisputeCarriesMoney`: a gateway closes its own dispute that
+  another of its disputes on the same payment carries — one money movement its processor showed twice, such as PayPal's
+  reversal of a capture and the claim that is its case (plugin-paypal P-33) — even after a verdict of lost, so the payment
+  is not counted lost twice. Core refuses (409) a supersede that would make money vanish (one of a dispute with no
+  amount, the whole payment, among them); once a dispute carries another's money, a report of it that still holds money
+  is kept at no less than that, its verdict taken, and one in another currency is refused (409). Core answers 404 for a dispute that is not the gateway's. `nildatest.Payments` decides it as Core does; a superseded dispute takes no report that
+  would change it there too.
 - `RowAction.Validate` (and `MarshalJSON`, which calls it): a button's effect by Core's `validateRowActionEffect` —
   known, not `none` beside `always_ask`, and never `credential`, `sign_in` or `secret_on_card`, which name a value a
   person types. A `RowAction` that breaks it does not marshal, and `Init` refuses one among `InitResult.AdminPages`,
@@ -71,6 +79,20 @@ Changed (the test kit):
   your screen.
 - The guards that hold the payment routes and the kit's `Decide` to Core read Core's new route group (the writes whose
   key the payment tables keep) and its new `decisionRefused`. The routes themselves did not change.
+## v0.84.1 — 2026-12-11 (Core's site build is a caller kind of its own)
+
+Additive, a security fix tagged at once (`docs/RELEASE_TRAIN.md`, rule 2), cut from v0.84.0 so a consumer can pin it
+without the work waiting on `main` for v0.85.0.
+
+Added:
+
+- `CallerKindSiteBuild` (`site_build`): Core's site build calls a plugin's abilities as a kind of its own, where it
+  called as `ai` before, so a plugin can tell the build from the site's assistant (plugin-commerce's security backlog
+  row 338, item 1: the shop let the assistant publish products marked `sample` because the build, calling as the
+  assistant, had to). `ViaAssistant` stays true on its calls and an ability's arguments from it are held to the
+  schema as the assistant's are; `Callers` may name it. Let the build do what the assistant may not only when the kind
+  is this one: an older Core sends the build as `ai`, and Core sends `site_build` only to a plugin whose manifest's
+  `sdk_version` is v0.84.1 or later.
 
 ## v0.84.0 — 2026-12-09 (a visitor tool's refusal carries a code an agent can act on)
 

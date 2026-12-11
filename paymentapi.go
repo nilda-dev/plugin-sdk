@@ -300,6 +300,43 @@ func (p *Payments) ReportDispute(ctx context.Context, sessionID string, r Paymen
 	return out.Data, err
 }
 
+// SupersedeDispute closes one of your own disputes because another of yours on the same payment carries its money
+// (v0.85.0, EXPERIMENTAL until Core serves it): disputeID is superseded by byID, both Core's IDs (PaymentDispute.ID,
+// as ReportDispute and ListDisputes answer them). It is for one money movement your processor shows twice — a bank's
+// reversal you reported as its own chargeback, and the claim that turns out to be its case — so the payment is not
+// counted as lost twice. Core closes the superseded dispute (status closed, funds_held false, SupersededBy set) even
+// after a verdict of lost, and tells the consumer, which takes back what it booked for it; the other dispute counts.
+//
+// Core refuses (409) what would make money vanish: byID must be a chargeback that carries money
+// (DisputeCarriesMoney) in the same currency, not itself superseded, carrying at least what it would then supersede
+// in all; disputeID must be a chargeback not won, with an amount (one with none is the whole payment, which no dispute
+// carries). Once byID carries a dispute, a report of it that still holds money is taken, its verdict with it, at no
+// less than what it carries; one in another currency is refused (409). A dispute already superseded by byID answers as it is (a retry
+// is safe); one superseded by another is 409. 404 for a dispute that is not yours: a gateway supersedes only what it
+// reported, on its own payments. Once superseded, a dispute takes no report that would change it (409).
+func (p *Payments) SupersedeDispute(ctx context.Context, disputeID, byID string) (PaymentDispute, error) {
+	if strings.TrimSpace(byID) == "" {
+		return PaymentDispute{}, fmt.Errorf("nilda: superseding a dispute needs the ID of the dispute that carries its money")
+	}
+	if byID == disputeID {
+		return PaymentDispute{}, fmt.Errorf("nilda: a dispute cannot supersede itself")
+	}
+	path, err := paymentPath("/payments/disputes/", disputeID, "/supersede")
+	if err != nil {
+		return PaymentDispute{}, err
+	}
+	var out struct {
+		Data PaymentDispute `json:"data"`
+	}
+	err = p.api.Post(ctx, path, disputeSupersede{By: byID}, &out)
+	return out.Data, err
+}
+
+// disputeSupersede is the body of POST /payments/disputes/{id}/supersede.
+type disputeSupersede struct {
+	By string `json:"by"`
+}
+
 // ListDisputes reads a session's disputes, oldest first — for the consumer that created it or the gateway it was
 // routed to.
 func (p *Payments) ListDisputes(ctx context.Context, sessionID string) ([]PaymentDispute, error) {

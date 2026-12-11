@@ -139,10 +139,128 @@ func (p *Payments) reportDispute(caller, sessionID string, body []byte) (nilda.P
 	if sameDispute(next, *cur) {
 		return *cur, nil // the same snapshot again: the processor's redelivery
 	}
+	if cur.SupersededBy != "" {
+		return nilda.PaymentDispute{}, &apiError{http.StatusConflict, "CONFLICT",
+			"this dispute was superseded by another that carries its money; report that one"}
+	}
+	// A dispute that carries others' money keeps carrying all of it while it still holds money, as Core holds it:
+	// reported smaller than what it superseded, the report is taken — its verdict with it — at no less than what it
+	// carries (0 is the whole payment, more than any part); in another currency it is refused. Won or closed, the money
+	// came back, and it is taken as reported.
+	if nilda.DisputeCarriesMoney(next.Stage, next.Status) {
+		carried := p.supersededBy(cur.ID, "")
+		if carried > 0 && !strings.EqualFold(next.Currency, cur.Currency) {
+			return nilda.PaymentDispute{}, &apiError{http.StatusConflict, "CONFLICT", "this dispute carries the money of " +
+				"disputes it superseded; it cannot be reported in another currency"}
+		}
+		if carried > 0 && next.AmountMinor != 0 && next.AmountMinor < carried {
+			next.AmountMinor = carried
+			if sameDispute(next, *cur) {
+				return *cur, nil
+			}
+		}
+	}
 	*cur = next
 	p.owe(owed{session: sessionID, dispute: cur.ID})
 	p.resettleLocked(sessionID) // a chargeback won or closed: a duplicate's money is staying (paymentsaved.go)
 	return *cur, nil
+}
+
+// supersedeDispute closes a gateway's own dispute because another of its disputes on the same payment carries its
+// money (Core's SupersedeDispute, v0.85.0): closed, no funds held, SupersededBy set — even after a verdict of lost —
+// and the consumer told. It refuses what would make money vanish, and answers a retry with the dispute as it is.
+func (p *Payments) supersedeDispute(caller, id string, body []byte) (nilda.PaymentDispute, error) {
+	if err := p.may(caller, "payment_gateway"); err != nil {
+		return nilda.PaymentDispute{}, err
+	}
+	// Core's order: an id that is no id is 404 before anything in the body is weighed (internal/payments/disputes.go).
+	if !uuidShape(id) {
+		return nilda.PaymentDispute{}, notFound("no dispute %q", id)
+	}
+	var in struct {
+		By string `json:"by"`
+	}
+	if err := json.Unmarshal(body, &in); err != nil {
+		return nilda.PaymentDispute{}, invalid("the body is not a dispute to supersede by: %v", err)
+	}
+	if strings.TrimSpace(in.By) == "" {
+		return nilda.PaymentDispute{}, invalid("superseding a dispute needs the dispute that carries its money (by)")
+	}
+	if !uuidShape(in.By) {
+		return nilda.PaymentDispute{}, notFound("no dispute %q", in.By)
+	}
+	if in.By == id {
+		return nilda.PaymentDispute{}, invalid("a dispute cannot supersede itself")
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	mine := func(d *nilda.PaymentDispute) bool {
+		return p.sessions[d.Session] != nil && p.sessions[d.Session].Gateway == caller
+	}
+	cur, ok := p.disputes[id]
+	if !ok || !mine(cur) {
+		return nilda.PaymentDispute{}, notFound("no dispute %q", id)
+	}
+	by, ok := p.disputes[in.By]
+	if !ok || !mine(by) {
+		return nilda.PaymentDispute{}, notFound("no dispute %q", in.By)
+	}
+	if err := supersedeRefusal(*cur, *by, p.supersededBy(by.ID, cur.ID)); err != nil {
+		return nilda.PaymentDispute{}, err
+	}
+	if cur.SupersededBy == by.ID {
+		return *cur, nil // superseded already, by the same one: a retry
+	}
+	now := time.Now().UTC()
+	cur.Status, cur.FundsHeld, cur.Refundable, cur.SupersededBy, cur.UpdatedAt = nilda.DisputeClosed, false, false, by.ID, now
+	if cur.ClosedAt == nil {
+		cur.ClosedAt = &now
+	}
+	p.owe(owed{session: cur.Session, dispute: cur.ID})
+	p.resettleLocked(cur.Session) // a lost chargeback closed: a duplicate's money may be staying (paymentsaved.go)
+	return *cur, nil
+}
+
+// supersededBy is what the disputes by already supersedes add up to, leaving out except.
+func (p *Payments) supersededBy(by, except string) int64 {
+	var sum int64
+	for _, d := range p.disputes {
+		if d.SupersededBy == by && d.ID != except {
+			sum += d.AmountMinor
+		}
+	}
+	return sum
+}
+
+// supersedeRefusal is Core's list of what a supersede may not do (internal/payments/disputes.go), in Core's order;
+// carried is what by already supersedes besides cur.
+func supersedeRefusal(cur, by nilda.PaymentDispute, carried int64) error {
+	conflict := func(why string) error { return &apiError{http.StatusConflict, "CONFLICT", why} }
+	switch {
+	case cur.Session != by.Session:
+		return conflict("the dispute that carries its money is on another payment")
+	case cur.SupersededBy == by.ID:
+		return nil
+	case cur.SupersededBy != "":
+		return conflict("this dispute is already superseded by another")
+	case by.SupersededBy != "":
+		return conflict("the dispute that would carry its money is itself superseded")
+	case cur.Stage != nilda.DisputeChargeback:
+		return conflict("an inquiry took no money for another dispute to carry")
+	case cur.Status == nilda.DisputeWon:
+		return conflict("this dispute is won: it took no money for another dispute to carry")
+	case !nilda.DisputeCarriesMoney(by.Stage, by.Status):
+		return conflict("the dispute that would carry its money carries none: only a chargeback still open, or lost, does")
+	case !strings.EqualFold(cur.Currency, by.Currency):
+		return conflict("the dispute that would carry its money is in another currency")
+	case cur.AmountMinor == 0:
+		// A lost dispute with no amount counts as the whole payment (the refund room's rule): one with an amount would
+		// count less, and one with none carries 0 in the sum, so it could later be reported with an amount.
+		return conflict("this dispute has no amount, which counts as the whole payment: no other dispute can carry it")
+	case cur.AmountMinor > by.AmountMinor || carried > by.AmountMinor-cur.AmountMinor:
+		return conflict("the dispute that would carry its money carries less than it would then supersede")
+	}
+	return nil
 }
 
 // applyDispute writes a report onto a dispute, as Core does: closed_at when it first reaches a final status.
