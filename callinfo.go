@@ -27,7 +27,7 @@ type CallInfo struct {
 	// can reach, an admin screen's button as much as an ability.
 	ViaAssistant bool
 	// CallerKind is which door Core took this call through (v0.53.0): CallerKindAI, CallerKindMCP,
-	// CallerKindImporter, CallerKindOwnerUI or CallerKindSiteBuild (v0.85.0). Core's own code sets it on the wire, never from the payload, so a
+	// CallerKindImporter, CallerKindOwnerUI or CallerKindSiteBuild (v0.84.1). Core's own code sets it on the wire, never from the payload, so a
 	// model that writes an ability's arguments cannot write this; empty from a Core that does not say and on Core's
 	// own hooks. Read it with CallerKind.
 	CallerKind string
@@ -59,11 +59,11 @@ const (
 	CallerKindImporter = "importer"
 	// CallerKindOwnerUI is a person's own press in the panel or the app: a row action, a form save.
 	CallerKindOwnerUI = "owner_ui"
-	// CallerKindSiteBuild is Core's site build (v0.85.0): the build making a new site's starting content — the shop's
+	// CallerKindSiteBuild is Core's site build (v0.84.1): the build making a new site's starting content — the shop's
 	// draft products, its sample products, its pages and shipping zones — from the owner's brief. Core's own code
 	// decides what each call asks for; the words in it (a sample's name and sentence) a model wrote, so ViaAssistant
 	// is true on such a call and its arguments are held to the ability's schema as the assistant's are. Before
-	// v0.85.0 Core sent the build's calls as CallerKindAI, and a plugin could not tell the build from the assistant:
+	// v0.84.1 Core sent the build's calls as CallerKindAI, and a plugin could not tell the build from the assistant:
 	// let the build do what the assistant may not only when the kind is this one, never on ViaAssistant alone. No
 	// agent door — the panel's chat, a connected AI app — is ever this kind.
 	CallerKindSiteBuild = "site_build"

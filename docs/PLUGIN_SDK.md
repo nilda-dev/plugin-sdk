@@ -1359,8 +1359,8 @@ if !ok || kind != nilda.CallerKindImporter {
 Core sets the kind on the hook call's wire message from its own code — never from your arguments, which are what a
 model wrote; do not read a kind from them.
 
-**Core's site build is a kind of its own (`site_build`, v0.85.0).** The build that makes a new site's starting content
-calls a plugin's abilities — the shop's draft products, its sample products, its pages — and before v0.85.0 it called
+**Core's site build is a kind of its own (`site_build`, v0.84.1).** The build that makes a new site's starting content
+calls a plugin's abilities — the shop's draft products, its sample products, its pages — and before v0.84.1 it called
 as `ai`, so a plugin could not tell it from the assistant, and anything it let the build do the assistant could do too.
 Now Core sends `nilda.CallerKindSiteBuild` for the build and never for an agent door. The build's words are a model's,
 so `ViaAssistant` is true on its calls and its arguments are held to your schema: hold it to the assistant's limits,

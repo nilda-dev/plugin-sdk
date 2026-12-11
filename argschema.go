@@ -18,7 +18,7 @@ import (
 // rule, never the value). Core may check too; this is the check a plugin can rely on whatever Core it runs under.
 //
 // WHO IS HELD. A visitor tool's call always: only a stranger's agent makes one. An ability's call when a MODEL wrote the
-// arguments — CallerKind ai or mcp, and Core's site build (site_build, v0.85.0), whose sample names and sentences a model
+// arguments — CallerKind ai or mcp, and Core's site build (site_build, v0.84.1), whose sample names and sentences a model
 // wrote and whose calls were the assistant's kind before it had its own. Not Core's importer or a person's own press, whose arguments Core's own code builds:
 // those bodies were never held to the plugin's schema, and refusing them here would stop an import that worked
 // yesterday (the separate review of this change, 2026-11-11). Not a call from a Core that names no door either: such a
