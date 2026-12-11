@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.85.0 — unreleased (a row press, a bulk run and a form save can be taken back; in step with Core's main)
+## v0.85.0 — 2026-12-11 (a row press, a bulk run and a form save can be taken back; a gateway supersedes its own dispute; in step with Core's main)
 
 Additive. Nilda's D-120 C (2026-12-11): everything the assistant does can be taken back. Its presses of a plugin's row
 buttons, its bulk runs and its form saves land on Core's AI changes ledger like its ability calls, and said "undo it in
@@ -46,8 +46,9 @@ Added:
   it), `PaymentDispute.SupersededBy` (`superseded_by`) and `DisputeCarriesMoney`: a gateway closes its own dispute that
   another of its disputes on the same payment carries — one money movement its processor showed twice, such as PayPal's
   reversal of a capture and the claim that is its case (plugin-paypal P-33) — even after a verdict of lost, so the payment
-  is not counted lost twice. Core refuses (409) a supersede that would make money vanish, and answers 404 for a dispute
-  that is not the gateway's. `nildatest.Payments` decides it as Core does; a superseded dispute takes no report that
+  is not counted lost twice. Core refuses (409) a supersede that would make money vanish — and, once a dispute carries
+  another's money, a report that would shrink it below that or move it to another currency while it holds money — and
+  answers 404 for a dispute that is not the gateway's. `nildatest.Payments` decides it as Core does; a superseded dispute takes no report that
   would change it there too.
 - `RowAction.Validate` (and `MarshalJSON`, which calls it): a button's effect by Core's `validateRowActionEffect` —
   known, not `none` beside `always_ask`, and never `credential`, `sign_in` or `secret_on_card`, which name a value a
