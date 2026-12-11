@@ -3,6 +3,7 @@ package nildatest
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -226,5 +227,57 @@ func TestAPersonsRejectStopsTheReaderInTheKit(t *testing.T) {
 	decided, err := w.pay.Decide(s.ID, "reject", "the payer left")
 	if err != nil || decided.Status != nilda.PaymentRejected || decided.FailureCode != nilda.PaymentFailVoided || len(w.gw.Voided) != 2 {
 		t.Fatalf("a reject that stopped the reader: %+v, %v, asked %d", decided, err, len(w.gw.Voided))
+	}
+}
+
+// readerSync is a reader gateway that looks a payment up when asked (payment.sync), and reports it paid once the payer
+// has tapped.
+type readerSync struct {
+	StubGateway
+	tapped bool
+	report func(id string)
+	asked  int
+}
+
+func (g *readerSync) SyncPayment(_ context.Context, s nilda.PaymentSession) error {
+	g.asked++
+	if g.tapped {
+		g.report(s.ID)
+	}
+	return nil
+}
+
+// A person may not call a payment paid while it still waits at its card reader (Core's audit of 2026-12-04): the gateway
+// is asked first, and the payment ends on its word — paid if the payer tapped, refused while nobody knows.
+func TestAResolveOfAPaymentWaitingAtItsReaderAsksTheGatewayFirst(t *testing.T) {
+	w := tillWorld(t)
+	ctx := context.Background()
+	g := &readerSync{StubGateway: *w.gw}
+	g.report = func(id string) {
+		if _, err := w.gwAPI.Resolve(ctx, id, nilda.PaymentResolution{AmountMinor: 450, Currency: "EUR",
+			ProviderRef: "pi_till"}); err != nil {
+			t.Errorf("the gateway's report: %v", err)
+		}
+	}
+	w.pay.Gateway("testpay", g)
+	s, err := w.shopAPI.CreateSession(ctx, "till-1#1", atTill())
+	if err != nil || s.Status != nilda.PaymentPending {
+		t.Fatalf("a payment at the reader: %+v, %v", s, err)
+	}
+	if _, err := w.pay.Decide(s.ID, "resolve", "they paid"); err == nil || !strings.Contains(err.Error(), "still waiting at its card reader") || g.asked != 1 {
+		t.Fatalf("a resolve while the reader waits: %v, asked %d", err, g.asked)
+	}
+	if got, _ := w.pay.GetSession(s.ID); got.Status != nilda.PaymentPending {
+		t.Fatalf("the refused resolve changed the payment: %+v", got)
+	}
+	g.tapped = true
+	decided, err := w.pay.Decide(s.ID, "resolve", "they paid")
+	if err != nil || decided.Status != nilda.PaymentResolved || g.asked != 2 {
+		t.Fatalf("a resolve after the payer tapped: %+v, %v, asked %d", decided, err, g.asked)
+	}
+	// A reject still calls the reader off, as before.
+	other, _ := w.shopAPI.CreateSession(ctx, "till-2#1", atTill())
+	if r, err := w.pay.Decide(other.ID, "reject", "the payer left"); err != nil || r.Status != nilda.PaymentRejected {
+		t.Fatalf("a reject at the reader: %+v, %v", r, err)
 	}
 }

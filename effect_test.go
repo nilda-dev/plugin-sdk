@@ -224,7 +224,16 @@ func TestTheEffectRulesAreCores(t *testing.T) {
 		}
 		want := effectRule{
 			humanOnly: strings.Contains(m[2], "HumanOnly: true"), alwaysAsk: strings.Contains(m[2], "AlwaysAsk: true"),
-			asksInRun: strings.Contains(m[2], "AsksInRun: true"), billed: strings.Contains(m[2], "Billed: true"),
+			onCard: strings.Contains(m[2], "OnCard: true"), asksInRun: strings.Contains(m[2], "AsksInRun: true"),
+			secretOnCard: strings.Contains(m[2], "SecretOnCard: true"), billed: strings.Contains(m[2], "Billed: true"),
+		}
+		// Every column of Core's Rule is one this guard reads: a new one fails here rather than read as false.
+		for _, col := range regexp.MustCompile(`(\w+): true`).FindAllStringSubmatch(m[2], -1) {
+			switch col[1] {
+			case "HumanOnly", "AlwaysAsk", "OnCard", "AsksInRun", "SecretOnCard", "Billed":
+			default:
+				t.Errorf("core's effectRules row %s sets %s, a column this guard does not read — teach effectRule it", m[1], col[1])
+			}
 		}
 		if got := ruleOf(e); got != want {
 			t.Errorf("ruleOf(%q) = %+v, core's effectRules says %+v", e, got, want)
@@ -238,6 +247,7 @@ func TestTheEffectRulesAreCores(t *testing.T) {
 	for _, line := range []string{
 		"neverInARun := to.AlwaysAsk || to.HumanOnly",
 		`{r.HumanOnly, to.HumanOnly, "a person's own act"},`,
+		`{r.OnCard, to.OnCard || to.HumanOnly, "applied only by a person's tap on a card"},`,
 		`{r.AlwaysAsk, to.AlwaysAsk, "asks before every call"},`,
 		`{r.AsksInRun, to.AsksInRun || neverInARun, "asks before a build runs it"},`,
 		`{r.Billed, to.Billed || to.HumanOnly, "is counted as charged"},`,
@@ -384,5 +394,42 @@ func TestDeletingForGoodIsAPersonsOwnAct(t *testing.T) {
 	raw, err := json.Marshal(SettingField{Key: "keep_months", Effect: EffectDeletePermanent})
 	if err != nil || !strings.Contains(string(raw), `"always_ask":true`) {
 		t.Errorf("a delete_permanent field = %s, %v", raw, err)
+	}
+}
+
+// Core's D1 as amended 2026-12-10: secret_on_card is Core's reading of a call that leaves a secret to the person's card,
+// never a plugin's declaration — Core's validateEffect refuses it at install, so the SDK refuses it at Init and when a
+// field marshals. A card-only change is undone only by something a person's tap applies too (Core's Rule.Loses).
+func TestSecretOnCardIsNeverDeclaredAndOnCardIsKeptByAnInverse(t *testing.T) {
+	src := coreSource(t, "internal", "plugin", "schema_abilities.go")
+	if !strings.Contains(src, "case e == module.EffectSecretOnCard:") {
+		t.Error("core's validateEffect no longer refuses a declared secret_on_card — re-read checkEffect")
+	}
+	if err := checkAbilityEffects([]Ability{{Name: "set_key", Effect: EffectSecretOnCard}}); err == nil ||
+		!strings.Contains(err.Error(), "set_key") || !strings.Contains(err.Error(), "does not declare") {
+		t.Errorf("an ability declaring secret_on_card: %v", err)
+	}
+	if _, err := json.Marshal(SettingField{Key: "api_key", Secret: true, Effect: EffectSecretOnCard}); err == nil {
+		t.Error("a setting declaring secret_on_card marshalled")
+	}
+	if _, err := json.Marshal(FormField{Key: "api_key", Secret: true, Effect: EffectSecretOnCard}); err == nil {
+		t.Error("a form field declaring secret_on_card marshalled")
+	}
+	for _, e := range []Effect{EffectUninstall, EffectUnrecoverable, EffectEndpoint} {
+		if err := checkAbilityEffects([]Ability{{Name: "act", Effect: e}}); err != nil {
+			t.Errorf("an ability declaring %q: %v", e, err)
+		}
+		if !e.AlwaysAsks() {
+			t.Errorf("%q does not ask before every call", e)
+		}
+	}
+	if l := ruleOf(EffectUnrecoverable).loses(ruleOf(EffectMoney)); strings.Join(l, ",") != "applied only by a person's tap on a card" {
+		t.Errorf("unrecoverable -> money loses %v", l)
+	}
+	if l := ruleOf(EffectEndpoint).loses(ruleOf(EffectUnrecoverable)); len(l) != 0 {
+		t.Errorf("endpoint -> unrecoverable loses %v", l)
+	}
+	if l := ruleOf(EffectUnrecoverable).loses(ruleOf(EffectCredential)); len(l) != 0 {
+		t.Errorf("unrecoverable -> credential (a person's act) loses %v", l)
 	}
 }

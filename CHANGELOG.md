@@ -8,6 +8,35 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.85.0 — unreleased (in step with Core's main of 2026-12-11)
+
+Additive. Core moved ahead of the SDK. Five guards that read Core's source failed beside it, though CI, which clones
+this repository alone, skips them. Each change below follows what Core's code does now (Core `e11d57e`). Core removed
+nothing a plugin uses.
+
+Added:
+
+- `EffectUninstall`, `EffectUnrecoverable`, `EffectEndpoint` and `EffectSecretOnCard`: Core's four new effects, and
+  their rules — each asks before every call. The last three are applied only by a person's tap on a card (Core's
+  `OnCard`), and an inverse (`AbilityUndo.By`) of such a change must keep that. `EffectSecretOnCard` is Core's reading
+  of a call, never a declaration: `Serve` refuses it on an ability, and a `SettingField` or `FormField` with it does not
+  marshal, as Core refuses it at install.
+
+Changed (the test kit):
+
+- `nildatest.Payments.Decide` refuses a person's resolve of a payment still waiting at its card reader, after asking
+  the gateway first (`payment.sync`), as Core's `Decide` does since its audit of 2026-12-04. If the look-up reports the
+  money, the payment resolves on the gateway's word. A test that resolved a waiting reader's payment by hand now gets
+  Core's refusal; report the payment from the gateway instead, or reject it.
+
+### Documentation
+
+- "Who saves them": a secret setting may also be typed by the person on the assistant's hand-off card
+  (`secrets_on_card`, Core's D1 as amended 2026-12-10), and a value for a `delete_permanent` field is refused naming
+  your screen.
+- The guards that hold the payment routes and the kit's `Decide` to Core read Core's new route group (the writes whose
+  key the payment tables keep) and its new `decisionRefused`. The routes themselves did not change.
+
 ## v0.84.0 — 2026-12-09 (a visitor tool's refusal carries a code an agent can act on)
 
 Additive. A visitor tool that said no reached Core only as words; an agent that wanted to know WHY had to read them.

@@ -368,6 +368,17 @@ func (p *Payments) Decide(id, decision, note string) (nilda.PaymentSession, erro
 		}
 		p.mu.Lock()
 	}
+	// A resolve of a payment still waiting at its reader asks the gateway first (payment.sync, as Core's Decide does):
+	// what it finds it reports, and the payment ends on its word. Still waiting after that, the resolve is refused below.
+	if s, ok := p.sessions[id]; ok && decision == "resolve" && p.waitingAtReader(*s) {
+		p.mu.Unlock()
+		_ = p.Sync(context.Background(), id) // Core goes on whatever the look-up answered
+		p.mu.Lock()
+		if after, ok := p.sessions[id]; ok && after.Status == nilda.PaymentResolved {
+			p.mu.Unlock()
+			return *after, nil
+		}
+	}
 	defer p.mu.Unlock()
 	s, ok := p.sessions[id]
 	if !ok {
@@ -375,6 +386,11 @@ func (p *Payments) Decide(id, decision, note string) (nilda.PaymentSession, erro
 	}
 	if s.Status != nilda.PaymentPending {
 		return nilda.PaymentSession{}, fmt.Errorf("nildatest: only a payment that is pending can be decided by a person; this one is %s", s.Status)
+	}
+	if decision == "resolve" && p.waitingAtReader(*s) {
+		return nilda.PaymentSession{}, fmt.Errorf("nildatest: this payment is still waiting at its card reader, and the " +
+			"gateway has not said the payer paid; it resolves by itself when the gateway reports the money. To stop it, " +
+			"reject it: the reader is called off first")
 	}
 	took, held := p.reported[s.ID]
 	held = held && s.FailureCode == nilda.PaymentFailAmountMismatch
