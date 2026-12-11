@@ -18,14 +18,16 @@ import (
 // Everything the site's assistant can delete must go to a bin it cannot empty — the owner's rule. Core keeps ONE bin:
 // pages, media, popups, menu rows… and, through this file, the records of every plugin. You keep your row (mark it
 // deleted in your own tables, hide it from your own lists) and tell Core you moved it to the bin with Trash. Core
-// lists it beside its own items, with the name you gave, for 30 days.
+// lists it beside its own items, with the name you gave, for the earlier of the stay you asked (TrashItem.ExpiresAfter)
+// and the site's own bin period — the person's setting, which may keep entries indefinitely (Nilda's D-120: by default
+// nothing leaves the bin until a person empties it).
 //
 //   - Somebody puts it back (the bin's "Put back", or the assistant's trash_restore): Core calls your
 //     TrashRestoreHook with its kind and id. Re-run your own checks — a discount code somebody has re-used since, a
 //     slot that is taken now — and either bring the row back (return nil) or refuse in a sentence the person can act
 //     on (return an error; its text reaches them, as an admin action's does). Core keeps the entry when you refuse.
 //   - A person deletes it for good (only a person, on the bin's screen — no ability, no assistant tool, no MCP tool
-//     reaches it), or the 30 days run out: Core calls your TrashPurgeHook. Delete the row for good then.
+//     reaches it), or its stay ends: Core calls your TrashPurgeHook. Delete the row for good then.
 //
 // Core never calls these hooks for another plugin's items, and you cannot report, restore or purge anybody else's: your
 // key comes from your token, never from the request. While your plugin is uninstalled its items stay in the bin and
@@ -52,8 +54,9 @@ const (
 	TrashPurgeHook   = "trash.purge"
 )
 
-// TrashRetention is how long Core keeps an item in the bin unless you ask for less (TrashItem.ExpiresAfter): the
-// same 30 days every other thing in the site's bin gets, so the owner learns one number.
+// TrashRetention is the longest stay you may ask for an item (TrashItem.ExpiresAfter): 30 days. It is not how long the
+// bin keeps one: that is the site's bin period, the person's setting (D-120), which may be indefinite — an item stays
+// for the earlier of your stay and that period, and an item you ask no stay for stays the site's period.
 const TrashRetention = 30 * 24 * time.Hour
 
 // MinTrashRetention is the shortest stay you may ask for. Shorter than an hour is a delete with extra steps.
@@ -83,8 +86,9 @@ type TrashItem struct {
 	// Name is what a person reads in the bin: the code, the title. 1–200 characters. Say which one, not what sort —
 	// the kind already says that.
 	Name string
-	// ExpiresAfter is how long Core keeps it before TrashPurgeHook — zero for the bin's 30 days; otherwise between an
-	// hour and 30 days. Never longer: the bin's window is the owner's promise, for your items as for Core's.
+	// ExpiresAfter is the longest Core keeps it before TrashPurgeHook — between an hour and 30 days (TrashRetention),
+	// or zero for no stay of your own. The item stays for the earlier of this and the site's bin period, the person's
+	// setting, which may keep entries indefinitely: zero leaves it to that period alone.
 	ExpiresAfter time.Duration
 }
 
@@ -113,7 +117,7 @@ func (it TrashItem) Validate() error {
 		return fmt.Errorf("nilda: a bin item's name is 1-%d characters, got %d", MaxTrashName, utf8.RuneCountInString(name))
 	}
 	if it.ExpiresAfter != 0 && (it.ExpiresAfter < MinTrashRetention || it.ExpiresAfter > TrashRetention) {
-		return fmt.Errorf("nilda: a bin item stays between an hour and 30 days, got %s", it.ExpiresAfter)
+		return fmt.Errorf("nilda: a bin item's own stay is between an hour and 30 days (zero for none), got %s", it.ExpiresAfter)
 	}
 	return nil
 }
@@ -141,7 +145,7 @@ func trashPath(kind, id string) string {
 // error clear the mark (or keep it and call Trash again before you answer: reporting the same kind and id twice is one
 // entry). Never answer "deleted" on a Trash that failed.
 //
-// Reporting the same kind and id again refreshes its entry — its name, its 30 days — rather than listing it twice.
+// Reporting the same kind and id again refreshes its entry — its name, its stay — rather than listing it twice.
 // A refusal is an *APIError: 403 for a manifest that does not declare `trash`, 422 for an item Validate refuses.
 func (c *Core) Trash(ctx context.Context, item TrashItem) error {
 	if err := item.Validate(); err != nil {
@@ -156,7 +160,7 @@ func (c *Core) Trash(ctx context.Context, item TrashItem) error {
 
 // Untrash takes your item out of the bin's list WITHOUT asking you to restore or purge it — for a record that left the
 // bin by your own act: your own screen put it back, or the law made you erase it (a privacy erasure). It never deletes
-// anything; deleting for good is the purge hook's, and only a person or the 30 days start it. An item that is not in
+// anything; deleting for good is the purge hook's, and only a person or the end of its stay start it. An item that is not in
 // the bin is not an error.
 func (c *Core) Untrash(ctx context.Context, kind, id string) error {
 	if err := validTrashRef(kind, id); err != nil {

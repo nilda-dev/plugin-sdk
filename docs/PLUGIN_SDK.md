@@ -1076,7 +1076,8 @@ assistant presses asks the person first, whatever a connected app was granted, u
 `Effect: EffectNone` (`"effect": "none"` in plugin.json) — a look-up, a resend of the owner's own copy. Core cannot
 tell a Refund from a Resend, so a button that declares nothing asks; so does every other effect, `EffectOutward`,
 `EffectPublish` and `EffectSpend` included, and `EffectDeletePermanent` is a person's own act. Declare `none` only
-where nobody would want to be asked.
+where nobody would want to be asked. A button that changes something says how a press is taken back with
+`RowAction.Undo` (v0.85.0) — see "Take back a press, a run or a save too" below.
 
 **Say what it does: `Effect` (v0.65.0).** `AlwaysAsk` says *that* the person is asked; an effect says *why*, in the
 one vocabulary Core's own tools use, and Core holds each effect to one rule at every door — the panel's chat, a
@@ -1124,7 +1125,9 @@ back — or a whole command — in one press. A Core tool says how; a plugin's a
   `"version"` must still be the one the change left — so an Undo never overwrites a later edit. Its `InputSchema` is
   exactly that object (both strings, both required), and the version is a JSON string compared for equality. Or
   `Undo: nilda.NoUndo(nilda.UndoReasonSent, "send_correction")`: there is none, why, and — `""` for none — the ability
-  that makes up for it.
+  that makes up for it. Or `nilda.AbilityUndo{Bin: true}` (v0.85.0): the call moved a record to the site's bin with
+  `core.Trash`, and Core takes it back by restoring that entry; the result names it by `Target` alone (see the bin,
+  below).
 - **The way back from one call**, in that call's result: a field `undo` holding a `nilda.WayBack` — the inverse's
   `Args`, the `Target` the call changed (`nilda.UndoTarget{Kind, ID}`, required: the ledger's object, by which Core
   finds the later changes an Undo would overwrite) and, with a check, the `Version` it left. A result with no `undo`
@@ -1181,6 +1184,152 @@ side; takes the inverse's tool from the declaration's `by` (the manifest and Ini
 the target's kind per plugin (`<plugin key>.<kind>`), so one plugin's `product` is never another's; shows the person
 the stored arguments before an inverse that asks every time (a money one) runs; bounds the arguments it stores, as it
 bounds every ledger entry's; and keeps the result's `undo` out of what the model reads.
+
+**Take back a press, a run or a save too: row actions, bulk actions and forms (v0.85.0).** The assistant does more
+with your plugin than call its abilities: it presses your list pages' row buttons (`plugin_row_action`), starts their
+bulk actions (`plugin_bulk_action`) and saves their forms (`plugin_form_save`). Each of those lands on the same AI
+changes ledger, and each declares its way back in the same vocabulary, in the same two halves:
+
+- **The declaration**, in plugin.json — Core reads it there — and at `Init`, in `nilda.InitResult.AdminPages`, which
+  `Serve` reads (nothing of it goes to Core over the wire): `RowAction.Undo` and `BulkAction.Undo` are a
+  `nilda.AbilityUndo`; `PageForm.Undo` is a `nilda.FormUndo`. `nildatest.ManifestAdminUndo` holds the two equal and,
+  with `NILDA_WRITE_MANIFEST=1`, writes each `"undo"` into plugin.json in place, touching nothing else:
+
+```go
+func TestPluginJSONDeclaresTheWaysBack(t *testing.T) {
+	nildatest.ManifestAdminUndo(t, "plugin.json", (&Shop{}).adminPages())
+}
+```
+
+- **The way back from one call**, in that call's answer: `AdminActionResult.Undo`, `AdminBulkActionResult.Undo` and
+  `AdminFormResult.Undo`, each a `*nilda.WayBack` — `nil` when the call changed nothing that needs one.
+
+`Init` holds an action's declaration to the rules an ability's is held to, with the press, the run or the save as the
+change: the inverse, the check and the compensation are abilities of **this** plugin (`InitResult.Abilities`), none a
+person's own act, each reached by both doors an Undo is pressed at; the inverse changes something and obliges at least
+what the action's own `Effect` does — **an action with no `Effect` counts as outward** (a build asks before running it),
+and a money button's inverse is money; the check is a `read` taking exactly `{"kind", "id"}`; `By` and `NoUndo` exclude
+each other, a compensation rides only with `NoUndo` and a check only with `By`; a reason is one of
+`nilda.UndoReasons()`. And what only an action has: a button whose `Effect` is `EffectNone` changes nothing and declares
+no way back, and `EffectDeletePermanent` — like any person's own act — stays a person's: no way back is declared, and
+the assistant still cannot press it.
+
+A call's way back is held as an ability's is, and to Core's bounds: `Args` a JSON object of at most
+`nilda.MaxWayBackArgsBytes` (Core's `MaxDetailBytes`, 16 KiB) that the inverse's `InputSchema` accepts; `Target.Kind`
+at most `nilda.MaxUndoKindBytes` (64), `Target.ID` at most `nilda.MaxUndoIDBytes` (256), `Version` at most
+`nilda.MaxUndoVersionBytes` (256), none with a control character (an ability's way back too, from v0.85.0). `Serve` takes
+off — and logs — a way back whose declaration does not call for one (it says nothing, or `NoUndo`, or the page was not in
+`InitResult.AdminPages`), one that breaks the declaration, one on a form's load, and one on a save that saved nothing
+(`Errors` or `Conflict`). The press, run or save still succeeds; Core records it with no way back.
+
+*A row action undone by an ability, with a check.* "Discount 20%" is taken back by setting the old price again — the
+price only the press knew — and only while the product is still as the press left it:
+
+```json
+{ "key": "discount", "label": "Discount 20%", "effect": "outward",
+  "undo": { "by": "set_price", "check": "price_version" } }
+```
+
+```go
+func (s *Shop) onAction(ctx context.Context, a nilda.AdminAction) (nilda.AdminActionResult, error) {
+	old, version, err := s.discount(ctx, a.ID, 20)
+	if err != nil {
+		return nilda.AdminActionResult{}, err
+	}
+	return nilda.AdminActionResult{Message: "Discounted", Undo: &nilda.WayBack{
+		Args:    map[string]any{"id": a.ID, "price_minor": old},
+		Target:  nilda.UndoTarget{Kind: "product", ID: a.ID},
+		Version: version, // what price_version answers until somebody changes the product again
+	}}, nil
+}
+```
+
+*A bulk action undone by its run id.* Core keeps the way back of the **latest** batch that answers one, so each batch's
+`Args` must take back every batch of the run so far — name the run, never the batch's ids:
+
+```json
+{ "key": "reprice", "label": "Change prices", "confirm": "Change the price of these products?",
+  "undo": { "by": "restore_prices" } }
+```
+
+```go
+func (s *Shop) onBulk(ctx context.Context, b nilda.AdminBulkAction) (nilda.AdminBulkActionResult, error) {
+	run := b.Run
+	if run == "" {
+		run = s.newPriceRun(ctx) // the run's record keeps every price it replaced, batch after batch
+	}
+	if err := s.reprice(ctx, run, b.IDs, b.Values); err != nil {
+		return nilda.AdminBulkActionResult{}, err
+	}
+	return nilda.AdminBulkActionResult{Run: run, Undo: &nilda.WayBack{
+		Args:   map[string]any{"run": run}, // restore_prices puts back every row the run changed so far
+		Target: nilda.UndoTarget{Kind: "price_run", ID: run},
+	}}, nil
+}
+```
+
+*A form re-saved.* An edit is taken back by saving the row's previous values again, through your own
+`admin.form.save`, with the version the row had before — so a later edit is a `Conflict` your save already answers.
+Core keeps the values and the version itself: the save answers no `Undo`. A new row is taken back by the ability that
+removes it (to the bin), and the save that created it names it:
+
+```json
+"form": { "create": true, "edit": true, "fields": [ { "key": "name", "label": "Name", "type": "text" } ],
+  "undo": { "resave": true, "create": { "by": "delete_product" } } }
+```
+
+```go
+return nilda.AdminFormResult{ID: id, Values: saved, Version: version, Undo: &nilda.WayBack{
+	Args:   map[string]any{"id": id},
+	Target: nilda.UndoTarget{Kind: "product", ID: id},
+}}, nil // for a new row only: an edit of a resave form answers no Undo
+```
+
+`Resave` is refused on a form with a file, gallery or secret field (`FormFile`, `FormGallery`, `Secret` — a repeater's
+too): a save cannot simply write those again. Declare `By` there instead (`"undo": {"by": "restore_product"}`, the
+edit's keys flattened beside `resave` and `create`). An edit's way back needs `Edit`, a new row's `Create`.
+
+*The bin.* A "Delete" button that moved the row to the site's recycle bin with `core.Trash` declares `Bin` (`AbilityUndo.Bin`; an ability may too), and Core takes it back by restoring that bin entry — your `TrashRestoreHook` runs,
+with its own checks. The answer names the entry by `Target` alone, the `TrashItem`'s kind and id: no `Args`, no
+`Version`. Core finds the entry by your plugin's key, that kind and that id, and never takes an entry's id from a plugin:
+
+```json
+{ "key": "delete", "label": "Delete", "effect": "outward", "undo": { "bin": true } }
+```
+
+```go
+if err := core.Trash(ctx, nilda.TrashItem{Kind: "discount", ID: a.ID, Name: code}); err != nil {
+	s.unmarkDeleted(ctx, a.ID)
+	return nilda.AdminActionResult{}, err
+}
+return nilda.AdminActionResult{Message: "Moved to the bin",
+	Undo: &nilda.WayBack{Target: nilda.UndoTarget{Kind: "discount", ID: a.ID}}}, nil
+```
+
+`Bin` excludes `By`, `NoUndo`, `Check` and `Compensation`. A bulk action cannot declare it (a run bins many rows, a way
+back names one: restore the run with `By`), nor can a form.
+
+*No way back, and what makes up for it.* "Send the invoice" cannot be called back; say so, and name the ability that
+sends a correction — Core offers it where the Undo would be:
+
+```json
+{ "key": "send_invoice", "label": "Send invoice", "effect": "outbound_mail",
+  "undo": { "no_undo": "sent", "compensation": "send_correction" } }
+```
+
+```go
+nilda.RowAction{Key: "send_invoice", Label: "Send invoice", Effect: nilda.EffectOutboundMail,
+	Undo: nilda.NoUndo(nilda.UndoReasonSent, "send_correction")}
+```
+
+The answer carries no `Undo`; one it carried would be taken off.
+
+**What declares nothing is warned about, never refused.** `nilda.UndoWarnings(abilities, pages)` names every change the
+assistant can make that declares no way back — an ability that changes something, a row action whose effect is not
+`none`, a bulk action, a form that edits or creates rows — leaving out a person's own acts and what declares `NoUndo`.
+`Serve` logs them in one line at Init, and `nildatest.ManifestAdminUndo` writes them to the test log; Core's ledger says
+"undo it in the plugin" of each, as it always has. An older Core ignores every `"undo"` here, and `nilda plugin check`
+names it as an unknown field.
 
 **A door no model may open (`Callers`, `CallerKind`, v0.53.0).** Some actions take what no model may hold — an
 import of the owner's guest list from another tool, which Core's importer hands over and the assistant never sees.
@@ -2177,7 +2326,8 @@ or `skipped` with a fixed sentence), `run` (your own name for the run, sent back
 `message` and `open` (`nilda.BulkOpen`, a row of one of your list pages the owner opens when it ends). An error fails
 the whole batch and stops the run. `nilda.DispatchAdminBulkAction` routes the hook. The assistant reaches the same door
 through Core's `plugin_bulk_action` tool; when an ability of yours already does the same over many rows, make both call
-one function.
+one function. A run says how it is taken back with `BulkAction.Undo` and each batch's `AdminBulkActionResult.Undo`
+(v0.85.0): an ability that restores the whole run by its `run` id — see "Take back a press, a run or a save too".
 
 ### Staff permissions and suggested roles (`permissions`, `role_presets`, v0.70.0, EXPERIMENTAL)
 
@@ -2924,7 +3074,9 @@ stay theirs.
 Everything the site's assistant can delete goes to a bin it cannot empty — the owner's rule, and Core keeps **one**
 bin for the whole site: pages, media, popups, menu rows, and your records. Keep your row (mark it deleted in your own
 tables and hide it from your lists), then tell Core it is in the bin. Core lists it beside its own items, with the name
-you give, for 30 days.
+you give, for the earlier of the stay you ask (`ExpiresAfter`) and the site's own bin period. That period is the
+person's setting, and the site may keep entries indefinitely — by default nothing leaves Nilda's bin until a person
+empties it (D-120) — so an entry you ask no stay for may outlive any number of days you plan around.
 
 ```go
 // after your own write marked the discount deleted
@@ -2964,7 +3116,7 @@ Both hooks receive the item's kind and id, as a `TrashRef`:
   your own checks (a code another discount uses now, a slot that is taken) and bring the row back, or refuse with an
   error: its first 300 characters reach that person as the reason, so write a sentence they can act on. A refusal is
   your answer, never a failure, and the entry stays in the bin.
-- **`trash.purge`** — a person pressed "Delete for good" or emptied the bin, or the 30 days ran out. Delete the row then,
+- **`trash.purge`** — a person pressed "Delete for good" or emptied the bin, or the entry's stay ended. Delete the row then,
   idempotently (a row already gone answers nil). An error keeps the entry, and the next nightly sweep asks again.
 
 **Only a person deletes for good.** No assistant tool, no MCP tool and no ability reaches the purge, and your API
@@ -2972,7 +3124,8 @@ token has no route to it either. Your key comes from your token, so you cannot r
 plugin's items. While your plugin is uninstalled its items wait in the bin — nothing is deleted until you are back to do
 it, or the owner deletes your kept data, which takes your bin entries with it.
 
-`ExpiresAfter` asks for a shorter stay (an hour to 30 days; zero is the 30 days). Reporting the same kind and id again
+`ExpiresAfter` asks for a stay of your own, an hour to 30 days (`nilda.TrashRetention`); the entry then stays for the
+earlier of it and the site's bin period, and zero leaves it to the site's period, which may be indefinite. Reporting the same kind and id again
 refreshes its entry rather than listing it twice. What the law requires deleted at once is **not** binned — a privacy
 erasure, a back-in-stock request withdrawn. If a record you binned leaves the bin by your own act (that erasure, or your
 own screen putting it back), call `core.Untrash(ctx, kind, id)` so the bin stops offering it; Untrash never deletes
