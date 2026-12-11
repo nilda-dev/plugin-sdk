@@ -597,6 +597,10 @@ const MaxTermsPerCall
 const MaxTrashID
 const MaxTrashKind
 const MaxTrashName
+const MaxUndoIDBytes
+const MaxUndoKindBytes
+const MaxUndoVersionBytes
+const MaxWayBackArgsBytes
 const MaxWidgetCheckMessageLen
 const MaxWidgetCheckPathLen
 const MaxWidgetCheckWarnings
@@ -971,6 +975,7 @@ field Ability.Undo AbilityUndo
 field AbilityChange.After string json:after
 field AbilityChange.Before string json:before
 field AbilityChange.Label string json:label
+field AbilityUndo.Bin bool json:bin
 field AbilityUndo.By string
 field AbilityUndo.Check string
 field AbilityUndo.Compensation string
@@ -1023,6 +1028,7 @@ field AdminAction.ID string json:id
 field AdminAction.Page string json:page
 field AdminActionResult.Message string json:message
 field AdminActionResult.Reveal string json:reveal
+field AdminActionResult.Undo *WayBack json:undo
 field AdminBulkAction.Action string json:action
 field AdminBulkAction.Batch int json:batch
 field AdminBulkAction.IDs []string json:ids
@@ -1035,6 +1041,7 @@ field AdminBulkActionResult.Message string json:message
 field AdminBulkActionResult.Open *BulkOpen json:open
 field AdminBulkActionResult.Rows []BulkRowResult json:rows
 field AdminBulkActionResult.Run string json:run
+field AdminBulkActionResult.Undo *WayBack json:undo
 field AdminCalendarRequest.From string json:from
 field AdminCalendarRequest.Page string json:page
 field AdminCalendarRequest.Params map[string]string json:params
@@ -1051,6 +1058,7 @@ field AdminFormResult.Errors []FormError json:errors
 field AdminFormResult.Fields []FormField json:fields
 field AdminFormResult.ID string json:id
 field AdminFormResult.Title string json:title
+field AdminFormResult.Undo *WayBack json:undo
 field AdminFormResult.Values map[string]any json:values
 field AdminFormResult.Version string json:version
 field AdminFormResult.Warnings []FormError json:warnings
@@ -1182,6 +1190,7 @@ field BulkAction.Fields []FormField json:fields
 field BulkAction.Key string json:key
 field BulkAction.Label string json:label
 field BulkAction.Permission string json:permission
+field BulkAction.Undo AbilityUndo json:undo
 field BulkOpen.Page string json:page
 field BulkOpen.Row string json:row
 field BulkRowResult.Failed bool json:failed
@@ -1637,6 +1646,8 @@ field FormSection.Help string json:help
 field FormSection.Key string json:key
 field FormSection.Label string json:label
 field FormSection.Side bool json:side
+field FormUndo.Create AbilityUndo json:create
+field FormUndo.Resave bool json:resave
 field GRPCPlugin.Impl contract.PluginServiceServer
 field HTMLBodyLeft.Parts []string
 field HTMLBodyLeft.Pictures int
@@ -1681,6 +1692,7 @@ field ImportRedirectResult.Written bool json:written
 field ImportSafetyCopy.ID string json:id
 field ImportSafetyCopy.Reused bool json:reused
 field InitResult.Abilities []Ability
+field InitResult.AdminPages []AdminPage
 field InitResult.Events []string
 field InitResult.Hooks []string
 field InitResult.RouteAddr string
@@ -1849,6 +1861,7 @@ field PageForm.Fields []FormField json:fields
 field PageForm.Permission string json:permission
 field PageForm.SaveLabel string json:save_label
 field PageForm.Sections []FormSection json:sections
+field PageForm.Undo FormUndo json:undo
 field PageMobile.Hide bool json:hide
 field PageMobile.Pick *PagePick json:pick
 field PageMobile.Pin bool json:pin
@@ -2281,6 +2294,7 @@ field RowAction.Key string json:key
 field RowAction.Label string json:label
 field RowAction.Permission string json:permission
 field RowAction.ShownWhen *RowCondition json:shown_when
+field RowAction.Undo AbilityUndo json:undo
 field RowCondition.Column string json:column
 field RowCondition.In []string json:in
 field RowCondition.NotIn []string json:not_in
@@ -3182,6 +3196,7 @@ func TextBody(string) (json.RawMessage)
 func UnderRoutePrefix(string, string) (bool)
 func UndoBy(string) (AbilityUndo)
 func UndoReasons() ([]UndoReason)
+func UndoWarnings([]Ability, []AdminPage) ([]string)
 func ValidAccountSectionPath(string) (error)
 func ValidPaymentMark(string) (bool)
 func ValidPriceGroup(string) (bool)
@@ -3343,6 +3358,7 @@ method (*APIError) Forbidden() (bool)
 method (*APIError) NotFound() (bool)
 method (*APIError) RateLimited() (bool)
 method (*APIError) Retryable() (bool)
+method (*AbilityUndo) UnmarshalJSON([]byte) (error)
 method (*AddressSuggestLimiter) Allow(string, time.Time) (bool)
 method (*AttributeValueError) Error() (string)
 method (*Core) API() (*API)
@@ -3370,6 +3386,7 @@ method (*Core) SettingNumber(string) (float64)
 method (*Core) Trash(context.Context, TrashItem) (error)
 method (*Core) Untrash(context.Context, string, string) (error)
 method (*Core) UpgradedFrom(...string) (bool)
+method (*FormUndo) UnmarshalJSON([]byte) (error)
 method (*GRPCPlugin) GRPCClient(context.Context, *plugin.GRPCBroker, *grpc.ClientConn) (interface{}, error)
 method (*GRPCPlugin) GRPCServer(*plugin.GRPCBroker, *grpc.Server) (error)
 method (*Licence) UnmarshalJSON([]byte) (error)
@@ -3456,6 +3473,7 @@ method (*Services) VoidShippingLabel(context.Context, string, VoidRequest) (Void
 method (API) Format(fmt.State, rune)
 method (API) GoString() (string)
 method (API) String() (string)
+method (AbilityUndo) MarshalJSON() ([]byte, error)
 method (AccountSection) Validate() (error)
 method (AccountSectionsAnswer) Validate() (error)
 method (AccountSectionsRequest) Validate() (error)
@@ -3523,6 +3541,7 @@ method (ExpressAnswer) Validate() (error)
 method (ExpressPayer) Validate() (error)
 method (ExpressRequest) Validate() (error)
 method (FormField) MarshalJSON() ([]byte, error)
+method (FormUndo) MarshalJSON() ([]byte, error)
 method (HTMLBodyLeft) Any() (bool)
 method (ImportCall) Validate() (error)
 method (LabelRequest) Validate() (error)
@@ -3806,6 +3825,7 @@ type FormError
 type FormField
 type FormReplacement
 type FormSection
+type FormUndo
 type GRPCPlugin
 type HTMLBodyLeft
 type HTMLImage

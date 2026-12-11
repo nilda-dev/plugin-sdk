@@ -528,13 +528,23 @@ type RowAction struct {
 	// Permission is the key of one of your manifest's `permissions` a person needs to press this button (v0.70.0).
 	// Empty: only those who may configure the whole plugin — the page's own permission does not open its buttons.
 	Permission string `json:"permission,omitempty"`
+	// Undo is how a press is taken back on Core's AI changes ledger, or why it cannot be (v0.85.0, actionundo.go), in
+	// the vocabulary an ability declares (AbilityUndo): By an ability of this plugin that Core calls with the press's
+	// AdminActionResult.Undo arguments, with an optional read Check; Bin when the press moved the row to the site's
+	// recycle bin; or NoUndo with a reason and an optional Compensation. Declare it at Init too (InitResult.AdminPages)
+	// — Serve holds each press's answer to it — and in plugin.json (nildatest.ManifestAdminUndo holds the two equal).
+	// A button whose Effect is EffectNone changes nothing to take back, and one that is a person's own act
+	// (EffectDeletePermanent) is never pressed by the assistant: neither declares one. The zero value declares
+	// nothing: Core says "undo it in the plugin", as before.
+	Undo AbilityUndo `json:"undo,omitzero"`
 }
 
 // Validate reports whether Core accepts the button's Effect (v0.85.0) — Core's validateRowActionEffect, rule for rule: an
 // effect Core knows; not "none" beside AlwaysAsk, which contradicts itself (none lets a connected app's grant press it);
 // and not credential, sign_in or secret_on_card, which name a value a person types — a button carries none, so declare
 // it on the settings or form field instead. It checks the effect and nothing else, so a button that declares none always
-// passes. MarshalJSON calls it, so a plugin.json written from Go cannot carry an effect Core refuses at install.
+// passes. Core refuses these on a list or report page; the SDK refuses them on every page, since a button elsewhere is
+// never pressed. MarshalJSON calls it, so a plugin.json written from Go cannot carry such an effect.
 func (a RowAction) Validate() error {
 	switch e := a.Effect; {
 	case e == "":
@@ -547,6 +557,20 @@ func (a RowAction) Validate() error {
 	case e == EffectCredential || e == EffectSignIn || e == EffectSecretOnCard:
 		return fmt.Errorf("nilda: row action %q declares the effect %q, which names a value a person types — a "+
 			"button carries none; declare it on the settings or form field instead", a.Key, e)
+	}
+	return nil
+}
+
+// checkRowActions holds every row button of the Init's admin pages (InitResult.AdminPages) to Validate, naming the page,
+// so an author meets the refusal at Init. Core refuses these on a list or report page; the SDK refuses them on every
+// page, since a button elsewhere is never pressed.
+func checkRowActions(pages []AdminPage) error {
+	for _, p := range pages {
+		for _, a := range p.Actions {
+			if err := a.Validate(); err != nil {
+				return fmt.Errorf("admin page %q: %w", p.Key, err)
+			}
+		}
 	}
 	return nil
 }
@@ -667,6 +691,12 @@ type AdminActionResult struct {
 	// at all: one longer than MaxAdminRevealLen characters, or holding a character a person cannot copy (a line
 	// break, a control or bidi mark), is dropped — a cut key does not work. Empty: a message as before. From v0.50.0.
 	Reveal string `json:"reveal,omitempty"`
+	// Undo is this press's way back (v0.85.0), when its RowAction declares one that a press answers: with By, the
+	// inverse's Args, the Target the press changed and — with a Check — the Version it left; with Bin, the Target alone,
+	// naming the bin entry as Core.Trash took it (its kind and id). Nil: this press changed nothing that needs one.
+	// Serve takes off one the declaration does not call for or that breaks it, and logs why: the press still worked,
+	// and Core records it with no way back.
+	Undo *WayBack `json:"undo,omitempty"`
 }
 
 // MaxAdminRevealLen bounds AdminActionResult.Reveal: Core drops a longer one, never cuts it.

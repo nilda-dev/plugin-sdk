@@ -39,7 +39,8 @@ type Trash struct {
 type TrashEntry struct {
 	nilda.TrashRef
 	Name string
-	// ExpiresAfter is the stay Core gives it: the plugin's ask, or nilda.TrashRetention.
+	// ExpiresAfter is the stay this fake gives it: the plugin's ask, or nilda.TrashRetention for none. (A real site keeps
+	// it for the earlier of the plugin's ask and its own bin period, which may be indefinite.)
 	ExpiresAfter time.Duration
 	// RequestID is the hook call the plugin said it was handling (nilda.CallOf), "" outside one.
 	RequestID string
@@ -83,7 +84,7 @@ func (b *Trash) Restore(ctx context.Context, plugin string, hook HookFunc, e Tra
 	return b.drive(ctx, plugin, hook, nilda.TrashRestoreHook, e.TrashRef)
 }
 
-// Purge tells the plugin one of its items is gone for good, as a person's "Delete for good" or the 30 days do. An
+// Purge tells the plugin one of its items is gone for good, as a person's "Delete for good" or the end of its stay do. An
 // error keeps the entry, as Core keeps it for the next sweep.
 func (b *Trash) Purge(ctx context.Context, plugin string, hook HookFunc, e TrashEntry) error {
 	return b.drive(ctx, plugin, hook, nilda.TrashPurgeHook, e.TrashRef)

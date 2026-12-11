@@ -553,9 +553,9 @@ func (x *Ability) GetUndo() *AbilityUndo {
 }
 
 // AbilityUndo is how one ability's change is taken back on Core's AI changes ledger, or why it cannot be. Exactly one
-// of `by` and `no_undo` is set. The arguments of the inverse are not here: they depend on the call (a created id), so
+// of `by`, `no_undo` and `bin` is set. The arguments of the inverse are not here: they depend on the call (a created id), so
 // each call's result carries them as its `undo` field — {"args": {...}, "target": {"kind", "id"}, "version"} — and
-// Core reads that field only for an ability whose `by` is set.
+// Core reads that field only for an ability whose `by` or `bin` is set (a `bin` result carries the target alone).
 type AbilityUndo struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The inverse: another ability of the SAME plugin (or this one) that Core calls with the result's undo.args when a
@@ -571,7 +571,12 @@ type AbilityUndo struct {
 	// Why the change cannot be undone, as a key Core translates: sent | outside | permanent | queued | in_plugin.
 	NoUndo string `protobuf:"bytes,3,opt,name=no_undo,json=noUndo,proto3" json:"no_undo,omitempty"`
 	// An ability of the same plugin that makes up for a change with no way back (a correction mail), or empty.
-	Compensation  string `protobuf:"bytes,4,opt,name=compensation,proto3" json:"compensation,omitempty"`
+	Compensation string `protobuf:"bytes,4,opt,name=compensation,proto3" json:"compensation,omitempty"`
+	// The change moved a record of the plugin to the site's recycle bin (nilda.Trash), and Core takes it back by restoring
+	// that entry (plugin-sdk v0.85.0). The call's result names the entry by its undo.target alone — the bin item's kind
+	// and id, no args and no version — and Core finds it by (plugin key, kind, id). Not with by, no_undo, check or
+	// compensation. False from a plugin built before it.
+	Bin           bool `protobuf:"varint,5,opt,name=bin,proto3" json:"bin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -632,6 +637,13 @@ func (x *AbilityUndo) GetCompensation() string {
 		return x.Compensation
 	}
 	return ""
+}
+
+func (x *AbilityUndo) GetBin() bool {
+	if x != nil {
+		return x.Bin
+	}
+	return false
 }
 
 type Schedule struct {
@@ -1935,12 +1947,13 @@ const file_contract_plugin_proto_rawDesc = "" +
 	"\acallers\x18\b \x03(\tR\acallers\x12\x16\n" +
 	"\x06effect\x18\t \x01(\tR\x06effect\x120\n" +
 	"\x04undo\x18\n" +
-	" \x01(\v2\x1c.nilda.plugin.v2.AbilityUndoR\x04undo\"p\n" +
+	" \x01(\v2\x1c.nilda.plugin.v2.AbilityUndoR\x04undo\"\x82\x01\n" +
 	"\vAbilityUndo\x12\x0e\n" +
 	"\x02by\x18\x01 \x01(\tR\x02by\x12\x14\n" +
 	"\x05check\x18\x02 \x01(\tR\x05check\x12\x17\n" +
 	"\ano_undo\x18\x03 \x01(\tR\x06noUndo\x12\"\n" +
-	"\fcompensation\x18\x04 \x01(\tR\fcompensation\"2\n" +
+	"\fcompensation\x18\x04 \x01(\tR\fcompensation\x12\x10\n" +
+	"\x03bin\x18\x05 \x01(\bR\x03bin\"2\n" +
 	"\bSchedule\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04cron\x18\x02 \x01(\tR\x04cron\"\xa1\x02\n" +

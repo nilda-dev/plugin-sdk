@@ -66,6 +66,15 @@ type InitResult struct {
 	// VisitorTools are what a VISITOR's own AI agent may do on the public site through this plugin (requires
 	// `visitor_tools`): read what the pages show, or submit what a form on them submits. See visitortools.go.
 	VisitorTools []VisitorTool
+	// AdminPages are the admin pages your plugin.json declares, as typed values (v0.85.0). Core reads the pages from
+	// the manifest FILE and nothing here goes to it. Serve reads two things from them. Their ways back —
+	// RowAction.Undo, BulkAction.Undo, PageForm.Undo — it refuses at Init when Core could not take one (naming
+	// Abilities as the inverses, checks and compensations), and holds each press's, batch's and save's answer to its
+	// declaration (actionundo.go). Each row button's Effect it holds at Init to RowAction.Validate, Core's rules for a
+	// button.
+	// Leave it nil and every admin answer's `undo` is taken off: nothing was declared to Serve.
+	// nildatest.ManifestAdminUndo holds these declarations equal to plugin.json's.
+	AdminPages []AdminPage
 }
 
 // Schedule is one recurring callback.
@@ -250,8 +259,10 @@ type pluginServer struct {
 	args argSchemas
 	// wayBacks are the declared inverses, by ability hook, that a call's `undo` is held to (abilityundo.go).
 	wayBacks wayBacks
-	broker   *plugin.GRPCBroker // injected by GRPCPlugin.GRPCServer
-	conn     *grpc.ClientConn   // the dialed HostService broker stream
+	// adminWayBacks are the admin pages' declared ways back an admin answer's `undo` is held to (actionundo.go).
+	adminWayBacks adminWayBacks
+	broker        *plugin.GRPCBroker // injected by GRPCPlugin.GRPCServer
+	conn          *grpc.ClientConn   // the dialed HostService broker stream
 }
 
 func (s *pluginServer) Init(ctx context.Context, req *contract.InitRequest) (resp *contract.InitResponse, err error) {
@@ -301,6 +312,12 @@ func (s *pluginServer) wire(res InitResult) (*contract.InitResponse, error) {
 	if err := checkAbilityUndo(res.Abilities); err != nil {
 		return nil, err
 	}
+	if err := checkRowActions(res.AdminPages); err != nil {
+		return nil, err
+	}
+	if err := checkAdminUndo(res.AdminPages, res.Abilities); err != nil {
+		return nil, err
+	}
 	if err := checkVisitorTools(res.VisitorTools); err != nil {
 		return nil, err
 	}
@@ -332,6 +349,13 @@ func (s *pluginServer) wire(res InitResult) (*contract.InitResponse, error) {
 	s.visitorRun = visitorRunners(res.VisitorTools)
 	s.args = compileArgSchemas(res.Abilities, res.VisitorTools)
 	s.wayBacks = declaredWayBacks(res.Abilities)
+	s.adminWayBacks = declaredAdminWayBacks(res.AdminPages)
+	// What changes something and declares no way back is said once, never refused: Core says "undo it in the plugin"
+	// of it, as it always has (UndoWarnings).
+	if warn := UndoWarnings(res.Abilities, res.AdminPages); len(warn) > 0 {
+		defaultLogger().Warn("changes the assistant can make with no declared way back; Core's AI changes ledger "+
+			"says \"undo it in the plugin\" of each", "count", len(warn), "changes", strings.Join(warn, "; "))
+	}
 	return out, nil
 }
 
@@ -439,7 +463,9 @@ func (s *pluginServer) HandleHook(ctx context.Context, req *contract.HookRequest
 	if err != nil {
 		return nil, asAnswer(err)
 	}
-	// An ability handled here, without a Run, has its way back held the same way.
+	// An ability handled here, without a Run, has its way back held the same way; so has a row press's, a bulk
+	// batch's and a form save's, to its admin page's declaration (actionundo.go).
+	out = s.adminWayBacks.keep(req.Hook, req.Payload, s.args, out)
 	return &contract.HookResponse{Payload: s.wayBacks.keep(req.Hook, s.args, out)}, nil
 }
 

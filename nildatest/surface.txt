@@ -127,6 +127,7 @@ func LookQuote(testing.TB, http.Handler, string, nilda.LookQuoteRequest) (nilda.
 func MailBlockedError() (error)
 func MailDeferredError(time.Duration) (error)
 func ManifestAbilities(testing.TB, string, []nilda.Ability)
+func ManifestAdminUndo(testing.TB, string, []nilda.AdminPage)
 func ManifestEmailTemplates(testing.TB, string) ([]nilda.EmailTemplateDecl)
 func ManifestVisitorTools(testing.TB, string, []nilda.VisitorTool)
 func MobilePreview(testing.TB, string, string)
