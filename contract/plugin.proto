@@ -205,7 +205,7 @@ message Ability {
 }
 
 // AbilityUndo is how one ability's change is taken back on Core's AI changes ledger, or why it cannot be. Exactly one
-// of `by` and `no_undo` is set. The arguments of the inverse are not here: they depend on the call (a created id), so
+// of `by`, `no_undo` and `bin` is set. The arguments of the inverse are not here: they depend on the call (a created id), so
 // each call's result carries them as its `undo` field — {"args": {...}, "target": {"kind", "id"}, "version"} — and
 // Core reads that field only for an ability whose `by` is set.
 message AbilityUndo {
@@ -223,6 +223,11 @@ message AbilityUndo {
   string no_undo = 3;
   // An ability of the same plugin that makes up for a change with no way back (a correction mail), or empty.
   string compensation = 4;
+  // The change moved a record of the plugin to the site's recycle bin (nilda.Trash), and Core takes it back by restoring
+  // that entry (plugin-sdk v0.85.0). The call's result names the entry by its undo.target alone — the bin item's kind
+  // and id, no args and no version — and Core finds it by (plugin key, kind, id). Not with by, no_undo, check or
+  // compensation. False from a plugin built before it.
+  bool bin = 5;
 }
 
 message Schedule {

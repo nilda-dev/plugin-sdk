@@ -528,6 +528,15 @@ type RowAction struct {
 	// Permission is the key of one of your manifest's `permissions` a person needs to press this button (v0.70.0).
 	// Empty: only those who may configure the whole plugin — the page's own permission does not open its buttons.
 	Permission string `json:"permission,omitempty"`
+	// Undo is how a press is taken back on Core's AI changes ledger, or why it cannot be (v0.85.0, actionundo.go), in
+	// the vocabulary an ability declares (AbilityUndo): By an ability of this plugin that Core calls with the press's
+	// AdminActionResult.Undo arguments, with an optional read Check; Bin when the press moved the row to the site's
+	// recycle bin; or NoUndo with a reason and an optional Compensation. Declare it at Init too (InitResult.AdminPages)
+	// — Serve holds each press's answer to it — and in plugin.json (nildatest.ManifestAdminUndo holds the two equal).
+	// A button whose Effect is EffectNone changes nothing to take back, and one that is a person's own act
+	// (EffectDeletePermanent) is never pressed by the assistant: neither declares one. The zero value declares
+	// nothing: Core says "undo it in the plugin", as before.
+	Undo AbilityUndo `json:"undo,omitzero"`
 }
 
 // RowCondition is a test on one cell of a row. Column is a column of the page's table; a null cell reads as the
@@ -637,6 +646,12 @@ type AdminActionResult struct {
 	// at all: one longer than MaxAdminRevealLen characters, or holding a character a person cannot copy (a line
 	// break, a control or bidi mark), is dropped — a cut key does not work. Empty: a message as before. From v0.50.0.
 	Reveal string `json:"reveal,omitempty"`
+	// Undo is this press's way back (v0.85.0), when its RowAction declares one that a press answers: with By, the
+	// inverse's Args, the Target the press changed and — with a Check — the Version it left; with Bin, the Target alone,
+	// naming the bin entry as Core.Trash took it (its kind and id). Nil: this press changed nothing that needs one.
+	// Serve takes off one the declaration does not call for or that breaks it, and logs why: the press still worked,
+	// and Core records it with no way back.
+	Undo *WayBack `json:"undo,omitempty"`
 }
 
 // MaxAdminRevealLen bounds AdminActionResult.Reveal: Core drops a longer one, never cuts it.
