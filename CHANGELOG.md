@@ -8,6 +8,39 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.85.0 — unreleased (a row press, a bulk run and a form save can be taken back)
+
+Additive. Nilda's D-120 C (2026-12-11): everything the assistant does can be taken back. Its presses of a plugin's row
+buttons, its bulk runs and its form saves land on Core's AI changes ledger like its ability calls, and said "undo it in
+the plugin"; they now declare their way back in the vocabulary an ability does (v0.66.0).
+
+Added:
+
+- `RowAction.Undo` and `BulkAction.Undo` (`undo`, an `AbilityUndo`), `PageForm.Undo` (`undo`, a `FormUndo`: `resave` —
+  Core takes an edit back by saving the previous values again —, `create`, a new row's way back, and an edit's
+  `by`/`check`/`no_undo`/`compensation` flattened beside them).
+- `AbilityUndo.Bin` (`bin`): the change moved a record to the site's bin with `Core.Trash`, and Core takes it back by
+  restoring that entry; the call's way back is its `Target` alone. On abilities too (Init carries `AbilityUndo.bin`,
+  proto field 5). `AbilityUndo` and `FormUndo` marshal as plugin.json writes them (`MarshalJSON`/`UnmarshalJSON`).
+- `AdminActionResult.Undo`, `AdminBulkActionResult.Undo` (Core keeps the latest batch's: name the run) and
+  `AdminFormResult.Undo` (`undo`, a `*WayBack`).
+- `InitResult.AdminPages`: the pages plugin.json declares, read by `Serve` alone — Init refuses a way back Core could not
+  take (the rules of an ability's, with the action as the change; a button of effect `none` or a person's own act
+  declares none; `resave` never over a file, gallery or secret field), and each answer's `undo` the declaration does not
+  call for, or that breaks it, is taken off before Core reads it.
+- `MaxWayBackArgsBytes`, `MaxUndoKindBytes`, `MaxUndoIDBytes`, `MaxUndoVersionBytes`: Core's bounds on a way back, now
+  held by `Serve` for abilities as well.
+- `UndoWarnings(abilities, pages)`: what changes something and declares no way back — warnings, never errors; `Serve`
+  logs them at Init.
+- `nildatest.ManifestAdminUndo`: holds plugin.json's row, bulk and form ways back to Init's, and writes them with
+  `NILDA_WRITE_MANIFEST=1`.
+
+### Documentation
+
+- The site's bin: an entry stays for the earlier of the plugin's own stay (`TrashItem.ExpiresAfter`, at most
+  `TrashRetention`) and the site's bin period — the person's setting, which may keep entries indefinitely (D-120). No
+  change to `TrashItem.Validate`.
+
 ## v0.84.0 — 2026-12-09 (a visitor tool's refusal carries a code an agent can act on)
 
 Additive. A visitor tool that said no reached Core only as words; an agent that wanted to know WHY had to read them.
