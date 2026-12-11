@@ -543,7 +543,8 @@ type RowAction struct {
 // effect Core knows; not "none" beside AlwaysAsk, which contradicts itself (none lets a connected app's grant press it);
 // and not credential, sign_in or secret_on_card, which name a value a person types — a button carries none, so declare
 // it on the settings or form field instead. It checks the effect and nothing else, so a button that declares none always
-// passes. MarshalJSON calls it, so a plugin.json written from Go cannot carry an effect Core refuses at install.
+// passes. Core refuses these on a list or report page; the SDK refuses them on every page, since a button elsewhere is
+// never pressed. MarshalJSON calls it, so a plugin.json written from Go cannot carry such an effect.
 func (a RowAction) Validate() error {
 	switch e := a.Effect; {
 	case e == "":
@@ -560,8 +561,9 @@ func (a RowAction) Validate() error {
 	return nil
 }
 
-// checkRowActions holds every row button of the Init's admin pages (InitResult.AdminPages) to Validate, naming the page:
-// a button Core would refuse at install is refused at Init too, where the author meets it, rather than left to Core.
+// checkRowActions holds every row button of the Init's admin pages (InitResult.AdminPages) to Validate, naming the page,
+// so an author meets the refusal at Init. Core refuses these on a list or report page; the SDK refuses them on every
+// page, since a button elsewhere is never pressed.
 func checkRowActions(pages []AdminPage) error {
 	for _, p := range pages {
 		for _, a := range p.Actions {

@@ -436,8 +436,8 @@ func TestSecretOnCardIsNeverDeclaredAndOnCardIsKeptByAnInverse(t *testing.T) {
 
 // A row button's effect is held by a button's rules (Core's validateRowActionEffect, U5): one Core knows; not "none"
 // beside always_ask; not a value a person types (credential, sign_in, secret_on_card). RowAction.Validate says what Core
-// would refuse at install, and a RowAction that breaks it does not marshal. Core's function is read so the two cannot
-// drift.
+// refuses on a list or report page — the SDK on every page, since a button elsewhere is never pressed — and a RowAction
+// that breaks it does not marshal. Core's function is read so the two cannot drift.
 func TestARowButtonsEffectIsHeldToCoresButtonRules(t *testing.T) {
 	src := strings.Join(strings.Fields(coreSource(t, "internal", "plugin", "schema_manifest.go")), " ")
 	fn := from(t, src, "func validateRowActionEffect(a RowActionSpec, where string, add func(field, msg string)) {",

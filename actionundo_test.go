@@ -580,7 +580,8 @@ func TestUndoWarningsNameWhatDeclaresNoWayBack(t *testing.T) {
 }
 
 // Init holds every row button of InitResult.AdminPages to RowAction.Validate — Core's validateRowActionEffect — naming
-// the page: a button Core would refuse at install is refused where its author meets it (the review of #103, round 1).
+// the page, so its author meets the refusal (the review of #103, round 1). Core refuses these on a list or report page;
+// the SDK refuses them on every page, since a button elsewhere is never pressed.
 func TestInitRefusesARowButtonCoreWouldRefuse(t *testing.T) {
 	for why, a := range map[string]RowAction{
 		"an unknown effect":  {Key: "act", Effect: "refundd"},

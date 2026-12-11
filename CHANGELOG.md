@@ -44,8 +44,9 @@ Added:
   marshal, as Core refuses it at install.
 - `RowAction.Validate` (and `MarshalJSON`, which calls it): a button's effect by Core's `validateRowActionEffect` —
   known, not `none` beside `always_ask`, and never `credential`, `sign_in` or `secret_on_card`, which name a value a
-  person types. A `RowAction` Core would refuse at install does not marshal, and `Init` refuses one among
-  `InitResult.AdminPages`, naming its page.
+  person types. A `RowAction` that breaks it does not marshal, and `Init` refuses one among `InitResult.AdminPages`,
+  naming its page. Core refuses these on a list or report page; the SDK refuses them on every page, since a button
+  elsewhere is never pressed.
 
 Fixed:
 
