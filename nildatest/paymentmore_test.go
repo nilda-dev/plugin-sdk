@@ -499,9 +499,10 @@ func TestASupersedeNeverMakesMoneyVanishNorCrossesAGateway(t *testing.T) {
 	}
 }
 
-// As Core (money review of the supersede): a dispute that carried another's money is never reported smaller than that,
-// nor in another currency, while it still holds money — the money it carried would count nowhere; won, it came back. And
-// a dispute with no amount, which counts as the whole payment, is carried only by another with none.
+// As Core (money review of the supersede, rounds 1 and 2): a dispute that carried another's money is kept at no less
+// than that while it still holds money — the report is TAKEN, its verdict with it, so a claim the processor lowered and
+// then decided does not stay open for good; another currency is refused; won, the money came back and it is taken as
+// reported. And a dispute with no amount, which counts as the whole payment, is superseded by none.
 func TestACarrierKeepsCarryingAndNoAmountIsTheWholePayment(t *testing.T) {
 	w, s := paidWorld(t) // 12.34 EUR
 	ctx := context.Background()
@@ -518,20 +519,23 @@ func TestACarrierKeepsCarryingAndNoAmountIsTheWholePayment(t *testing.T) {
 	}
 	usd := chargeback("claim", nilda.DisputeLost, 300)
 	usd.Currency = "USD"
-	for name, r := range map[string]nilda.PaymentDisputeReport{
-		"lost, smaller":       chargeback("claim", nilda.DisputeLost, 100),
-		"still open, smaller": chargeback("claim", nilda.DisputeUnderReview, 299),
-		"in another currency": usd,
-	} {
-		if _, err := w.gwAPI.ReportDispute(ctx, s.ID, r); httpStatus(t, err) != http.StatusConflict {
-			t.Errorf("the carrier reported %s: %v, want 409", name, err)
-		}
+	if _, err := w.gwAPI.ReportDispute(ctx, s.ID, usd); httpStatus(t, err) != http.StatusConflict {
+		t.Errorf("the carrier reported in another currency: %v, want 409", err)
+	}
+	open := chargeback("claim", nilda.DisputeUnderReview, 299)
+	if got, err := w.gwAPI.ReportDispute(ctx, s.ID, open); err != nil || got.Status != nilda.DisputeUnderReview ||
+		got.AmountMinor != 300 {
+		t.Fatalf("the carrier reported open with 2.99: %+v, %v; want it taken at the 3.00 it carries", got, err)
 	}
 	if _, err := w.shopAPI.CreateRefund(ctx, "r1", s.ID, nilda.PaymentRefundParams{AmountMinor: 1}); httpStatus(t, err) != http.StatusConflict {
 		t.Fatalf("a refund beside the open claim: %v, want 409", err)
 	}
-	if _, err := w.gwAPI.ReportDispute(ctx, s.ID, chargeback("claim", nilda.DisputeWon, 300)); err != nil {
-		t.Fatalf("the carrier won: %v", err)
+	lost := chargeback("claim", nilda.DisputeLost, 100)
+	if got, err := w.gwAPI.ReportDispute(ctx, s.ID, lost); err != nil || got.Status != nilda.DisputeLost || got.AmountMinor != 300 {
+		t.Fatalf("the carrier reported lost with 1.00: %+v, %v; want it taken at the 3.00 it carries", got, err)
+	}
+	if _, err := w.shopAPI.CreateRefund(ctx, "r2", s.ID, nilda.PaymentRefundParams{AmountMinor: 935}); err == nil {
+		t.Fatal("a refund past the 9.34 the bank left was taken")
 	}
 
 	zero, err := w.gwAPI.ReportDispute(ctx, s.ID, chargeback("reversal-0", nilda.DisputeLost, 0))
@@ -545,11 +549,11 @@ func TestACarrierKeepsCarryingAndNoAmountIsTheWholePayment(t *testing.T) {
 	if _, err := w.gwAPI.SupersedeDispute(ctx, zero.ID, some.ID); httpStatus(t, err) != http.StatusConflict {
 		t.Fatalf("no amount superseded by 1.00: %v, want 409", err)
 	}
-	none, err := w.gwAPI.ReportDispute(ctx, s.ID, chargeback("claim-3", nilda.DisputeLost, 0))
+	none, err := w.gwAPI.ReportDispute(ctx, s.ID, chargeback("claim-3", nilda.DisputeNeedsResponse, 0))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.gwAPI.SupersedeDispute(ctx, zero.ID, none.ID); err != nil {
-		t.Fatalf("no amount superseded by another with none: %v", err)
+	if _, err := w.gwAPI.SupersedeDispute(ctx, zero.ID, none.ID); httpStatus(t, err) != http.StatusConflict {
+		t.Fatalf("no amount superseded by another with none: %v, want 409", err)
 	}
 }

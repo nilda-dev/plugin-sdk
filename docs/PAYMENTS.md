@@ -154,9 +154,10 @@ refund room (a lost chargeback's money is not given back twice) and in the consu
 booked for `id` as for a verdict that became `won`. `DisputeCarriesMoney` says which disputes may supersede: a
 chargeback still open, or lost. Refused with **409**, so no money vanishes: `by` carrying none, in another currency, or
 less than everything it would then supersede; `by` itself superseded; `id` an inquiry, won, or already superseded by
-another, or reported with no amount (the whole payment) when `by` has one; the two on different payments. Once `by`
-carries a dispute, a report of `by` that still holds money may not make it smaller than what it carries, nor move it
-to another currency (409); won or closed, it moves as any dispute does. **404** for a dispute that is not the gateway's. The same call again answers
+another, or reported with no amount (the whole payment, which no dispute carries); the two on different payments. Once
+`by` carries a dispute, a report of `by` that still holds money and names less than it carries is TAKEN — its verdict
+with it — and kept at what it carries; one in another currency is refused (409); won or closed, it is taken as
+reported. **404** for a dispute that is not the gateway's. The same call again answers
 the dispute as it is; a superseded dispute takes no report that would change it (409 — answer the processor 200).
 
 **Money on a payment already refused** — a bank transfer that cleared after the payment was rejected, a charge

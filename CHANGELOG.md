@@ -46,9 +46,9 @@ Added:
   it), `PaymentDispute.SupersededBy` (`superseded_by`) and `DisputeCarriesMoney`: a gateway closes its own dispute that
   another of its disputes on the same payment carries — one money movement its processor showed twice, such as PayPal's
   reversal of a capture and the claim that is its case (plugin-paypal P-33) — even after a verdict of lost, so the payment
-  is not counted lost twice. Core refuses (409) a supersede that would make money vanish — and, once a dispute carries
-  another's money, a report that would shrink it below that or move it to another currency while it holds money — and
-  answers 404 for a dispute that is not the gateway's. `nildatest.Payments` decides it as Core does; a superseded dispute takes no report that
+  is not counted lost twice. Core refuses (409) a supersede that would make money vanish (one of a dispute with no
+  amount, the whole payment, among them); once a dispute carries another's money, a report of it that still holds money
+  is kept at no less than that, its verdict taken, and one in another currency is refused (409). Core answers 404 for a dispute that is not the gateway's. `nildatest.Payments` decides it as Core does; a superseded dispute takes no report that
   would change it there too.
 - `RowAction.Validate` (and `MarshalJSON`, which calls it): a button's effect by Core's `validateRowActionEffect` —
   known, not `none` beside `always_ask`, and never `credential`, `sign_in` or `secret_on_card`, which name a value a

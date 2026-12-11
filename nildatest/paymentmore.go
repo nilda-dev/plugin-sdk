@@ -144,11 +144,20 @@ func (p *Payments) reportDispute(caller, sessionID string, body []byte) (nilda.P
 			"this dispute was superseded by another that carries its money; report that one"}
 	}
 	// A dispute that carries others' money keeps carrying all of it while it still holds money, as Core holds it:
-	// smaller than what it superseded, or in another currency, their money would count nowhere. Won or closed, it came back.
+	// reported smaller than what it superseded, the report is taken — its verdict with it — at no less than what it
+	// carries (0 is the whole payment, more than any part); in another currency it is refused. Won or closed, the money
+	// came back, and it is taken as reported.
 	if nilda.DisputeCarriesMoney(next.Stage, next.Status) {
-		if carried := p.supersededBy(cur.ID, ""); carried > 0 && (next.Currency != cur.Currency || next.AmountMinor < carried) {
+		carried := p.supersededBy(cur.ID, "")
+		if carried > 0 && !strings.EqualFold(next.Currency, cur.Currency) {
 			return nilda.PaymentDispute{}, &apiError{http.StatusConflict, "CONFLICT", "this dispute carries the money of " +
-				"disputes it superseded; it cannot be reported smaller than that, or in another currency"}
+				"disputes it superseded; it cannot be reported in another currency"}
+		}
+		if carried > 0 && next.AmountMinor != 0 && next.AmountMinor < carried {
+			next.AmountMinor = carried
+			if sameDispute(next, *cur) {
+				return *cur, nil
+			}
 		}
 	}
 	*cur = next
@@ -237,10 +246,10 @@ func supersedeRefusal(cur, by nilda.PaymentDispute, carried int64) error {
 		return conflict("the dispute that would carry its money carries none: only a chargeback still open, or lost, does")
 	case !strings.EqualFold(cur.Currency, by.Currency):
 		return conflict("the dispute that would carry its money is in another currency")
-	case cur.AmountMinor == 0 && by.AmountMinor != 0:
-		// A lost dispute with no amount counts as the whole payment (the refund room's rule): only another with none
-		// carries it.
-		return conflict("this dispute has no amount, which counts as the whole payment: only another with no amount can carry it")
+	case cur.AmountMinor == 0:
+		// A lost dispute with no amount counts as the whole payment (the refund room's rule): one with an amount would
+		// count less, and one with none carries 0 in the sum, so it could later be reported with an amount.
+		return conflict("this dispute has no amount, which counts as the whole payment: no other dispute can carry it")
 	case cur.AmountMinor > by.AmountMinor || carried > by.AmountMinor-cur.AmountMinor:
 		return conflict("the dispute that would carry its money carries less than it would then supersede")
 	}
