@@ -172,6 +172,12 @@ func TestInitRefusesAnActionWayBackCoreCouldNotTake(t *testing.T) {
 			FormField{Key: "licence", Type: FieldText, Secret: true})), []string{"\"licence\"", "secret"}},
 		{"a resave over a repeater's file", form(withUndo(both, FormUndo{Resave: true}, FormField{Key: "files",
 			Type: FormRepeater, Fields: []FormField{{Key: "doc", Type: FormFile}}})), []string{"\"files.doc\""}},
+		// A card the load fills per row may hold a file Init cannot see: Resave is refused beside one, whatever it holds.
+		{"a resave beside a card filled per row", form(func() PageForm {
+			f := withUndo(both, FormUndo{Resave: true}, FormField{Key: "name", Type: FieldText})
+			f.Sections = []FormSection{{Key: "main", Label: "Main"}, {Key: "custom", Label: "Custom", Extra: true}}
+			return f
+		}()), []string{"FormSection.Extra", "By"}},
 		{"an edit from the bin", form(withUndo(both, FormUndo{AbilityUndo: AbilityUndo{Bin: true}})), []string{"bin"}},
 		{"a new row from the bin", form(withUndo(both, FormUndo{Create: AbilityUndo{Bin: true}})), []string{"create.bin"}},
 		{"an edit's way back on a form that edits nothing", form(withUndo(PageForm{Create: true},
@@ -505,10 +511,20 @@ func TestServeHoldsAFormSavesWayBackToItsDeclaration(t *testing.T) {
 	}
 }
 
-// A hook that is not an admin page's, and an ability with no declared way back, keep an `undo` field of their own: it
-// is the plugin's business.
+// A hook that is not an admin page's, and an ability with no declared inverse and no bin, keep an `undo` field of their
+// own: it is the plugin's business.
 func TestServeLeavesOtherHooksUndoAlone(t *testing.T) {
-	_, call := adminServer(t, InitResult{Abilities: undoActionAbilities(), AdminPages: undoPages()})
+	h, call := adminServer(t, InitResult{Abilities: undoActionAbilities(), AdminPages: undoPages()})
+	// No Run anywhere in undoActionAbilities: each ability call reaches HandleHook, the path an admin answer takes too.
+	for _, ability := range []string{"delete_product", "mail_customers"} { // nothing declared; NoUndo declared
+		before := len(h.seen)
+		if out := call(AbilityHook(ability), `{"id":"p1"}`, map[string]any{"undo": "mine"}); string(out["undo"]) != `"mine"` {
+			t.Errorf("ability %s's own field was rewritten: %v", ability, out)
+		}
+		if len(h.seen) != before+1 || h.seen[before] != AbilityHook(ability) {
+			t.Errorf("ability %s did not reach HandleHook: %v", ability, h.seen)
+		}
+	}
 	if out := call("schedule:nightly", `{}`, map[string]any{"undo": "mine"}); string(out["undo"]) != `"mine"` {
 		t.Errorf("a schedule's own field was rewritten: %v", out)
 	}

@@ -378,7 +378,7 @@ func declaredWayBacks(list []Ability) wayBacks {
 
 // keep holds one call's answer to its declared way back: the answer as it was when it carries none, or a sound one;
 // without its `undo` field, and logged, when that way back could not run — the change happened, so the call still
-// succeeds, and Core records it as having no way back. An ability with no declared inverse is never touched: an
+// succeeds, and Core records it as having no way back. An ability with no declared inverse and no bin is never touched: an
 // `undo` field of its own is its own business.
 func (w wayBacks) keep(hook string, args argSchemas, out []byte) []byte {
 	decl, ok := w[hook]

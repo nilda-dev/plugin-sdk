@@ -150,6 +150,52 @@ func TestManifestAdminUndoRefusesToInventAnAction(t *testing.T) {
 	}
 }
 
+// A key holding a "/" names its own action: the way back lands on that action, never on its page, and holds after.
+func TestManifestAdminUndoKeysWithASlash(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "plugin.json")
+	const manifest = `{
+  "key": "shop",
+  "admin_pages": [
+    { "key": "sales/eu", "label": "Sales", "kind": "list",
+      "actions": [ { "key": "refund/full", "label": "Refund" }, { "key": "refund", "label": "Refund part" } ] }
+  ]
+}
+`
+	if err := os.WriteFile(path, []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pages := []nilda.AdminPage{{Key: "sales/eu", Actions: []nilda.RowAction{
+		{Key: "refund/full", Undo: nilda.NoUndo(nilda.UndoReasonOutside, "")}, {Key: "refund"}}}}
+	if failed := runUndo(t, path, pages); !strings.Contains(failed, "sales/eu/actions/refund/full") {
+		t.Fatalf("a missing way back on a slashed key was not named: %q", failed)
+	}
+	t.Setenv(WriteManifestEnv, "1")
+	if failed := runUndo(t, path, pages); failed != "" {
+		t.Fatalf("writing failed: %s", failed)
+	}
+	got, _ := os.ReadFile(path)
+	var parsed struct {
+		AdminPages []struct {
+			Undo    json.RawMessage `json:"undo"`
+			Actions []struct {
+				Key  string          `json:"key"`
+				Undo json.RawMessage `json:"undo"`
+			} `json:"actions"`
+		} `json:"admin_pages"`
+	}
+	if err := json.Unmarshal(got, &parsed); err != nil {
+		t.Fatalf("the written plugin.json does not parse: %v\n%s", err, got)
+	}
+	pg := parsed.AdminPages[0]
+	if pg.Undo != nil || string(pg.Actions[0].Undo) != `{"no_undo":"outside"}` || pg.Actions[1].Undo != nil {
+		t.Errorf("the way back did not land on refund/full alone:\n%s", got)
+	}
+	t.Setenv(WriteManifestEnv, "")
+	if failed := runUndo(t, path, pages); failed != "" {
+		t.Errorf("the written manifest does not hold: %s", failed)
+	}
+}
+
 // Pages that declare nothing, and a manifest with no admin pages, agree.
 func TestManifestAdminUndoWithNothingDeclared(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "plugin.json")

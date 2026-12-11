@@ -36,7 +36,8 @@ type FormUndo struct {
 	// Resave takes an EDIT back by saving the row's previous values again, through your own admin.form.save, with the
 	// version the row had before — so a later edit is a Conflict your save already answers, never overwritten. Core
 	// keeps the values and the version itself; the save's answer carries no Undo. Not on a form with a file, gallery
-	// or secret field (FormFile, FormGallery, Secret — what a save cannot simply write again), nor beside the edit's
+	// or secret field (FormFile, FormGallery, Secret — what a save cannot simply write again), nor on one with a card
+	// filled per row (FormSection.Extra), whose fields Init cannot see and which may hold a file; nor beside the edit's
 	// own AbilityUndo. Needs PageForm.Edit.
 	Resave bool `json:"resave,omitempty"`
 	// Create is a NEW row's way back: By an ability of this plugin that removes the row (to the site's bin, as every
@@ -90,7 +91,7 @@ func actionRule(e Effect) effectRule { return abilityRule(Ability{Effect: e}) }
 // ability's is held to (checkUndo) with the action as the change, and those only an action has: a button that changes
 // nothing (EffectNone) or that only a person presses declares none, a bulk run is not taken back from the bin, a form
 // declares only what it does (an edit's way back needs Edit, a new row's Create), and Resave cannot write a file, a
-// gallery or a secret again.
+// gallery or a secret again — nor a form with an extra card (FormSection.Extra), whose fields only a load answers.
 func checkAdminUndo(pages []AdminPage, abilities []Ability) error {
 	other := undoAbilities(abilities)
 	for _, p := range pages {
@@ -150,6 +151,10 @@ func checkFormUndo(page string, f PageForm, other undoNamer) error {
 	case u.Resave && edit.declared():
 		return fmt.Errorf("%s takes an edit back by saving it again (Resave) and by another way (%s) — choose one",
 			subject, describeUndo(edit))
+	case u.Resave && hasExtraCard(f):
+		return fmt.Errorf("%s takes an edit back by saving the previous values again (Resave), and has a card you "+
+			"fill per row (FormSection.Extra) whose fields Init cannot see — one may be a file, which a save cannot "+
+			"simply write again; declare By, an ability that puts the edit back", subject)
 	case u.Resave:
 		if key, what := unresavable(f.Fields); key != "" {
 			return fmt.Errorf("%s takes an edit back by saving the previous values again (Resave), and its field %q "+
@@ -172,6 +177,16 @@ func checkFormUndo(page string, f PageForm, other undoNamer) error {
 			"the bin — declare create.by, the ability that removes the row", subject)
 	}
 	return checkUndo(subject+"'s new row", "", actionRule(""), u.Create, other)
+}
+
+// hasExtraCard reports whether f declares a card its load fills per row (FormSection.Extra).
+func hasExtraCard(f PageForm) bool {
+	for _, s := range f.Sections {
+		if s.Extra {
+			return true
+		}
+	}
+	return false
 }
 
 // unresavable names the first field (a repeater's sub-field included, as "variants.file") that Resave could not write

@@ -90,7 +90,8 @@ type PageForm struct {
 	// opening it is the page's. Empty: only those who may configure the whole plugin.
 	Permission string `json:"permission,omitempty"`
 	// Undo is how a save is taken back on Core's AI changes ledger (v0.85.0, actionundo.go): an edit by saving the
-	// row's previous values again (Resave), or by an ability; a new row by an ability that removes it (Create). The
+	// row's previous values again (Resave — not with a file, gallery or secret field, nor an Extra card), or by an
+	// ability; a new row by an ability that removes it (Create). The
 	// zero value declares nothing. Declared at Init too (InitResult.AdminPages) and in plugin.json, as a row action's.
 	Undo FormUndo `json:"undo,omitzero"`
 }

@@ -42,16 +42,18 @@ func ManifestAdminUndo(t testing.TB, manifestPath string, pages []nilda.AdminPag
 	if err != nil {
 		t.Fatalf("%s: %v", manifestPath, err)
 	}
-	var diff, missing []string
+	var diff []undoAt
+	var missing, diffNames []string
 	for _, at := range undoPaths(want, have) {
 		if want[at] == have[at] {
 			continue
 		}
 		if !places[at] {
-			missing = append(missing, at)
+			missing = append(missing, at.String())
 			continue
 		}
 		diff = append(diff, at)
+		diffNames = append(diffNames, at.String())
 	}
 	if len(missing) > 0 {
 		t.Fatalf("%s: Init declares a way back for %s, which plugin.json does not declare at all — add it there",
@@ -62,7 +64,7 @@ func ManifestAdminUndo(t testing.TB, manifestPath string, pages []nilda.AdminPag
 	}
 	if os.Getenv(WriteManifestEnv) == "" {
 		t.Fatalf("%s does not declare the ways back Init returns (%s differ) — run this test with %s=1 to write them",
-			manifestPath, strings.Join(diff, ", "), WriteManifestEnv)
+			manifestPath, strings.Join(diffNames, ", "), WriteManifestEnv)
 	}
 	for _, at := range diff {
 		if raw, err = withUndo(raw, at, want[at]); err != nil {
@@ -72,16 +74,29 @@ func ManifestAdminUndo(t testing.TB, manifestPath string, pages []nilda.AdminPag
 	if err := os.WriteFile(manifestPath, raw, 0o644); err != nil {
 		t.Fatalf("write %s: %v", manifestPath, err)
 	}
-	t.Logf("wrote the ways back of %s into %s", strings.Join(diff, ", "), manifestPath)
+	t.Logf("wrote the ways back of %s into %s", strings.Join(diffNames, ", "), manifestPath)
 }
 
-// An undo path names one declaration: "<page>/actions/<key>", "<page>/bulk_actions/<key>" or "<page>/form".
+// undoAt names one declaration by its parts — a page's key, which list ("actions", "bulk_actions", or "form" for the
+// page's form) and the action's key ("" for a form) — never by a joined string, so a key holding a "/" names its own
+// action and no other.
+type undoAt struct {
+	Page, List, Key string
+}
+
+// String reads "<page>/actions/<key>", "<page>/bulk_actions/<key>" or "<page>/form", for a failure's words.
+func (at undoAt) String() string {
+	if at.List == "form" {
+		return at.Page + "/form"
+	}
+	return at.Page + "/" + at.List + "/" + at.Key
+}
 
 // undoDeclarations are the declared ways back of pages, by path, as plugin.json writes each; a declaration of nothing
 // is left out. The first page and the first action of a key win, as Core reads the manifest.
-func undoDeclarations(pages []nilda.AdminPage) (map[string]string, error) {
-	out := map[string]string{}
-	put := func(at string, v any, declared bool) error {
+func undoDeclarations(pages []nilda.AdminPage) (map[undoAt]string, error) {
+	out := map[undoAt]string{}
+	put := func(at undoAt, v any, declared bool) error {
 		if _, seen := out[at]; seen || !declared {
 			return nil
 		}
@@ -94,17 +109,17 @@ func undoDeclarations(pages []nilda.AdminPage) (map[string]string, error) {
 	}
 	for _, p := range pages {
 		for _, a := range p.Actions {
-			if err := put(p.Key+"/actions/"+a.Key, a.Undo, a.Undo != (nilda.AbilityUndo{})); err != nil {
+			if err := put(undoAt{p.Key, "actions", a.Key}, a.Undo, a.Undo != (nilda.AbilityUndo{})); err != nil {
 				return nil, err
 			}
 		}
 		for _, b := range p.BulkActions {
-			if err := put(p.Key+"/bulk_actions/"+b.Key, b.Undo, b.Undo != (nilda.AbilityUndo{})); err != nil {
+			if err := put(undoAt{p.Key, "bulk_actions", b.Key}, b.Undo, b.Undo != (nilda.AbilityUndo{})); err != nil {
 				return nil, err
 			}
 		}
 		if p.Form != nil {
-			if err := put(p.Key+"/form", p.Form.Undo, p.Form.Undo != (nilda.FormUndo{})); err != nil {
+			if err := put(undoAt{p.Key, "form", ""}, p.Form.Undo, p.Form.Undo != (nilda.FormUndo{})); err != nil {
 				return nil, err
 			}
 		}
@@ -114,10 +129,10 @@ func undoDeclarations(pages []nilda.AdminPage) (map[string]string, error) {
 
 // manifestUndoDeclarations reads plugin.json's admin pages' ways back by path (canonical JSON), and every path that
 // exists there whether or not it declares one.
-func manifestUndoDeclarations(raw []byte) (decl map[string]string, places map[string]bool, err error) {
+func manifestUndoDeclarations(raw []byte) (decl map[undoAt]string, places map[undoAt]bool, err error) {
 	start, end, err := keySpan(raw, "admin_pages")
 	if err != nil || start < 0 {
-		return map[string]string{}, map[string]bool{}, err
+		return map[undoAt]string{}, map[undoAt]bool{}, err
 	}
 	var pages []struct {
 		Key     string `json:"key"`
@@ -137,20 +152,20 @@ func manifestUndoDeclarations(raw []byte) (decl map[string]string, places map[st
 		return nil, nil, fmt.Errorf("\"admin_pages\" is not a list of pages: %w", err)
 	}
 	var lists []nilda.AdminPage
-	places = map[string]bool{}
+	places = map[undoAt]bool{}
 	for _, p := range pages {
 		page := nilda.AdminPage{Key: p.Key}
 		for _, a := range p.Actions {
 			page.Actions = append(page.Actions, nilda.RowAction{Key: a.Key, Undo: a.Undo})
-			places[p.Key+"/actions/"+a.Key] = true
+			places[undoAt{p.Key, "actions", a.Key}] = true
 		}
 		for _, b := range p.BulkActions {
 			page.BulkActions = append(page.BulkActions, nilda.BulkAction{Key: b.Key, Undo: b.Undo})
-			places[p.Key+"/bulk_actions/"+b.Key] = true
+			places[undoAt{p.Key, "bulk_actions", b.Key}] = true
 		}
 		if p.Form != nil {
 			page.Form = &nilda.PageForm{Undo: p.Form.Undo}
-			places[p.Key+"/form"] = true
+			places[undoAt{p.Key, "form", ""}] = true
 		}
 		lists = append(lists, page)
 	}
@@ -159,10 +174,10 @@ func manifestUndoDeclarations(raw []byte) (decl map[string]string, places map[st
 }
 
 // undoPaths is every path either side declares, sorted.
-func undoPaths(a, b map[string]string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, m := range []map[string]string{a, b} {
+func undoPaths(a, b map[undoAt]string) []undoAt {
+	seen := map[undoAt]bool{}
+	var out []undoAt
+	for _, m := range []map[undoAt]string{a, b} {
 		for at := range m {
 			if !seen[at] {
 				seen[at] = true
@@ -170,35 +185,36 @@ func undoPaths(a, b map[string]string) []string {
 			}
 		}
 	}
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool { return out[i].String() < out[j].String() })
 	return out
 }
 
 // withUndo writes one declaration's "undo" in place — val as plugin.json writes it, or "" to take the key away.
-func withUndo(raw []byte, at, val string) ([]byte, error) {
-	parts := strings.Split(at, "/")
+func withUndo(raw []byte, at undoAt, val string) ([]byte, error) {
 	start, end, err := keySpan(raw, "admin_pages")
 	if err != nil || start < 0 {
 		return nil, fmt.Errorf("plugin.json has no admin_pages")
 	}
-	page, err := elementWithKey(raw, start, end, parts[0])
+	page, err := elementWithKey(raw, start, end, at.Page)
 	if err != nil {
 		return nil, err
 	}
-	target := page
-	switch len(parts) {
-	case 2: // <page>/form
+	var target [2]int
+	switch at.List {
+	case "form":
 		if target, err = memberValue(raw, page, "form"); err != nil {
 			return nil, err
 		}
-	case 3: // <page>/actions/<key>, <page>/bulk_actions/<key>
-		list, err := memberValue(raw, page, parts[1])
+	case "actions", "bulk_actions":
+		list, err := memberValue(raw, page, at.List)
 		if err != nil {
 			return nil, err
 		}
-		if target, err = elementWithKey(raw, list[0], list[1], parts[2]); err != nil {
+		if target, err = elementWithKey(raw, list[0], list[1], at.Key); err != nil {
 			return nil, err
 		}
+	default:
+		return nil, fmt.Errorf("no list %q on a page", at.List)
 	}
 	return setMember(raw, target, "undo", val)
 }

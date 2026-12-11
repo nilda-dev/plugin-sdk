@@ -555,7 +555,7 @@ func (x *Ability) GetUndo() *AbilityUndo {
 // AbilityUndo is how one ability's change is taken back on Core's AI changes ledger, or why it cannot be. Exactly one
 // of `by`, `no_undo` and `bin` is set. The arguments of the inverse are not here: they depend on the call (a created id), so
 // each call's result carries them as its `undo` field — {"args": {...}, "target": {"kind", "id"}, "version"} — and
-// Core reads that field only for an ability whose `by` is set.
+// Core reads that field only for an ability whose `by` or `bin` is set (a `bin` result carries the target alone).
 type AbilityUndo struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The inverse: another ability of the SAME plugin (or this one) that Core calls with the result's undo.args when a
