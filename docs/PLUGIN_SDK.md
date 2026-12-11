@@ -1076,7 +1076,10 @@ assistant presses asks the person first, whatever a connected app was granted, u
 `Effect: EffectNone` (`"effect": "none"` in plugin.json) — a look-up, a resend of the owner's own copy. Core cannot
 tell a Refund from a Resend, so a button that declares nothing asks; so does every other effect, `EffectOutward`,
 `EffectPublish` and `EffectSpend` included, and `EffectDeletePermanent` is a person's own act. Declare `none` only
-where nobody would want to be asked.
+where nobody would want to be asked. A button never declares `EffectCredential`, `EffectSignIn` or
+`EffectSecretOnCard`: each names a value a person types, and a button carries none, so declare it on the settings or
+form field instead. Nor does it declare `none` beside `AlwaysAsk`, or an effect Core does not know. Core refuses each
+of these at install; `RowAction.Validate` says so first (v0.85.0), and a `RowAction` that breaks it does not marshal.
 
 **Say what it does: `Effect` (v0.65.0).** `AlwaysAsk` says *that* the person is asked; an effect says *why*, in the
 one vocabulary Core's own tools use, and Core holds each effect to one rule at every door — the panel's chat, a
@@ -1094,17 +1097,17 @@ writes it) and `SettingField.Effect` to one of `nilda.Effects()`:
 | `EffectOutboundMail` | mail to customers or visitors | yes |
 | `EffectBulk` | many items in one call | yes |
 | `EffectPolicy` | what the business holds its customers to: the terms they accept, a privacy notice, whether it takes bookings or orders online at all (v0.78.0; a Core before it refuses the plugin at install) | yes |
-| `EffectUninstall` | takes a plugin's code off the site, or puts it back from the recycle bin (v0.85.0) | yes |
-| `EffectUnrecoverable` | takes what no recycle bin or undo brings back; the assistant prepares it and only a person's tap on a card applies it, never a connection's own answer and never a build (v0.85.0) | yes, on a card |
-| `EffectEndpoint` | an address the server itself connects to and hands its own credentials; applied only by a person's tap on a card (v0.85.0) | yes, on a card |
-| `EffectSecretOnCard` | Core's reading of a call that leaves a secret for the person to type on the card — **never declared**: `Serve` refuses it on an ability, and a field with it does not marshal (v0.85.0) | yes, on a card |
+| `EffectUninstall` | takes a plugin's code off the site, or puts it back from the recycle bin (v0.85.0; Core's 2026-12-07 rule — a Core before it refuses the plugin at install, as it does any effect it does not know) | yes |
+| `EffectUnrecoverable` | takes what no recycle bin or undo brings back; the assistant prepares it and only a person's tap on a card applies it, never a connection's own answer and never a build (v0.85.0; Core's 2026-12-08 rule — a Core before it refuses the plugin at install) | yes, on a card |
+| `EffectEndpoint` | an address the server itself connects to and hands its own credentials; applied only by a person's tap on a card (v0.85.0; Core's security review of 2026-12-08 — a Core before it refuses the plugin at install) | yes, on a card |
+| `EffectSecretOnCard` | Core's reading of a call that leaves a secret for the person to type on the card (Core's D1 as amended 2026-12-10) — **never declared**: `Serve` refuses it on an ability, and a field with it does not marshal (v0.85.0) | yes, on a card |
 | `EffectSpend` | spends the owner's AI credit or a paid provider (a build asks before running it) | no |
 | `EffectOutward` | fetches from or sends to an address outside the site (a build asks before running it) | no |
 | `EffectPublish` | makes something visible to the public (the class's own preview is the question) | no |
 | `EffectNone` | none of these: the class's own gate is the whole answer | no |
 
 `Effect.AlwaysAsks()` answers the last column, held to Core's rule table. "On a card" is Core's `OnCard` rule: an
-inverse of such a change (`Undo`) must be applied on a card too, or be a person's own act. The SDK writes `always_ask` beside the
+inverse of such a change (`Undo`) must be applied on a card too. The SDK writes `always_ask` beside the
 effect — at Init and in plugin.json — whenever the effect asks, so a Core that reads only `always_ask` (one before
 Core's unit A0b) still asks; you need not set `AlwaysAsk` as well. The effect is Core's authority, so `AlwaysAsk`
 beside an effect that does not ask (`none`, `publish`, `spend`, `outward`) is a contradiction Core refuses — and so
@@ -3324,13 +3327,13 @@ change. Both go through the same save, so the same rules hold: only the fields y
 never emptied, each field's own type. **A secret is a person's to type.** The assistant's call that gives a `secret`
 field a value is refused, naming the field and your settings screen, which the assistant tells the person to open;
 Core reads such a call as a credential, a person's own act, so no build, automation or connector grant runs it either.
-Instead the call may name the field in `secrets_on_card` (the owner's D1 as amended 2026-12-10: the card is that
-person's screen). Core then stages the change on a hand-off card that carries an input for each named secret, and only
-the person's tap applies it, with what they typed, through the same save. The model never supplies the value and
-never reads it. That reading of a call is Core's `secret_on_card` effect (`nilda.EffectSecretOnCard`), which a plugin
-never declares. A blank one is not a value: a blank one keeps the value stored, as the screen's untouched box does. A
-value for a field whose effect is `delete_permanent` is refused the same way, naming your screen: deleting for good is
-a person's act. And a value
+A blank secret is not a value: a blank one keeps the value stored, as the screen's untouched box does. Instead of a value, the
+call may name the field in `secrets_on_card` (the owner's D1 as amended 2026-12-10: the card is that person's screen).
+Core then stages the change on a hand-off card that carries an input for each named secret, and only the person's tap
+applies it, with what they typed, through the same save. The model never supplies the value and never reads it. That
+reading of a call is Core's `secret_on_card` effect (`nilda.EffectSecretOnCard`), which a plugin never declares. A
+value for a field whose effect is `delete_permanent` is refused the same way as a secret's, naming your screen:
+deleting for good is a person's act. And a value
 shaped like a known secret key, typed into a field that is not `secret`, is refused on either door, naming the field
 and never the value — a plain field's value is shown back. A secret is never read back or repeated (Core #446).
 

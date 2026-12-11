@@ -380,6 +380,23 @@ func TestThePaymentRoutesAreCores(t *testing.T) {
 		t.Fatal("core's rest.go declares no route group on the payments prefix this guard can read — repoint it")
 	}
 	routeRe := regexp.MustCompile(`\b(?:` + strings.Join(groups, "|") + `)\.(GET|POST|PUT|PATCH|DELETE)\("([^"]+)", h\.(\w+)\)`)
+	// Every route registration in rest.go is one this guard reads: a route on a receiver it does not know (a sub-group,
+	// `x := g.Group(""); x.POST(…)`) or in a shape it cannot parse would otherwise pass unnoticed.
+	known := map[string]bool{}
+	for _, g := range groups {
+		known[g] = true
+	}
+	all := regexp.MustCompile(`\b(\w+)\.(GET|POST|PUT|PATCH|DELETE)\(`).FindAllStringSubmatch(src, -1)
+	for _, m := range all {
+		if !known[m[1]] {
+			t.Errorf("core's rest.go registers a route on %q (%s), a receiver this guard does not read — teach it the group",
+				m[1], m[2])
+		}
+	}
+	if read := routeRe.FindAllStringSubmatch(src, -1); len(read) != len(all) {
+		t.Errorf("core's rest.go has %d route registrations and this guard reads %d — one is in a shape it cannot parse",
+			len(all), len(read))
+	}
 	for _, m := range routeRe.FindAllStringSubmatch(src, -1) {
 		fn := from(t, src, "func (h *RESTHandlers) "+m[3]+"(c *gin.Context) {", "core's rest.go")
 		c := regexp.MustCompile(`caller\(c, apistandards\.(\w+), (side\w+)\)`).FindStringSubmatch(upTo(t, fn, "\n}", "core's "+m[3]))

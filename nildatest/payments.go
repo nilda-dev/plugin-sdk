@@ -343,6 +343,12 @@ type reportedMoney struct {
 // the processor, never booked as this payment. "reject" closes it without money: amount_mismatch stays the
 // reason when that is why it was held, cancelled otherwise, and the note is its failure message. Only a pending
 // payment can be decided. The consumer is owed the news, as after any change.
+//
+// A payment still waiting at its card reader (in person, not held for a mismatch, its void not given up) is decided
+// as Core decides it: a reject calls the reader off first (payment.void), and a RESOLVE asks the gateway to look first
+// (payment.sync, through Sync). If the look-up reports the money, the payment ends on the gateway's word. While it
+// still waits, the resolve is refused, in Core's words (Core's audit of 2026-12-04): nobody knows yet whether the
+// payer paid. To resolve one in a test, report it from the gateway; or reject it.
 func (p *Payments) Decide(id, decision, note string) (nilda.PaymentSession, error) {
 	if decision != "resolve" && decision != "reject" {
 		return nilda.PaymentSession{}, fmt.Errorf("nildatest: a decision is resolve or reject, not %q", decision)

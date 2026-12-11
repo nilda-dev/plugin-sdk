@@ -530,6 +530,36 @@ type RowAction struct {
 	Permission string `json:"permission,omitempty"`
 }
 
+// Validate reports whether Core accepts the button's Effect (v0.85.0) — Core's validateRowActionEffect, rule for rule: an
+// effect Core knows; not "none" beside AlwaysAsk, which contradicts itself (none lets a connected app's grant press it);
+// and not credential, sign_in or secret_on_card, which name a value a person types — a button carries none, so declare
+// it on the settings or form field instead. It checks the effect and nothing else, so a button that declares none always
+// passes. MarshalJSON calls it, so a plugin.json written from Go cannot carry an effect Core refuses at install.
+func (a RowAction) Validate() error {
+	switch e := a.Effect; {
+	case e == "":
+	case !e.Known():
+		return fmt.Errorf("nilda: row action %q declares the effect %q, which Core does not know — use one of %v",
+			a.Key, e, Effects())
+	case e == EffectNone && a.AlwaysAsk:
+		return fmt.Errorf("nilda: row action %q is \"none\", which lets a connected app's grant press it, while "+
+			"AlwaysAsk says the person is asked every time — drop one of them", a.Key)
+	case e == EffectCredential || e == EffectSignIn || e == EffectSecretOnCard:
+		return fmt.Errorf("nilda: row action %q declares the effect %q, which names a value a person types — a "+
+			"button carries none; declare it on the settings or form field instead", a.Key, e)
+	}
+	return nil
+}
+
+// MarshalJSON writes the button as plugin.json declares it, refusing what Validate refuses.
+func (a RowAction) MarshalJSON() ([]byte, error) {
+	if err := a.Validate(); err != nil {
+		return nil, err
+	}
+	type plain RowAction // without this method
+	return json.Marshal(plain(a))
+}
+
 // RowCondition is a test on one cell of a row. Column is a column of the page's table; a null cell reads as the
 // empty string, so In: [""] means "nothing there" and NotIn: [""] means "something there". Exactly one of In and
 // NotIn is set.

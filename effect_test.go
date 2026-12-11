@@ -433,3 +433,59 @@ func TestSecretOnCardIsNeverDeclaredAndOnCardIsKeptByAnInverse(t *testing.T) {
 		t.Errorf("unrecoverable -> credential (a person's act) loses %v", l)
 	}
 }
+
+// A row button's effect is held by a button's rules (Core's validateRowActionEffect, U5): one Core knows; not "none"
+// beside always_ask; not a value a person types (credential, sign_in, secret_on_card). RowAction.Validate says what Core
+// would refuse at install, and a RowAction that breaks it does not marshal. Core's function is read so the two cannot
+// drift.
+func TestARowButtonsEffectIsHeldToCoresButtonRules(t *testing.T) {
+	src := strings.Join(strings.Fields(coreSource(t, "internal", "plugin", "schema_manifest.go")), " ")
+	fn := from(t, src, "func validateRowActionEffect(a RowActionSpec, where string, add func(field, msg string)) {",
+		"core's schema_manifest.go")
+	fn = upTo(t, fn, "func validateReportActions", "core's validateRowActionEffect")
+	for _, rule := range []string{
+		`case a.Effect == "":`,
+		`case !module.KnownEffect(e):`,
+		`case e == module.EffectNone && a.AlwaysAsk:`,
+		`case e == module.EffectCredential || e == module.EffectSignIn || e == module.EffectSecretOnCard:`,
+	} {
+		if !strings.Contains(fn, rule) {
+			t.Errorf("core's validateRowActionEffect no longer says %q — re-read RowAction.Validate against it", rule)
+		}
+	}
+	if n := strings.Count(fn, "case "); n != 4 {
+		t.Errorf("core's validateRowActionEffect has %d cases, RowAction.Validate mirrors 4 — re-read it", n)
+	}
+
+	for why, a := range map[string]RowAction{
+		"an unknown effect":  {Key: "a", Effect: "refundd"},
+		"none beside asking": {Key: "a", Effect: EffectNone, AlwaysAsk: true},
+		"a credential":       {Key: "a", Effect: EffectCredential},
+		"who may sign in":    {Key: "a", Effect: EffectSignIn},
+		"a secret on a card": {Key: "a", Effect: EffectSecretOnCard},
+	} {
+		if err := a.Validate(); err == nil || !strings.Contains(err.Error(), `"a"`) {
+			t.Errorf("%s: Validate = %v", why, err)
+		}
+		if _, err := json.Marshal(a); err == nil {
+			t.Errorf("%s: marshalled", why)
+		}
+		if _, err := json.Marshal(AdminPage{Key: "p", Actions: []RowAction{a}}); err == nil {
+			t.Errorf("%s: a page holding it marshalled", why)
+		}
+	}
+	for _, a := range []RowAction{
+		{Key: "a"}, {Key: "a", AlwaysAsk: true}, {Key: "a", Effect: EffectNone},
+		{Key: "a", Effect: EffectMoney, AlwaysAsk: true}, {Key: "a", Effect: EffectOutward, AlwaysAsk: true},
+		{Key: "a", Effect: EffectDeletePermanent}, {Key: "a", Effect: EffectUnrecoverable},
+	} {
+		if err := a.Validate(); err != nil {
+			t.Errorf("%+v refused: %v", a, err)
+		}
+	}
+	// The JSON is the manifest's, unchanged by the method.
+	if b, err := json.Marshal(RowAction{Key: "k", Label: "l", Effect: EffectNone}); err != nil ||
+		string(b) != `{"key":"k","label":"l","effect":"none"}` {
+		t.Errorf("a row action wrote %s, %v", b, err)
+	}
+}
