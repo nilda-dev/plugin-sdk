@@ -1173,7 +1173,8 @@ and any `Undo` on a `read` or `analyze` ability. A reason is a
 A call's `undo` is held too, before Core sees it: arguments that are not an object or that the inverse's `InputSchema`
 refuses, a missing or half target, a version with no check to compare it, or a check with no version. Such a
 way back is taken off the answer and logged — the change happened, so the call still succeeds, and Core records it as
-having no way back rather than one that would fail when pressed. An ability with no declared inverse is never touched:
+having no way back rather than one that would fail when pressed. An ability with no declared inverse and no bin
+(`AbilityUndo.Bin`, v0.85.0, whose way back is held the same way) is never touched:
 an `undo` field of its own is its own. Absent `Undo` is every ability before v0.66.0; a Core before B4b ignores the
 declaration, reads the result's `undo` as part of your answer, and `nilda plugin check` names `"undo"` as an unknown
 field.
@@ -1286,7 +1287,8 @@ return nilda.AdminFormResult{ID: id, Values: saved, Version: version, Undo: &nil
 ```
 
 `Resave` is refused on a form with a file, gallery or secret field (`FormFile`, `FormGallery`, `Secret` — a repeater's
-too): a save cannot simply write those again. Declare `By` there instead (`"undo": {"by": "restore_product"}`, the
+too): a save cannot simply write those again. It is refused on a form with a card you fill per row
+(`FormSection.Extra`) as well: `Init` cannot see that card's fields, and one may be a file. Declare `By` there instead (`"undo": {"by": "restore_product"}`, the
 edit's keys flattened beside `resave` and `create`). An edit's way back needs `Edit`, a new row's `Create`.
 
 *The bin.* A "Delete" button that moved the row to the site's recycle bin with `core.Trash` declares `Bin` (`AbilityUndo.Bin`; an ability may too), and Core takes it back by restoring that bin entry — your `TrashRestoreHook` runs,

@@ -28,7 +28,8 @@ Added:
   `AdminFormResult.Undo` (`undo`, a `*WayBack`).
 - `InitResult.AdminPages`: the pages plugin.json declares, read by `Serve` alone — Init refuses a way back Core could not
   take (the rules of an ability's, with the action as the change; a button of effect `none` or a person's own act
-  declares none; `resave` never over a file, gallery or secret field), and each answer's `undo` the declaration does not
+  declares none; `resave` never over a file, gallery or secret field, nor on a form with a card filled per row,
+  `FormSection.Extra`, whose fields Init cannot see), and each answer's `undo` the declaration does not
   call for, or that breaks it, is taken off before Core reads it.
 - `MaxWayBackArgsBytes`, `MaxUndoKindBytes`, `MaxUndoIDBytes`, `MaxUndoVersionBytes`: Core's bounds on a way back, now
   held by `Serve` for abilities as well.
