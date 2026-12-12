@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.86.0 — unreleased (Core asks a plugin which media it shows)
+## v0.86.0 — 2026-12-12 (Core asks a plugin which media it shows)
 
 Additive. Core's where-used index reads Core's own records only, so a picture a plugin keeps by its Core media id —
 a shop's product photo — looked unused, and the library's delete, "make private", focus point and alt text (the
