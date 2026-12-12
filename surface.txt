@@ -116,12 +116,14 @@ const CapPaymentGateway
 const CapPaymentSession
 const CapPersonalData
 const CapRenderAssets
+const CapRenderPDF
 const CapRoute
 const CapSchedule
 const CapSearchProvider
 const CapSecrets
 const CapServiceConsumer
 const CapServiceProvider
+const CapSiteAuditRead
 const CapSiteFiles
 const CapTaxonomyRead
 const CapTaxonomyWrite
@@ -2763,6 +2765,42 @@ field Site.Description string json:description
 field Site.Locale string json:locale
 field Site.Timezone string json:timezone
 field Site.Title string json:title
+field SiteAuditFinding.Fix string json:fix
+field SiteAuditFinding.Key string json:key
+field SiteAuditFinding.PageTitles map[string]string json:page_titles
+field SiteAuditFinding.Severity string json:severity
+field SiteAuditFinding.Target string json:target
+field SiteAuditFinding.Title string json:title
+field SiteAuditFinding.Translated bool json:translated
+field SiteAuditFinding.URLs []string json:urls
+field SiteAuditFinding.Why string json:why
+field SiteAuditPage.Title string json:title
+field SiteAuditPage.URL string json:url
+field SiteAuditPages.Cap int json:cap
+field SiteAuditPages.Checked []SiteAuditPage json:checked
+field SiteAuditPages.NotChecked []SiteAuditPage json:not_checked
+field SiteAuditPages.Skipped int json:skipped
+field SiteAuditPages.Total int json:total
+field SiteAuditRun.ID string json:id
+field SiteAuditRun.NextStartAfter *time.Time json:next_start_after
+field SiteAuditRun.Snapshot *SiteAuditSnapshot json:snapshot
+field SiteAuditRun.Status string json:status
+field SiteAuditSection.Collecting *bool json:collecting
+field SiteAuditSection.Findings []SiteAuditFinding json:findings
+field SiteAuditSection.P75 map[string]float64 json:p75
+field SiteAuditSection.PagesChecked int json:pages_checked
+field SiteAuditSection.PagesWithError int json:pages_with_error
+field SiteAuditSection.ScannedAt *time.Time json:scanned_at
+field SiteAuditSection.Unchecked int json:unchecked
+field SiteAuditSite.Address string json:address
+field SiteAuditSite.Language string json:language
+field SiteAuditSite.Languages []string json:languages
+field SiteAuditSite.LogoURL string json:logo_url
+field SiteAuditSite.Name string json:name
+field SiteAuditSnapshot.Lang string json:lang
+field SiteAuditSnapshot.Pages SiteAuditPages json:pages
+field SiteAuditSnapshot.Sections map[string]*SiteAuditSection json:sections
+field SiteAuditSnapshot.Site SiteAuditSite json:site
 field SiteReaderCancelAnswer.OK bool json:ok
 field SiteReaderCancelRequest.ReadID string json:read_id
 field SiteReaderChoice.Label string json:label
@@ -3350,6 +3388,7 @@ method (*API) Post(context.Context, string, any, any) (error)
 method (*API) PublishContent(context.Context, string, string) (PublishResult, error)
 method (*API) Reference() (*Reference)
 method (*API) RemoveImportRedirects(context.Context, []ImportRedirectRemoval) ([]bool, error)
+method (*API) RenderPDF(context.Context, string) ([]byte, error)
 method (*API) Scopes() ([]string)
 method (*API) Secrets() (*Secrets)
 method (*API) Services() (*Services)
@@ -3357,6 +3396,8 @@ method (*API) SetContentTerms(context.Context, string, string, string, []string)
 method (*API) SetLayout(context.Context, string, string, LayoutTree, string) (LayoutWrite, error)
 method (*API) SetMediaPrivate(context.Context, string, bool) (MediaItem, error)
 method (*API) Site(context.Context) (Site, error)
+method (*API) SiteAuditRun(context.Context, string) (SiteAuditRun, error)
+method (*API) StartSiteAudit(context.Context) (SiteAuditRun, error)
 method (*API) TaxonomyTerms(context.Context, string, Paging) ([]Term, error)
 method (*API) TermContent(context.Context, string, TermContentQuery) ([]ContentRef, int64, error)
 method (*API) TermContents(context.Context, []string, TermContentQuery) (map[string]TermContentPage, error)
@@ -4079,6 +4120,13 @@ type ShopOrderLine
 type ShopOrderRequest
 type ShopOrderResult
 type Site
+type SiteAuditFinding
+type SiteAuditPage
+type SiteAuditPages
+type SiteAuditRun
+type SiteAuditSection
+type SiteAuditSite
+type SiteAuditSnapshot
 type SiteReaderCancelAnswer
 type SiteReaderCancelRequest
 type SiteReaderChoice

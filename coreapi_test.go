@@ -21,6 +21,7 @@ type typedCall struct {
 	Method, Path, Query string
 	Body                map[string]any
 	Auth                string
+	ContentType, Raw    string // the body as sent, for a request that is not JSON (a print's HTML)
 }
 
 // coreAPIStub answers each request with the canned body for its "METHOD /path" (the path below /api/rest/v1, or a
@@ -30,9 +31,11 @@ func coreAPIStub(t *testing.T, answers map[string]string) (*API, *[]typedCall) {
 	var calls []typedCall
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c := typedCall{Method: r.Method, Path: strings.TrimPrefix(r.URL.EscapedPath(), "/api/rest/v1"),
-			Query: r.URL.RawQuery, Auth: r.Header.Get("Authorization")}
+			Query: r.URL.RawQuery, Auth: r.Header.Get("Authorization"), ContentType: r.Header.Get("Content-Type")}
 		if raw, _ := io.ReadAll(r.Body); len(raw) > 0 {
-			if err := json.Unmarshal(raw, &c.Body); err != nil {
+			if !strings.HasPrefix(c.ContentType, "application/json") {
+				c.Raw = string(raw)
+			} else if err := json.Unmarshal(raw, &c.Body); err != nil {
 				t.Errorf("%s %s sent a body that is not a JSON object: %s", r.Method, r.URL.Path, raw)
 			}
 		}
@@ -449,7 +452,7 @@ func jsonNames(v any) []string {
 	rt := reflect.TypeOf(v)
 	var out []string
 	for i := 0; i < rt.NumField(); i++ {
-		if name := regexp.MustCompile(`^[a-z_]+`).FindString(rt.Field(i).Tag.Get("json")); name != "" {
+		if name := regexp.MustCompile(`^[a-z0-9_]+`).FindString(rt.Field(i).Tag.Get("json")); name != "" {
 			out = append(out, name)
 		}
 	}
@@ -492,6 +495,11 @@ func TestTheTypedRoutesAreCoresOwn(t *testing.T) {
 		{layouts, "rest/layouts.go", `g.PUT("/content/:type/:id/layout", s.putLayout)`},
 		{crud, "rest/crud.go", `g.POST("/content/:type/:id/publish", s.publishContent)`},
 		{media, "media/handlers.go", `m.GET("/:id/file", h.serveFile)`},
+		{coreSource(t, "internal", "siteauditapi", "rest.go"), "siteauditapi/rest.go", `g.POST("/runs", func(c *gin.Context) {`},
+		{coreSource(t, "internal", "siteauditapi", "rest.go"), "siteauditapi/rest.go", `g.GET("/runs/:id", func(c *gin.Context) {`},
+		{coreSource(t, "internal", "siteauditapi", "rest.go"), "siteauditapi/rest.go", `rg.Group("/site-audit"`},
+		{coreSource(t, "internal", "renderpdf", "rest.go"), "renderpdf/rest.go", `g.POST("/pdf", h.print)`},
+		{coreSource(t, "internal", "renderpdf", "rest.go"), "renderpdf/rest.go", `rg.Group("/render"`},
 	} {
 		if !strings.Contains(r.src, r.route) {
 			t.Errorf("Core's %s no longer registers %s", r.where, r.route)
@@ -511,6 +519,15 @@ func TestTheTypedRoutesAreCoresOwn(t *testing.T) {
 		if !strings.Contains(body, "apistandards."+scope) {
 			t.Errorf("Core's %s no longer checks %s — the SDK's doc comment names it", handler, scope)
 		}
+	}
+	// The two doors' scopes, and what a print is: the HTML as the body, the PDF as the answer.
+	if !strings.Contains(coreSource(t, "internal", "siteauditapi", "rest.go"), "apistandards.ScopeReadSiteAudit") {
+		t.Error("Core's site-audit routes no longer check ScopeReadSiteAudit — the SDK's doc comment names it")
+	}
+	pdf := coreSource(t, "internal", "renderpdf", "rest.go")
+	if !strings.Contains(pdf, "apistandards.ScopeRenderPDF") || !strings.Contains(pdf, `c.Data(http.StatusOK, "application/pdf", pdf)`) ||
+		!strings.Contains(pdf, "MaxHTMLBytes = 5 << 20") {
+		t.Error("Core's print door no longer checks ScopeRenderPDF, answers application/pdf, or caps the document at 5 MiB")
 	}
 	// The layout and publish routes take the content scope from the method, on the content group.
 	if !strings.Contains(crud, `g := root.Group("", apistandards.RequireContentScope())`) ||
@@ -543,11 +560,19 @@ func TestTheTypedShapesAreCores(t *testing.T) {
 	mediaSvc := coreSource(t, "internal", "media", "service.go")
 	resources := coreSource(t, "internal", "api", "rest", "resources_core.go")
 	crud := coreSource(t, "internal", "api", "rest", "crud.go")
+	audit := coreSource(t, "internal", "siteauditapi", "siteaudit.go")
 	for _, c := range []struct {
 		name string
 		ours any
 		core string
 	}{
+		{"SiteAuditRun", SiteAuditRun{}, coreStruct(t, audit, "Run", "core siteauditapi/siteaudit.go")},
+		{"SiteAuditSnapshot", SiteAuditSnapshot{}, coreStruct(t, audit, "Snapshot", "core siteauditapi/siteaudit.go")},
+		{"SiteAuditSite", SiteAuditSite{}, coreStruct(t, audit, "Site", "core siteauditapi/siteaudit.go")},
+		{"SiteAuditPages", SiteAuditPages{}, coreStruct(t, audit, "Pages", "core siteauditapi/siteaudit.go")},
+		{"SiteAuditPage", SiteAuditPage{}, coreStruct(t, audit, "Page", "core siteauditapi/siteaudit.go")},
+		{"SiteAuditSection", SiteAuditSection{}, coreStruct(t, audit, "Section", "core siteauditapi/siteaudit.go")},
+		{"SiteAuditFinding", SiteAuditFinding{}, coreStruct(t, audit, "Finding", "core siteauditapi/siteaudit.go")},
 		{"User", User{}, user},
 		{"Site", Site{}, coreStruct(t, stableContract, "Site", "core stable/contract.go")},
 		{"PublishedPage", PublishedPage{}, coreStruct(t, stableContract, "Page", "core stable/contract.go")},
@@ -664,6 +689,8 @@ func TestADotSegmentIDNeverReachesCore(t *testing.T) {
 		errs = append(errs, err)
 		_, err = api.PageBySlug(ctx, id, "")
 		errs = append(errs, err)
+		_, err = api.SiteAuditRun(ctx, id)
+		errs = append(errs, err)
 		// A plugin's own call, built the way core.go's own example builds one, meets the same guard.
 		errs = append(errs, api.Get(ctx, "/pages/"+url.PathEscape(id), nil, nil))
 		errs = append(errs, api.Delete(ctx, "/content/post/"+url.PathEscape(id)))
@@ -708,5 +735,79 @@ func TestADotSegmentIDNeverReachesCore(t *testing.T) {
 	}
 	if len(*calls) != 5 {
 		t.Errorf("calls = %+v", *calls)
+	}
+}
+
+func TestSiteAuditStartsOneRunAndReadsIt(t *testing.T) {
+	ctx := context.Background()
+	api, calls := coreAPIStub(t, map[string]string{
+		"POST /site-audit/runs": `{"data":{"id":"r1","status":"running"}}`,
+		"GET /site-audit/runs/r1": `{"data":{"id":"r1","status":"done","snapshot":{"lang":"en",
+			"site":{"name":"Shop","address":"https://shop.example","language":"en","languages":["en","de"],"logo_url":""},
+			"pages":{"checked":[{"url":"/","title":"Home"}],"not_checked":[],"total":3,"skipped":2,"cap":1},
+			"sections":{"speed":{"pages_checked":1,"pages_with_error":0,"findings":[],"collecting":false,"p75":{"lcp":2100.5}},
+				"seo":{"pages_checked":1,"pages_with_error":1,"findings":[{"key":"meta.description.missing","severity":"warning",
+				"title":"No description","translated":true,"urls":["/"],"page_titles":{"/":"Home"}}]},
+				"links":{"pages_checked":1,"pages_with_error":0,"findings":[],"scanned_at":"2026-12-01T10:00:00Z"}}},
+			"next_start_after":"2026-12-12T10:00:00Z"}}`,
+	})
+	started, err := api.StartSiteAudit(ctx)
+	if err != nil || started.ID != "r1" || started.Status != "running" || started.Snapshot != nil {
+		t.Fatalf("StartSiteAudit = %+v, %v", started, err)
+	}
+	run, err := api.SiteAuditRun(ctx, "r1")
+	if err != nil || run.Status != "done" || run.Snapshot == nil || run.NextStartAfter == nil {
+		t.Fatalf("SiteAuditRun = %+v, %v", run, err)
+	}
+	snap := run.Snapshot
+	if snap.Site.Name != "Shop" || snap.Pages.Skipped != 2 || len(snap.Pages.Checked) != 1 || snap.Pages.Checked[0].Title != "Home" {
+		t.Errorf("snapshot = %+v", snap)
+	}
+	speed, seo, links := snap.Sections["speed"], snap.Sections["seo"], snap.Sections["links"]
+	if speed.Collecting == nil || *speed.Collecting || speed.P75["lcp"] != 2100.5 {
+		t.Errorf("speed = %+v", speed)
+	}
+	if f := seo.Findings[0]; f.Key != "meta.description.missing" || !f.Translated || f.URLs[0] != "/" || f.PageTitles["/"] != "Home" {
+		t.Errorf("finding = %+v", f)
+	}
+	if links.ScannedAt == nil || links.ScannedAt.Year() != 2026 {
+		t.Errorf("links = %+v", links)
+	}
+	if len(*calls) != 2 || (*calls)[0].Method != "POST" || (*calls)[0].Path != "/site-audit/runs" ||
+		(*calls)[1].Path != "/site-audit/runs/r1" || (*calls)[1].Auth != "Bearer nlda_tok" {
+		t.Errorf("calls = %+v", *calls)
+	}
+	var none *API
+	if _, err := none.StartSiteAudit(ctx); err == nil {
+		t.Error("a plugin with no API started a run")
+	}
+	if _, err := none.SiteAuditRun(ctx, "r1"); err == nil {
+		t.Error("a plugin with no API read a run")
+	}
+}
+
+func TestRenderPDFSendsTheHTMLAndReturnsTheBytes(t *testing.T) {
+	ctx := context.Background()
+	api, calls := coreAPIStub(t, map[string]string{"POST /render/pdf": "FILE %PDF-1.7 bytes"})
+	html := "<html><body dir=\"rtl\"><p>گزارش</p></body></html>"
+	pdf, err := api.RenderPDF(ctx, html)
+	if err != nil || string(pdf) != "%PDF-1.7 bytes" {
+		t.Fatalf("RenderPDF = %q, %v", pdf, err)
+	}
+	c := (*calls)[0]
+	if len(*calls) != 1 || c.Method != "POST" || c.Path != "/render/pdf" || c.Raw != html ||
+		!strings.HasPrefix(c.ContentType, "text/html") || c.Auth != "Bearer nlda_tok" {
+		t.Errorf("calls = %+v", *calls)
+	}
+	// Core's refusal comes back as it is: an *APIError, not a PDF of the error.
+	refused, _ := coreAPIStub(t, map[string]string{})
+	if got, err := refused.RenderPDF(ctx, "<p>x</p>"); err == nil || got != nil {
+		t.Errorf("a refused print answered %q, %v", got, err)
+	} else if ae := (*APIError)(nil); !errors.As(err, &ae) || ae.Status != http.StatusNotFound {
+		t.Errorf("err = %v; want an *APIError", err)
+	}
+	var none *API
+	if _, err := none.RenderPDF(ctx, "<p>x</p>"); err == nil {
+		t.Error("a plugin with no API printed")
 	}
 }
