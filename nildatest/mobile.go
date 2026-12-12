@@ -365,6 +365,16 @@ func resolvePage(m previewManifest, pg nilda.AdminPage, tr func(string, int) str
 			}
 			out.columns = append(out.columns, phoneColumn{key: c.Key, label: tr(c.Label, shownLabel), typ: typ})
 		}
+		// The cells a page computes per row (row_state) are drawn after its own columns, as Core's app does.
+		if pg.RowState != nil {
+			for _, c := range pg.RowState.Columns {
+				typ := c.Type
+				if !shownColumnTypes[typ] {
+					typ = "text"
+				}
+				out.columns = append(out.columns, phoneColumn{key: c.Key, label: tr(c.Label, shownLabel), typ: typ})
+			}
+		}
 		for _, a := range pg.Actions {
 			out.actions = append(out.actions, phoneAction{label: tr(a.Label, shownLabel),
 				confirm: plain(tr(a.Confirm, 0), shownConfirm, false)})
