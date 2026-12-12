@@ -8,6 +8,25 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.86.0 — unreleased (Core asks a plugin which media it shows)
+
+Additive. Core's where-used index reads Core's own records only, so a picture a plugin keeps by its Core media id —
+a shop's product photo — looked unused, and the library's delete, "make private", focus point and alt text (the
+assistant's `media_delete`, `media_set_private`, `media_set_focus`, `media_alt_set`) treated a photo a live product
+shows as nothing's. Core now asks the plugin.
+
+Added:
+
+- `MediaUsageHook` (`media.usage`), admitted by the `media.read` grant, never by `hooks`: Core asks a plugin that
+  subscribes it and holds `media.read` which of some media ids its own records use. Request `MediaUsageRequest`
+  (`{"media_ids": [...]}`, at most `MaxMediaUsageIDs` = 100), answer `MediaUsageResult` (`{"uses": [...]}`), one
+  `MediaUse` per record (`media_id`, `kind`, `id`, `name`, `live`). Any use makes the picture in use: Core refuses to
+  delete it or make it private. A live use (visitors see it now) also makes Core ask the owner before a re-crop or a
+  new alt text. A subscribed plugin that does not answer makes Core refuse the change and name it (fail closed).
+- `DispatchMediaUsage(ctx, hook, payload, fn)`: routes the hook, refuses a request of more than 100 ids, drops any use
+  of an id that was not asked, and cuts each name to `MaxMediaUseNameBytes` (200 bytes) at a character boundary.
+- Needs a Core that asks it; until then Core never calls the hook (`coreahead_test.go` lists it as ahead of Core).
+
 ## v0.85.0 — 2026-12-11 (a row press, a bulk run and a form save can be taken back; a gateway supersedes its own dispute; in step with Core's main)
 
 Additive. Nilda's D-120 C (2026-12-11): everything the assistant does can be taken back. Its presses of a plugin's row

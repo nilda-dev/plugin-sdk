@@ -420,7 +420,7 @@ Declared in the manifest, approved by the site owner at install, enforced by Cor
 | Capability | Grants |
 |---|---|
 | `content.read` / `content.write` | read / create, edit, publish, delete content of any type |
-| `media.read` / `media.write` | read / upload and delete media |
+| `media.read` / `media.write` | read / upload and delete media; with `media.read`, answer Core's question which of the site's media your own records show — see "Which media you show" |
 | `taxonomy.read` / `taxonomy.write` | read / manage terms |
 | `menus.read` / `menus.write` | read / edit navigation |
 | `users.read` | read user identity |
@@ -3170,6 +3170,61 @@ err = bin.Purge(ctx, "shop", plugin.HandleHook, items[0])
 
 This is on plugin-sdk main (unreleased) and needs a Core that knows the `trash` capability; an older Core refuses it at
 install.
+
+### Which media you show (`media.usage`)
+
+Core keeps a where-used index of the site's media — which page, post, setting or template shows which picture — and it
+reads Core's own records, never yours. A shop that keeps its product photos as Core media ids in its own tables was
+invisible to it: the library's delete, "make private", focus point and alt text (and the assistant's `media_delete`,
+`media_set_private`, `media_set_focus` and `media_alt_set`) treated a photo a live product shows as unused. So Core asks
+you. Subscribe the hook (the grant is `media.read`, not `hooks`) and route it with `DispatchMediaUsage`:
+
+```go
+return nilda.InitResult{Hooks: []string{nilda.MediaUsageHook}}, nil
+```
+
+```go
+func (p *Plugin) HandleHook(ctx context.Context, hook string, payload []byte) ([]byte, error) {
+	if out, handled, err := nilda.DispatchMediaUsage(ctx, hook, payload, p.mediaUsage); handled {
+		return out, err
+	}
+	// … your own hooks
+}
+
+func (p *Plugin) mediaUsage(ctx context.Context, req nilda.MediaUsageRequest) (nilda.MediaUsageResult, error) {
+	var res nilda.MediaUsageResult
+	for _, pr := range p.productsShowing(ctx, req.MediaIDs) { // your own tables
+		res.Uses = append(res.Uses, nilda.MediaUse{MediaID: pr.PhotoID, Kind: "product", ID: pr.ID, Name: pr.Title, Live: pr.OnSale})
+	}
+	return res, nil
+}
+```
+
+Before it changes pictures, Core sends their ids — at most `nilda.MaxMediaUsageIDs` (100) a call — as a
+`MediaUsageRequest`, and reads back a `MediaUsageResult`, one `MediaUse` per record of yours that shows one of them:
+
+```json
+{ "media_ids": ["0b5c…", "7e21…"] }
+```
+
+```json
+{ "uses": [{ "media_id": "0b5c…", "kind": "product", "id": "p-7", "name": "Vase", "live": true }] }
+```
+
+- **Any use makes the picture in use.** Core refuses to delete it or make it private, as it does for a picture one of its
+  own pages shows, and names the use. A draft is a use too: deleting its photo would break it the day it goes live.
+- **A live use** (`live`: visitors see it now — a product on sale) also makes Core ask the owner before a re-crop (a new
+  focus point) or a new alt text changes what that place shows. A use that is not live is not asked about for those.
+- **Not answering fails closed.** A plugin that subscribed and then errors, times out or crashes makes Core refuse the
+  change and name the plugin: "I could not ask" is not "nothing uses it". Answer from your own tables, quickly, and
+  return an error only when you truly cannot tell. A picture you do not use you leave out; `{"uses": []}` is "none of
+  these".
+
+`DispatchMediaUsage` refuses a request of more than 100 ids, drops any use whose `media_id` was not asked (you answer for
+your own records, never claim another plugin's or Core's media), and cuts each `name` to `nilda.MaxMediaUseNameBytes`
+(200 bytes) at a character boundary. Core asks only a plugin that lists `nilda.MediaUsageHook` in `InitResult.Hooks` and
+holds `media.read`. This is on plugin-sdk main (unreleased, v0.86.0) and needs a Core that asks it; an older Core never
+calls the hook and its where-used index still misses your records.
 
 ### What the site's plan allows you (`limits`, `PlanLimit`)
 

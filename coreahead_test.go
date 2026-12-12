@@ -39,6 +39,12 @@ var aheadOfCore = map[string]struct {
 	// the dispute's superseded_by.
 	"route POST /payments/disputes/:id/supersede": {"Core serves a gateway's supersede of its own dispute (v0.85.0)",
 		[]string{"internal", "payments", "rest.go"}, `"/disputes/:id/supersede"`},
+
+	// Core asks a plugin which of some media it shows (v0.86.0, mediausage.go): media.usage, admitted by `media.read`.
+	// Core's filterHooks has no case for it yet, so it falls to `hooks`; its own case is the first to grant by
+	// CapMediaRead.
+	"hook media.usage": {"Core admits media.usage by `media.read` in filterHooks (v0.86.0)",
+		[]string{"internal", "plugin", "renderassets.go"}, `contains(grants, CapMediaRead)`},
 }
 
 // coreLacks reports whether item is SDK surface Core does not serve yet (aheadOfCore).
