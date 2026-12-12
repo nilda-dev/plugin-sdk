@@ -561,6 +561,8 @@ const MaxManifestVisitorToolPaths
 const MaxManifestVisitorTools
 const MaxManifestWebhookPathLen
 const MaxManifestWebhookPaths
+const MaxMediaUsageIDs
+const MaxMediaUseNameBytes
 const MaxObligationKind
 const MaxObligationText
 const MaxObligations
@@ -613,6 +615,7 @@ const MaxWidgetFieldPatternWork
 const MaxWidgetHTMLBytes
 const MaxWidgetHTMLBytesCeiling
 const MaxWidgetsPerPlugin
+const MediaUsageHook
 const MenuItemContent
 const MenuItemHome
 const MenuItemLabel
@@ -1809,6 +1812,13 @@ field MediaItem.Size int64 json:size_bytes
 field MediaItem.Status string json:status
 field MediaItem.URL string json:url
 field MediaItem.Width *int json:width
+field MediaUsageRequest.MediaIDs []string json:media_ids
+field MediaUsageResult.Uses []MediaUse json:uses
+field MediaUse.ID string json:id
+field MediaUse.Kind string json:kind
+field MediaUse.Live bool json:live
+field MediaUse.MediaID string json:media_id
+field MediaUse.Name string json:name
 field Menu.ID string json:id
 field Menu.Location string json:location
 field Menu.Name string json:name
@@ -3109,6 +3119,7 @@ func DispatchAuthHook(context.Context, *Core, AuthProvider, string, []byte) ([]b
 func DispatchCommerceHook(context.Context, *Core, Commerce, string, []byte) ([]byte, bool, error)
 func DispatchFieldHook(context.Context, *Core, FieldProvider, string, []byte) ([]byte, bool, error)
 func DispatchLinkTargets(context.Context, string, []byte, func(context.Context, LinkTargetsRequest) ([]LinkTarget, error)) ([]byte, bool, error)
+func DispatchMediaUsage(context.Context, string, []byte, func(context.Context, MediaUsageRequest) (MediaUsageResult, error)) ([]byte, bool, error)
 func DispatchObligations(context.Context, ObligationsHolder, string, []byte) ([]byte, bool, error)
 func DispatchPaymentConsumerHook(context.Context, *Core, PaymentConsumer, string, []byte) ([]byte, bool, error)
 func DispatchPaymentGatewayHook(context.Context, *Core, PaymentGateway, string, []byte) ([]byte, bool, error)
@@ -3868,6 +3879,9 @@ type LookQuoteRefusal
 type LookQuoteRequest
 type MediaBytes
 type MediaItem
+type MediaUsageRequest
+type MediaUsageResult
+type MediaUse
 type Menu
 type MenuItem
 type MenuTree

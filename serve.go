@@ -48,7 +48,7 @@ type InitResult struct {
 	// by `payment_gateway` (payment.reprice from the Core of plan 10.2's X2b), and
 	// payment.session.confirm/payment.session.updated/payment.refund.updated/payment.dispute.updated/payment.saved.updated by
 	// `payment_session`, privacy.export/privacy.erase by `personal_data`, trash.restore/trash.purge by `trash`,
-	// obligations.list/obligations.wind_down by `datastore` — and
+	// obligations.list/obligations.wind_down by `datastore`, media.usage by `media.read` — and
 	// `hooks` does not admit them. account.*
 	// are by the manifest's `account` block alone:
 	// Core subscribes a plugin that declares it, and keeps none listed here.
