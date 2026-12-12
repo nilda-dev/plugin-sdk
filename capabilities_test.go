@@ -41,8 +41,8 @@ func TestTheCapabilitiesAreCoresOwn(t *testing.T) {
 	}
 	ours := []string{CapAbilities, CapAdminPage, CapAuthProvider, CapCommerce, CapContentRead, CapContentWrite,
 		CapDatastore, CapEmail, CapEvents, CapField, CapHooks, CapImport, CapKV, CapMediaRead, CapMediaWrite, CapMenusRead,
-		CapMenusWrite, CapPaymentGateway, CapPaymentSession, CapPersonalData, CapRenderAssets, CapRoute, CapSchedule,
-		CapSearchProvider, CapSecrets, CapServiceConsumer, CapServiceProvider, CapSiteFiles, CapTaxonomyRead,
+		CapMenusWrite, CapPaymentGateway, CapPaymentSession, CapPersonalData, CapRenderAssets, CapRenderPDF, CapRoute, CapSchedule,
+		CapSearchProvider, CapSecrets, CapServiceConsumer, CapServiceProvider, CapSiteAuditRead, CapSiteFiles, CapTaxonomyRead,
 		CapTaxonomyWrite, CapTrash, CapUsersRead, CapVisitorTools, CapWidget}
 	sort.Strings(core)
 	sort.Strings(ours)

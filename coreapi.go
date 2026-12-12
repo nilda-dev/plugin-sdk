@@ -658,6 +658,138 @@ func (a *API) SetMediaPrivate(ctx context.Context, id string, private bool) (Med
 	return out.Data, nil
 }
 
+// ---- site audit (site_audit.read) -------------------------------------------------------------------------------
+
+// SiteAuditRun is a run of Core's own checks over the published pages, as Core answers it: Status is "running",
+// "failed" or "done", and a done run carries its Snapshot.
+type SiteAuditRun struct {
+	ID       string             `json:"id"`
+	Status   string             `json:"status"`
+	Snapshot *SiteAuditSnapshot `json:"snapshot,omitempty"`
+	// NextStartAfter is set when a start answered a snapshot still too fresh to run again: a start before it gets
+	// this run back.
+	NextStartAfter *time.Time `json:"next_start_after,omitempty"`
+}
+
+// SiteAuditSnapshot is a finished run's answer: who the site is, which pages were checked, and one section per area
+// (seo, meta, speed, links, accessibility, ai — the keys Core's Sections carries).
+type SiteAuditSnapshot struct {
+	// Lang is the language the findings' text was written for: the site's default language.
+	Lang     string                       `json:"lang"`
+	Site     SiteAuditSite                `json:"site"`
+	Pages    SiteAuditPages               `json:"pages"`
+	Sections map[string]*SiteAuditSection `json:"sections"`
+}
+
+// SiteAuditSite is who a snapshot is about.
+type SiteAuditSite struct {
+	Name      string   `json:"name"`
+	Address   string   `json:"address"`
+	Language  string   `json:"language"`
+	Languages []string `json:"languages"`
+	LogoURL   string   `json:"logo_url"`
+}
+
+// SiteAuditPages are the published pages a run checked, at most Cap, newest first: Skipped of Total were not.
+// NotChecked are pages a check refused.
+type SiteAuditPages struct {
+	Checked    []SiteAuditPage `json:"checked"`
+	NotChecked []SiteAuditPage `json:"not_checked"`
+	Total      int             `json:"total"`
+	Skipped    int             `json:"skipped"`
+	Cap        int             `json:"cap"`
+}
+
+// SiteAuditPage is one checked page.
+type SiteAuditPage struct {
+	URL   string `json:"url"`
+	Title string `json:"title"`
+}
+
+// SiteAuditSection is one area's findings and the numbers its score is made of.
+type SiteAuditSection struct {
+	PagesChecked   int                `json:"pages_checked"`
+	PagesWithError int                `json:"pages_with_error"`
+	Findings       []SiteAuditFinding `json:"findings"`
+	// Collecting (speed) is false when real-user measurement is off: zero pages checked then means nothing is
+	// measuring, not that nothing is slow. P75 is the site's 75th percentile per vital that has enough samples.
+	Collecting *bool              `json:"collecting,omitempty"`
+	P75        map[string]float64 `json:"p75,omitempty"`
+	// Unchecked (accessibility) counts the pages whose body held nothing to check, so zero checked pages is never
+	// read as an accessible site.
+	Unchecked int `json:"unchecked,omitempty"`
+	// ScannedAt (links) is the last finished link scan; nil when none has run, which is not an all-clear.
+	ScannedAt *time.Time `json:"scanned_at,omitempty"`
+}
+
+// SiteAuditFinding is one check's verdict over the pages it holds on. Target is what a broken link points at;
+// Translated says Title and Fix are in the snapshot's Lang; PageTitles keeps a page's own sentence where it differs
+// from Title.
+type SiteAuditFinding struct {
+	Key        string            `json:"key"`
+	Severity   string            `json:"severity"`
+	Title      string            `json:"title"`
+	Why        string            `json:"why,omitempty"`
+	Fix        string            `json:"fix,omitempty"`
+	Target     string            `json:"target,omitempty"`
+	Translated bool              `json:"translated"`
+	URLs       []string          `json:"urls"`
+	PageTitles map[string]string `json:"page_titles,omitempty"`
+}
+
+// StartSiteAudit starts a run of Core's checks — POST /site-audit/runs, `site_audit.read`. One run goes at a time:
+// while one is running, or a finished snapshot is still fresh (NextStartAfter), the answer is that run and nothing
+// new starts. Poll it with SiteAuditRun.
+func (a *API) StartSiteAudit(ctx context.Context) (SiteAuditRun, error) {
+	var out struct {
+		Data SiteAuditRun `json:"data"`
+	}
+	if err := a.Post(ctx, "/site-audit/runs", nil, &out); err != nil {
+		return SiteAuditRun{}, err
+	}
+	return out.Data, nil
+}
+
+// SiteAuditRun reads a run — GET /site-audit/runs/{id}, `site_audit.read`: still running, failed, or done with its
+// snapshot. Read-only.
+func (a *API) SiteAuditRun(ctx context.Context, id string) (SiteAuditRun, error) {
+	var out struct {
+		Data SiteAuditRun `json:"data"`
+	}
+	if err := a.Get(ctx, "/site-audit/runs/"+url.PathEscape(id), nil, &out); err != nil {
+		return SiteAuditRun{}, err
+	}
+	return out.Data, nil
+}
+
+// ---- print (render.pdf) -------------------------------------------------------------------------------------------
+
+// RenderPDF turns self-contained HTML into a PDF through Core's browser — POST /render/pdf, `render.pdf`. The HTML is
+// at most 5 MiB, its images are `data:` URIs: the tab fetches nothing else, runs no JavaScript, and stops at 30 seconds
+// or a page cap. A site with no browser configured, a document too large or too long, and a print that fails come
+// back as an *APIError. The PDF's bytes are the answer.
+//
+// The call is made once, with no retry, and not bounded by the client's 30-second timeout: ctx bounds it.
+func (a *API) RenderPDF(ctx context.Context, html string) ([]byte, error) {
+	if a == nil {
+		return nil, errNoAPI
+	}
+	const path = "/render/pdf"
+	client := a.stream
+	if client == nil {
+		client = a.http
+	}
+	res, err := a.doWith(ctx, client, http.MethodPost, path, []byte(html), "text/html; charset=utf-8")
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode < 200 || res.StatusCode >= 300 {
+		return nil, a.readResponse(res, http.MethodPost, path, nil)
+	}
+	defer res.Body.Close()
+	return io.ReadAll(res.Body)
+}
+
 func contentPath(contentType, id string) string {
 	return "/content/" + url.PathEscape(contentType) + "/" + url.PathEscape(id)
 }

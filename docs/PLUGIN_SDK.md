@@ -449,8 +449,8 @@ Declared in the manifest, approved by the site owner at install, enforced by Cor
 | `personal_data` | answer the site's privacy requests about the people in your own tables: hand over and erase a person's records by email — see "Answering privacy requests" (Core from the release built on the SDK version that carries `privacy.go`) |
 | `import` | bring a site over from another platform: Core's import door `/plugin-import` tells you what earlier imports already made on this site (a page, a term, a file, by the old site's id), so a re-run makes nothing twice. Plugin-only; the owner sees it at install. Needs a Core that knows the `import` capability |
 | `trash` | put what you delete into the site's one recycle bin: Core lists it with its own items, asks you to bring one back, and tells you when one is gone for good — see "The site's recycle bin" (Core from the release built on the SDK version that carries `trash.go`) |
-| `site_audit.read` | read one snapshot of Core's own checks over the published pages (SEO, meta, speed, broken links, accessibility, AI readiness): `POST /api/rest/v1/site-audit/runs` starts a run (one at a time; a second start answers the running id), `GET /api/rest/v1/site-audit/runs/{id}` answers running or the snapshot. Read-only (Core from the release that grants it) |
-| `render.pdf` | turn self-contained HTML (at most 5 MiB, images as `data:` URIs) into a PDF through Core's browser: `POST /api/rest/v1/render/pdf`. The tab fetches nothing but `data:`, JavaScript is off, it stops at 30 s and a page cap; with no browser configured Core refuses (the same release) |
+| `site_audit.read` | read one snapshot of Core's own checks over the published pages (SEO, meta, speed, broken links, accessibility, AI readiness): `POST /api/rest/v1/site-audit/runs` starts a run (one at a time; a second start answers the running id), `GET /api/rest/v1/site-audit/runs/{id}` answers running or the snapshot — `api.StartSiteAudit(ctx)` and `api.SiteAuditRun(ctx, id)`. Read-only (Core from the release that grants it) |
+| `render.pdf` | turn self-contained HTML (at most 5 MiB, images as `data:` URIs) into a PDF through Core's browser: `POST /api/rest/v1/render/pdf` — `api.RenderPDF(ctx, html)`. The tab fetches nothing but `data:`, JavaScript is off, it stops at 30 s and a page cap; with no browser configured Core refuses (the same release) |
 
 That is the whole list. Every entry is dispatched by Core and has a surface in this SDK; there is nothing
 to declare that does nothing. `admin.pages` and `payments` used to appear here and were removed in v0.3.0
@@ -3732,6 +3732,14 @@ JSON. Each answers Core's `{"data": …}` unwrapped into structs carrying only f
 | `PublishContent(ctx, contentType, id)` → `nilda.PublishResult` | `POST /content/{type}/{id}/publish` | `content.write` |
 | `Media(ctx, id)` → `nilda.MediaItem`; `MediaFile(ctx, id)` → `*nilda.MediaBytes`, the bytes open with Core's headers | `GET /media/{id}`, then `GET /media/{id}/file` | `media.read` |
 | `SetMediaPrivate(ctx, id, private)` → `nilda.MediaItem` | `PATCH /media/{id}` | `media.write` |
+| `StartSiteAudit(ctx)` → `nilda.SiteAuditRun`; `SiteAuditRun(ctx, id)` → `nilda.SiteAuditRun` | `POST /site-audit/runs`, `GET /site-audit/runs/{id}` | `site_audit.read` — one run at a time: a second start answers the running one, or the snapshot still fresh (`NextStartAfter`) |
+| `RenderPDF(ctx, html)` → `[]byte`, the PDF | `POST /render/pdf` | `render.pdf` — one attempt, no retry; bounded by `ctx`, not the client's 30 s |
+
+**A site-audit run** is `nilda.SiteAuditRun{ID, Status, Snapshot, NextStartAfter}`: `Status` is `running`, `failed` or `done`,
+and a done run carries `Snapshot` (`nilda.SiteAuditSnapshot`: `Lang`, `Site` (`nilda.SiteAuditSite`), `Pages`
+(`nilda.SiteAuditPages` of `nilda.SiteAuditPage`) and `Sections`, a map of area to `nilda.SiteAuditSection`, whose
+`Findings` are `nilda.SiteAuditFinding`). Poll `SiteAuditRun` until it is no longer `running`. A section with `Collecting`
+false, `Unchecked` above zero or a nil `ScannedAt` measured less than its zero suggests: do not read it as all clear.
 
 **`SetContentTerms` is the merge Core's PUT does not do.** Core's `PUT /content/{type}/{id}/terms` replaces an item's
 terms across EVERY taxonomy, so sending only your taxonomy's ids takes off the categories and tags a person gave the item
