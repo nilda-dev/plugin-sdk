@@ -2769,6 +2769,7 @@ field Site.Title string json:title
 field SiteAuditFinding.Fix string json:fix
 field SiteAuditFinding.Key string json:key
 field SiteAuditFinding.PageTitles map[string]string json:page_titles
+field SiteAuditFinding.PageWhere map[string]string json:page_where
 field SiteAuditFinding.Severity string json:severity
 field SiteAuditFinding.Target string json:target
 field SiteAuditFinding.Title string json:title
