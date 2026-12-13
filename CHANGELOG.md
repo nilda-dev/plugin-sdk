@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.87.0 — unreleased (a gateway's form destinations, `form_action`)
+## v0.87.0 — unreleased (a gateway's form destinations, `form_action`; site import: an old site's forms — snapshot version 6)
 
 Additive. Core #1142 added a manifest field, `form_action`: the https origins a payment gateway's pages send the payer
 to by a `<form>` (its processor's hosted checkout). Core puts them in the `form-action` directive of the site's
@@ -27,6 +27,17 @@ Added:
   "in the page body", "in the page layout" or "in the custom field <key>", in the snapshot's language. Core #1151 sends
   it; the SDK dropped it until now. It names the field, never its value. `TestTheSiteAuditShapesCarryEverythingCoreSends`
   now holds every site-audit type to every field Core's struct writes, not only the other way round.
+
+- Site import, **snapshot version 6** (`SiteReaderSnapshotVersion` 5 → 6; Core compares it for equality, so a reader and Core move to
+  6 together). Every addition is optional and left out when empty, so a site without them writes the bytes version 5 wrote:
+  - `Site.Forms` (`forms`), a list of `SourceForm`: an old site's contact form as what it ASKS — its fields (`SourceFormField`:
+    type, name, label, required, choices, placeholder), its consent box (`consent_field`, a field of type `consent`), the send
+    button's words and the sentence it shows once a message is sent. Where it SENT is never part of it: no address, no mail
+    template, no header; `recipient_domain` holds the domain alone, for the report. `TestAFormHasNoPlaceForWhereItSends` pins the
+    shape. A form's shortcode names it by `source_id` (the post id) or by `hash` (Contact Form 7 5.8+).
+  - `MediaItem.Description` (`description`, the attachment's own text) and `MediaItem.ParentSourceID` (`parent_source_id`, the item
+    the file was attached to).
+  - `Comment.AuthorURL` (`author_url`, the commenter's website, as the source gives it).
 
 ## v0.86.0 — 2026-12-12 (Core asks a plugin which media it shows)
 

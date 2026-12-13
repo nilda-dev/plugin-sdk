@@ -34,8 +34,10 @@ const (
 	// SiteReaderRestarted is the error next answers when the plugin was restarted since start: never "last".
 	SiteReaderRestarted = "reader_restarted"
 	// SiteReaderSnapshotVersion is the version of Core's snapshot encoding this contract's pieces use. Core compares it for equality:
-	// a reader that names another number is refused as a whole. Version 5 added an author's bio and link (siteimport.Author).
-	SiteReaderSnapshotVersion = 5
+	// a reader that names another number is refused as a whole. Version 5 added an author's bio and link (siteimport.Author); version 6
+	// a site's contact forms (siteimport.SourceForm), a media file's description and the item it is attached to, and a commenter's
+	// website.
+	SiteReaderSnapshotVersion = 6
 )
 
 // The kinds of a source and of a field the owner fills in.

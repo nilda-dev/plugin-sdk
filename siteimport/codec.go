@@ -141,6 +141,7 @@ func writeSite(sw *snapshotWriter, site *Site) {
 	writeArray(o, "plugins", site.Plugins, false)
 	writeArray(o, "sidebars", site.Sidebars, false)
 	writeArray(o, "blocks", site.Blocks, false)
+	writeArray(o, "forms", site.Forms, false)
 	if site.CustomCSS != nil {
 		o.field("custom_css", site.CustomCSS)
 	}
@@ -207,6 +208,8 @@ func decodeSite(dec *json.Decoder, site *Site) error {
 			err = decodeArray(dec, &site.Sidebars)
 		case "blocks":
 			err = decodeArray(dec, &site.Blocks)
+		case "forms":
+			err = decodeArray(dec, &site.Forms)
 		case "custom_css":
 			err = dec.Decode(&site.CustomCSS)
 		case "theme":
