@@ -3769,7 +3769,10 @@ JSON. Each answers Core's `{"data": …}` unwrapped into structs carrying only f
 **A site-audit run** is `nilda.SiteAuditRun{ID, Status, Snapshot, NextStartAfter}`: `Status` is `running`, `failed` or `done`,
 and a done run carries `Snapshot` (`nilda.SiteAuditSnapshot`: `Lang`, `Site` (`nilda.SiteAuditSite`), `Pages`
 (`nilda.SiteAuditPages` of `nilda.SiteAuditPage`) and `Sections`, a map of area to `nilda.SiteAuditSection`, whose
-`Findings` are `nilda.SiteAuditFinding`). Poll `SiteAuditRun` until it is no longer `running`. A section with `Collecting`
+`Findings` are `nilda.SiteAuditFinding`). Poll `SiteAuditRun` until it is no longer `running`. A broken-link finding's
+`PageWhere` says, per page URL in `URLs`, where on that page the link sits — "in the page body", "in the page layout" or
+"in the custom field <key>", in the snapshot's `Lang` — so a fix can go to the right place; it names the field, never its
+value, and a page missing from it was scanned before Core kept the source. A section with `Collecting`
 false, `Unchecked` above zero or a nil `ScannedAt` measured less than its zero suggests: do not read it as all clear.
 
 **`SetContentTerms` is the merge Core's PUT does not do.** Core's `PUT /content/{type}/{id}/terms` replaces an item's

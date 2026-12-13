@@ -630,6 +630,33 @@ func TestTheTypedShapesAreCores(t *testing.T) {
 	}
 }
 
+// The other direction, for the site-audit snapshot: every json name Core's struct writes is one the SDK's type reads,
+// so a field Core adds is not silently dropped on the plugin's side. The guard above only proves the SDK reads
+// nothing Core does not send, which let Core's page_where (where on the page a broken link sits) go unread.
+func TestTheSiteAuditShapesCarryEverythingCoreSends(t *testing.T) {
+	audit := coreSource(t, "internal", "siteauditapi", "siteaudit.go")
+	where := "core siteauditapi/siteaudit.go"
+	for _, c := range []struct {
+		core string
+		ours any
+	}{
+		{"Run", SiteAuditRun{}}, {"Snapshot", SiteAuditSnapshot{}}, {"Site", SiteAuditSite{}},
+		{"Pages", SiteAuditPages{}}, {"Page", SiteAuditPage{}}, {"Section", SiteAuditSection{}},
+		{"Finding", SiteAuditFinding{}},
+	} {
+		ours := strings.Join(jsonNames(c.ours), ",")
+		for _, m := range regexp.MustCompile("json:\"([a-z0-9_]+)").FindAllStringSubmatch(coreStruct(t, audit, c.core, where), -1) {
+			if !strings.Contains(","+ours+",", ","+m[1]+",") {
+				t.Errorf("Core's site-audit %s sends %q, which the SDK's %T does not read", c.core, m[1], c.ours)
+			}
+		}
+	}
+	// page_where is per page URL, a sentence each, as Core keys it.
+	if !regexp.MustCompile(`PageWhere +map\[string\]string +` + "`" + `json:"page_where,omitempty"`).MatchString(audit) {
+		t.Error("Core's Finding no longer carries page_where as a map of page URL to sentence — repoint SiteAuditFinding.PageWhere")
+	}
+}
+
 // The constants are Core's own words.
 func TestTheTypedConstantsAreCores(t *testing.T) {
 	menus := coreSource(t, "internal", "menu", "menus.go")
@@ -748,7 +775,9 @@ func TestSiteAuditStartsOneRunAndReadsIt(t *testing.T) {
 			"sections":{"speed":{"pages_checked":1,"pages_with_error":0,"findings":[],"collecting":false,"p75":{"lcp":2100.5}},
 				"seo":{"pages_checked":1,"pages_with_error":1,"findings":[{"key":"meta.description.missing","severity":"warning",
 				"title":"No description","translated":true,"urls":["/"],"page_titles":{"/":"Home"}}]},
-				"links":{"pages_checked":1,"pages_with_error":0,"findings":[],"scanned_at":"2026-12-01T10:00:00Z"}}},
+				"links":{"pages_checked":1,"pages_with_error":1,"findings":[{"key":"links.broken","severity":"error","title":"Broken link",
+				"target":"/gone","translated":true,"urls":["/"],"page_where":{"/":"in the custom field hero_link"}}],
+				"scanned_at":"2026-12-01T10:00:00Z"}}},
 			"next_start_after":"2026-12-12T10:00:00Z"}}`,
 	})
 	started, err := api.StartSiteAudit(ctx)
@@ -770,7 +799,7 @@ func TestSiteAuditStartsOneRunAndReadsIt(t *testing.T) {
 	if f := seo.Findings[0]; f.Key != "meta.description.missing" || !f.Translated || f.URLs[0] != "/" || f.PageTitles["/"] != "Home" {
 		t.Errorf("finding = %+v", f)
 	}
-	if links.ScannedAt == nil || links.ScannedAt.Year() != 2026 {
+	if links.ScannedAt == nil || links.ScannedAt.Year() != 2026 || links.Findings[0].PageWhere["/"] != "in the custom field hero_link" {
 		t.Errorf("links = %+v", links)
 	}
 	if len(*calls) != 2 || (*calls)[0].Method != "POST" || (*calls)[0].Path != "/site-audit/runs" ||

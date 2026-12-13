@@ -724,7 +724,10 @@ type SiteAuditSection struct {
 
 // SiteAuditFinding is one check's verdict over the pages it holds on. Target is what a broken link points at;
 // Translated says Title and Fix are in the snapshot's Lang; PageTitles keeps a page's own sentence where it differs
-// from Title.
+// from Title. PageWhere says, per page URL, where ON that page the finding sits — "in the page body", "in the page
+// layout" or "in the custom field <key>" — in the snapshot's Lang (Translated is false when it is not); only broken
+// links set it, the other checks being about the page as a whole, and a link recorded before Core kept its source
+// has no entry. It names the place, never the field's value.
 type SiteAuditFinding struct {
 	Key        string            `json:"key"`
 	Severity   string            `json:"severity"`
@@ -735,6 +738,7 @@ type SiteAuditFinding struct {
 	Translated bool              `json:"translated"`
 	URLs       []string          `json:"urls"`
 	PageTitles map[string]string `json:"page_titles,omitempty"`
+	PageWhere  map[string]string `json:"page_where,omitempty"`
 }
 
 // StartSiteAudit starts a run of Core's checks — POST /site-audit/runs, `site_audit.read`. One run goes at a time:
