@@ -544,11 +544,14 @@ type SourceForm struct {
 // SourceFormField is one question of a form.
 type SourceFormField struct {
 	// Type is the neutral kind: text | email | tel | url | number | date | textarea | select | checkbox | radio | consent.
-	Type     string   `json:"type"`
-	Name     string   `json:"name"`            // the source's own field name (CF7 "your-name")
-	Label    string   `json:"label,omitempty"` // the words the form shows with it (the surrounding <label>); "" when it shows none
-	Required bool     `json:"required,omitempty"`
-	Choices  []string `json:"choices,omitempty"` // select, checkbox, radio: the choices in order
+	Type     string `json:"type"`
+	Name     string `json:"name"`            // the source's own field name (CF7 "your-name")
+	Label    string `json:"label,omitempty"` // the words the form shows with it (the surrounding <label>); "" when it shows none
+	Required bool   `json:"required,omitempty"`
+	// Choices are a select's, checkbox group's or radio group's choices in order, each as it SHOWS: a pipe's label part
+	// ("Sales|sales@corp.example" is "Sales"), never an address — the part after the bar is where the old form sent, and Core
+	// leaves out any choice that is still an address.
+	Choices  []string `json:"choices,omitempty"`
 	Multiple bool     `json:"multiple,omitempty"`
 	// Placeholder is the grey text shown in an empty field (CF7 placeholder "…"); "" when none.
 	Placeholder string `json:"placeholder,omitempty"`
