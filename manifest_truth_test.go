@@ -27,6 +27,7 @@ func TestTheManifestRulesTheDocsNameAreCores(t *testing.T) {
 	}
 	widgets := read("plugin", "widgets.go")
 	network := read("plugin", "schema_network.go")
+	formAction := read("plugin", "schema_formaction.go")
 	tables := read("plugin", "schema_tables.go")
 	taxonomies := read("plugin", "schema_taxonomies.go")
 	contentTypes := read("plugin", "schema_contenttypes.go")
@@ -40,6 +41,7 @@ func TestTheManifestRulesTheDocsNameAreCores(t *testing.T) {
 		"at most " + n(widgets, "widgets.go", "maxWidgetFieldsTotal") + " fields — counted at every level",
 		"at most " + n(widgets, "widgets.go", "maxWidgetChoices") + " choices and " + n(widgets, "widgets.go", "maxWidgetRows") + " rows in any one field",
 		"external hosts the plugin may reach — at most " + n(network, "schema_network.go", "maxNetworkHosts"),
+		"`form_action` lists at most " + n(formAction, "schema_formaction.go", "maxFormActionOrigins") + " https origins",
 		n(tables, "schema_tables.go", "maxIndexesPerTable") + " indexes a table and " + n(tables, "schema_tables.go", "maxIndexColumns") + " columns an index",
 		"at most " + n(contentTypes, "schema_contenttypes.go", "maxPluginContentTypes") + " content types of at most " +
 			n(contentTypes, "schema_contenttypes.go", "maxPluginContentTypeFields") + " fields each, and " +
@@ -101,6 +103,11 @@ func TestTheManifestRulesTheDocsNameAreCores(t *testing.T) {
 		{"as is switching on a reinstall over the tables an earlier install left (the install itself succeeds; its first enable is refused)",
 			"plugin/datastore.go", "if err := refusePrimaryKeyChange(ctx, conn, slug, t); err != nil {"},
 		{"Core refuses one it answers on itself", "plugin/schema_manifest.go", `" is reserved by Core"`},
+		// form_action (Core #1142): a gateway's only, and a new origin in an update is the owner's to approve again.
+		{"`form_action` without `payment_gateway` is refused", "plugin/schema_manifest.go",
+			"if len(m.FormAction) > 0 && !contains(m.Capabilities, CapPaymentGateway) {"},
+		{"An update that adds an origin waits for the owner to approve it", "plugin/schema_updateaccess.go",
+			"for _, o := range notIn(man.FormAction, old.FormAction) {"},
 		// The language rule: the refusal in Validate, and the whole-segment comparison it asks. Since core's
 		// c4e745bb1 (2026-09-29) Validate refuses through RoutePrefixReserved — the answer archtest holds to
 		// Core's router — so the claim is held to the call AND to that function counting a language's code, and

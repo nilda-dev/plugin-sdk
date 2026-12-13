@@ -8,6 +8,22 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.87.0 — unreleased (a gateway's form destinations, `form_action`)
+
+Additive. Core #1142 added a manifest field, `form_action`: the https origins a payment gateway's pages send the payer
+to by a `<form>` (its processor's hosted checkout). Core puts them in the `form-action` directive of the site's
+Content-Security-Policy while the gateway is switched on.
+
+Added:
+
+- `MaxManifestFormActionOrigins` (8, a count): how many origins `form_action` may list. `TestTheManifestBoundsAreCores`
+  holds it to Core's `maxFormActionOrigins`.
+- PLUGIN_SDK.md §5, "Where a gateway's pages send the payer (`form_action`)": what an origin may be (one plain
+  lower-case https origin; no port, path, query, user, space, quote, `;`, `,` or `*`; not an address, `localhost` or a
+  public suffix; no duplicates), that only a `payment_gateway` may declare it, and that an update adding an origin
+  waits for the owner's approval. The SDK has no manifest type of its own: Core and `nilda plugin check` validate it.
+- PAYMENTS.md §4 "The manifest": a pointer to that section for a gateway whose checkout is a form POST.
+
 ## v0.86.0 — 2026-12-12 (Core asks a plugin which media it shows)
 
 Additive. Core's where-used index reads Core's own records only, so a picture a plugin keeps by its Core media id —

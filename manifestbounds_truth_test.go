@@ -150,6 +150,7 @@ func manifestBounds() []manifestBound {
 			core: "maxProcessingTextLen"},
 
 		{name: "MaxManifestNetworkHosts", got: MaxManifestNetworkHosts, file: "plugin/schema_network.go", core: "maxNetworkHosts"},
+		{name: "MaxManifestFormActionOrigins", got: MaxManifestFormActionOrigins, file: "plugin/schema_formaction.go", core: "maxFormActionOrigins"},
 		{name: "MaxManifestContracts", got: MaxManifestContracts, file: "plugin/schema_services.go", core: "maxDeclaredContracts"},
 		{name: "MaxManifestRecommends", got: MaxManifestRecommends, file: "plugin/schema_setup.go", core: "maxRecommends"},
 		{name: "MaxManifestRecommendationWhyLen", got: MaxManifestRecommendationWhyLen, unit: unitRunes, file: "plugin/schema_setup.go",

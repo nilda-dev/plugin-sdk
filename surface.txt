@@ -504,6 +504,7 @@ const MaxManifestEmits
 const MaxManifestFieldTypes
 const MaxManifestFilterChoiceLen
 const MaxManifestFilterChoices
+const MaxManifestFormActionOrigins
 const MaxManifestFormFields
 const MaxManifestFormReplacements
 const MaxManifestFormSections

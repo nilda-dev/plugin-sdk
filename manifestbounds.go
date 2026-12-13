@@ -190,10 +190,13 @@ const (
 	// MaxManifestProcessingTextLen bounds a processing entry's what, recipient and retention, each: characters.
 	MaxManifestProcessingTextLen = 400
 
-	// What the plugin reaches and speaks (`network`, `provides`, `requires`, `uses`, `recommends`, `limits`).
+	// What the plugin reaches and speaks (`network`, `form_action`, `provides`, `requires`, `uses`, `recommends`, `limits`).
 
 	// MaxManifestNetworkHosts bounds network: a count.
 	MaxManifestNetworkHosts = 32
+	// MaxManifestFormActionOrigins bounds form_action, the https origins a payment gateway's pages send the payer to
+	// by a form: a count.
+	MaxManifestFormActionOrigins = 8
 	// MaxManifestContracts bounds provides, requires and uses, each: a count.
 	MaxManifestContracts = 16
 	// MaxManifestRecommends bounds recommends: a count.
