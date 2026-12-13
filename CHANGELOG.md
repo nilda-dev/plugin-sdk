@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.87.0 — unreleased (a gateway's form destinations, `form_action`; site import: an old site's forms — snapshot version 6)
+## v0.87.0 — 2026-12-13 (a gateway's form destinations, `form_action`; site import: an old site's forms — snapshot version 6)
 
 Additive. Core #1142 added a manifest field, `form_action`: the https origins a payment gateway's pages send the payer
 to by a `<form>` (its processor's hosted checkout). Core puts them in the `form-action` directive of the site's
