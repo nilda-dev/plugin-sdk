@@ -1,5 +1,5 @@
 // Package siteimport is the neutral description of a site that a reader plugin hands to Core and Core's importer writes:
-// the model every platform's reader produces, and the streaming JSON encoding Core's snapshot stores (snapshot version 5).
+// the model every platform's reader produces, and the streaming JSON encoding Core's snapshot stores (snapshot version 6).
 //
 // EXPERIMENTAL. The JSON shape follows Core's snapshot version, not this module's: a reader names the snapshot version of
 // every piece it sends and Core refuses one it cannot read. A change here is a change to what Core stores, so it is made
@@ -54,10 +54,13 @@ type Site struct {
 	Plugins     []string             `json:"plugins,omitempty"`   // detected: yoast | rankmath | seopress | aioseo | acf | redirection | srm (wording only)
 	// THE SITE'S CHROME (plan M2b card M2b-2, D-106): what the old site is dressed in besides its items. Each reader fills
 	// what its door can see; the chrome phases (phases.go) stage it for the one publish act.
-	Sidebars  []SourceSidebar `json:"sidebars,omitempty"`   // the active sidebars and their widgets (live only)
-	Blocks    []SourceBlock   `json:"blocks,omitempty"`     // wp_block: synced and unsynced patterns (both doors)
-	CustomCSS *SourceCSS      `json:"custom_css,omitempty"` // the newest custom_css post (file door only: the live door never follows the theme's link to the user's styles, V23)
-	Theme     *SourceTheme    `json:"theme,omitempty"`      // the block theme: its templates, parts and global styles
+	Sidebars []SourceSidebar `json:"sidebars,omitempty"` // the active sidebars and their widgets (live only)
+	Blocks   []SourceBlock   `json:"blocks,omitempty"`   // wp_block: synced and unsynced patterns (both doors)
+	// Forms are the old site's contact forms (snapshot version 6): what each form ASKS, never where it SENDS. Core writes each one as a
+	// form of this site's own, switched off until the owner looks at it.
+	Forms     []SourceForm `json:"forms,omitempty"`
+	CustomCSS *SourceCSS   `json:"custom_css,omitempty"` // the newest custom_css post (file door only: the live door never follows the theme's link to the user's styles, V23)
+	Theme     *SourceTheme `json:"theme,omitempty"`      // the block theme: its templates, parts and global styles
 	// THE SITE'S SHOP (milestone 3, PLAN-M3-execution §C.2): a WooCommerce catalogue as both doors read it, each thing one
 	// allow-listed record (shoprecords.go). nil when the site has no shop, or a door did not read it.
 	Shop *SourceShop `json:"shop,omitempty"`
@@ -133,13 +136,18 @@ type MediaItem struct {
 	SourceID string `json:"source_id,omitempty"` // siteKey+"#media:"+id; "" when the source has no id
 	URL      string `json:"url"`                 // the original file (REST source_url / WXR attachment_url)
 	Alt      string `json:"alt,omitempty"`
-	// Caption is what the source showed under the file. Nilda's library keeps none, so it is named as left behind
-	// (ncCaption) rather than carried.
-	Caption  string   `json:"caption,omitempty"`
-	Title    string   `json:"title,omitempty"`
-	MimeType string   `json:"mime_type,omitempty"` // as the source declares it; the media service decides from the bytes
-	Size     int64    `json:"size,omitempty"`      // bytes, when the source says (REST media_details.filesize); 0 = unknown
-	Sizes    []string `json:"sizes,omitempty"`     // resized copies' URLs, when the source lists them (a live read)
+	// Caption is what the source showed under the file, and Title the file's own name for it (a WordPress attachment's post_excerpt
+	// and post_title). Whether Core's library keeps them is Core's: a Core that keeps none names them as left behind.
+	Caption string `json:"caption,omitempty"`
+	Title   string `json:"title,omitempty"`
+	// Description is the file's own longer text (a WordPress attachment's post_content), plain text (snapshot version 6).
+	Description string `json:"description,omitempty"`
+	// ParentSourceID is the item the source says the file was uploaded to — attached to — (a WordPress attachment's post_parent, as
+	// siteKey+"#"+post id); "" when the file is attached to nothing (snapshot version 6).
+	ParentSourceID string   `json:"parent_source_id,omitempty"`
+	MimeType       string   `json:"mime_type,omitempty"` // as the source declares it; the media service decides from the bytes
+	Size           int64    `json:"size,omitempty"`      // bytes, when the source says (REST media_details.filesize); 0 = unknown
+	Sizes          []string `json:"sizes,omitempty"`     // resized copies' URLs, when the source lists them (a live read)
 	// Private says the file is a shop product's DOWNLOAD (milestone 3): it is copied into the library born private, never
 	// served to the public, and handed to the shop by id (§C.1 resolved.downloads).
 	Private bool `json:"private,omitempty"`
@@ -497,11 +505,54 @@ type StructureChange struct {
 // Comment is one imported discussion entry. SourceID/ParentSourceID are the SOURCE's ids, remapped to
 // Nilda ids at insert time so reply threading survives the move.
 type Comment struct {
-	SourceID       string     `json:"source_id"`
-	ParentSourceID string     `json:"parent_source_id,omitempty"` // "" or "0" = top level
-	AuthorName     string     `json:"author_name,omitempty"`
-	AuthorEmail    string     `json:"author_email,omitempty"`
-	Body           string     `json:"body"`
-	Approved       bool       `json:"approved"`
-	CreatedAt      *time.Time `json:"created_at,omitempty"`
+	SourceID       string `json:"source_id"`
+	ParentSourceID string `json:"parent_source_id,omitempty"` // "" or "0" = top level
+	AuthorName     string `json:"author_name,omitempty"`
+	AuthorEmail    string `json:"author_email,omitempty"`
+	// AuthorURL is the website the commenter gave (WXR comment_author_url), as the source gives it; "" when none (snapshot version 6).
+	// Core keeps it only when it is an http(s) address, and never shows it as a link a search engine follows.
+	AuthorURL string     `json:"author_url,omitempty"`
+	Body      string     `json:"body"`
+	Approved  bool       `json:"approved"`
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+}
+
+// SourceForm is one contact form of the old site (snapshot version 6): what the form ASKS a visitor and what it says once they have
+// sent it. Where the form SENT its messages is never part of it — no address, no mail template, no header: a form brought into a site
+// must not send that site's visitors' messages to an address the owner did not choose here. RecipientDomain is the one trace of it,
+// the domain alone, so the report can tell the owner where the old form used to send ("***@example.com").
+type SourceForm struct {
+	SourceID string `json:"source_id"` // siteKey+"#"+post id of the form (a wpcf7_contact_form post): the id its shortcode names
+	// Hash is the other name the form's shortcode may use: Contact Form 7 (5.8 and later) writes [contact-form-7 id="1a2b3c4"], the
+	// first seven hex digits of the form's _hash. "" when the source keeps none.
+	Hash   string `json:"hash,omitempty"`
+	Origin string `json:"origin"` // cf7
+	Title  string `json:"title"`
+	// Fields are the form's questions, in the order the form shows them. A tag of a kind Nilda has no field for (a file upload, a
+	// quiz, a captcha) is left out and named as not carried, with how many (NotCarried, reason nc_form_tag).
+	Fields []SourceFormField `json:"fields"`
+	// ConsentField is the Name of the field that is the form's consent box (Contact Form 7's [acceptance]); "" when it has none. That
+	// field's Type is "consent" and its Label is the text the visitor agrees to.
+	ConsentField   string `json:"consent_field,omitempty"`
+	SubmitLabel    string `json:"submit_label,omitempty"`    // the words on the send button
+	SuccessMessage string `json:"success_message,omitempty"` // what the form says once a message is sent (CF7 _messages mail_sent_ok)
+	// RecipientDomain is the domain of the address the old form sent to (CF7 _mail recipient), lower case, for the report ONLY; ""
+	// when the recipient was a placeholder ([_site_admin_email]) or not an address.
+	RecipientDomain string `json:"recipient_domain,omitempty"`
+}
+
+// SourceFormField is one question of a form.
+type SourceFormField struct {
+	// Type is the neutral kind: text | email | tel | url | number | date | textarea | select | checkbox | radio | consent.
+	Type     string `json:"type"`
+	Name     string `json:"name"`            // the source's own field name (CF7 "your-name")
+	Label    string `json:"label,omitempty"` // the words the form shows with it (the surrounding <label>); "" when it shows none
+	Required bool   `json:"required,omitempty"`
+	// Choices are a select's, checkbox group's or radio group's choices in order, each as it SHOWS: a pipe's label part
+	// ("Sales|sales@corp.example" is "Sales"), never an address — the part after the bar is where the old form sent, and Core
+	// leaves out any choice that is still an address.
+	Choices  []string `json:"choices,omitempty"`
+	Multiple bool     `json:"multiple,omitempty"`
+	// Placeholder is the grey text shown in an empty field (CF7 placeholder "…"); "" when none.
+	Placeholder string `json:"placeholder,omitempty"`
 }

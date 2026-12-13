@@ -84,21 +84,29 @@ func TestAPieceOfARealSiteIsAValidAnswerToNext(t *testing.T) {
 }
 
 // The snapshot version is part of the contract: Core compares it for equality, so a reader that sends a different number is refused
-// as a whole. Version 5 added an author's bio and link (siteimport.Author); the number moves with the model, never alone.
-func TestTheSnapshotVersionIsFiveAndTheModelHasWhatFiveAdded(t *testing.T) {
-	if SiteReaderSnapshotVersion != 5 {
-		t.Fatalf("SiteReaderSnapshotVersion = %d, want 5 (bio and link on an author)", SiteReaderSnapshotVersion)
+// as a whole. Version 5 added an author's bio and link (siteimport.Author); version 6 a site's forms, a media file's description and
+// parent, and a commenter's website. The number moves with the model, never alone.
+func TestTheSnapshotVersionIsSixAndTheModelHasWhatFiveAndSixAdded(t *testing.T) {
+	if SiteReaderSnapshotVersion != 6 {
+		t.Fatalf("SiteReaderSnapshotVersion = %d, want 6 (forms, a media file's description and parent, a commenter's website)", SiteReaderSnapshotVersion)
 	}
-	author := reflect.TypeOf(siteimport.Author{})
-	for _, name := range []string{"Bio", "Link"} {
-		f, ok := author.FieldByName(name)
-		if !ok || f.Type.Kind() != reflect.String || !strings.HasSuffix(f.Tag.Get("json"), ",omitempty") {
-			t.Errorf("siteimport.Author.%s is missing, not a string or not omitempty: version 4 bytes must not change (%v)", name, f)
+	optional := func(typ reflect.Type, name string, kind reflect.Kind) {
+		t.Helper()
+		f, ok := typ.FieldByName(name)
+		if !ok || f.Type.Kind() != kind || !strings.HasSuffix(f.Tag.Get("json"), ",omitempty") {
+			t.Errorf("siteimport.%s.%s is missing, not a %v or not omitempty: an older version's bytes must not change (%v)", typ.Name(), name, kind, f)
 		}
 	}
+	author := reflect.TypeOf(siteimport.Author{})
+	optional(author, "Bio", reflect.String)
+	optional(author, "Link", reflect.String)
 	if _, ok := author.FieldByName("Slug"); ok {
 		t.Error("siteimport.Author has a Slug: a guest author has no slug, so a slug would be a field nothing reads")
 	}
+	optional(reflect.TypeOf(siteimport.Site{}), "Forms", reflect.Slice)
+	optional(reflect.TypeOf(siteimport.MediaItem{}), "Description", reflect.String)
+	optional(reflect.TypeOf(siteimport.MediaItem{}), "ParentSourceID", reflect.String)
+	optional(reflect.TypeOf(siteimport.Comment{}), "AuthorURL", reflect.String)
 }
 
 // The contract's own description names the snapshot version: a number written into prose goes stale when the constant moves (it said 4
