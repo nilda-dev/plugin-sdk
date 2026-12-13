@@ -887,6 +887,7 @@ locale code) is not here — the pattern is the rule, and `nilda plugin check` s
 | `MaxManifestProcessing` | 16 | processing |
 | `MaxManifestProcessingTextLen` | 400 characters | a processing entry's what, recipient and retention, each |
 | `MaxManifestNetworkHosts` | 32 | network |
+| `MaxManifestFormActionOrigins` | 8 | form_action |
 | `MaxManifestContracts` | 16 | provides, requires and uses, each |
 | `MaxManifestRecommends` | 8 | recommends |
 | `MaxManifestRecommendationWhyLen` | 200 characters | a recommendation's why |
@@ -3016,6 +3017,36 @@ disputes may carry another's money.
 
 `nildatest.Payments` is Core's side in memory, `nildatest.StubGateway` a gateway to test a consumer with, and
 `nildatest.Webhook` delivers a request the way Core's proxy delivers a webhook — PAYMENTS.md shows each.
+
+### Where a gateway's pages send the payer (`form_action`)
+
+A gateway whose processor takes the payer to its hosted checkout by a `<form>` POST, rather than a link, declares that
+page's origin (Core from #1142):
+
+```json
+"capabilities": ["payment_gateway"],
+"form_action": ["https://checkout.example.com"]
+```
+
+Core writes each origin into the `form-action` directive of the Content-Security-Policy on the site's pages while the
+gateway is switched on, so a site with no such gateway lets a form post nowhere but itself. It is not `network`:
+`network` is where your plugin's own process may call, `form_action` where a visitor's browser may be sent, and the
+two are usually different hosts (an API host and a checkout page).
+
+`form_action` lists at most 8 https origins (`MaxManifestFormActionOrigins`), and each must be exactly one plain origin
+as a browser compares it, or the manifest is refused at install, at load and by `nilda plugin check`:
+
+- `https://` and a host, nothing else: no port, no path (not even `/`), no query, fragment or user;
+- the host in lower case and in the form a browser sends it (punycode, `xn--…`, for an international name), with only
+  `a`–`z`, `0`–`9`, `.` and `-`;
+- no space, quote, `;`, `,`, `*` or backslash — nothing that could add a second source or a keyword to the directive;
+- a public name under a registered domain: not an IP address in any spelling, not `localhost`, not a single label or
+  a reserved suffix such as `.local`, and not a public suffix itself (`https://co.uk`, where anyone registers a name);
+- no origin twice.
+
+`form_action` without `payment_gateway` is refused. An update that adds an origin waits for the owner to approve it,
+like a new capability or network host: it is a new place a visitor's form may be sent from every page, and the owner
+sees an international host in its Unicode form beside the punycode. An origin an update drops needs no approval.
 
 ### Keeping a secret (`secrets`)
 
