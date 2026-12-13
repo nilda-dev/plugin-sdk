@@ -222,6 +222,11 @@ is in it, and its tests show how each piece is tested with nothing running.
   thing that makes a webhook genuine.
 - `network`: the processor's API host, or every call to it is refused by Core's egress proxy. Make the calls
   with `nilda.HTTPClient`, which carries the plugin's identity to that proxy.
+- `form_action` (Core #1142): when your pages send the payer to the processor's hosted checkout by a `<form>` POST
+  rather than a redirect, declare that page's origin, e.g. `["https://checkout.example.com"]`, or the site's
+  Content-Security-Policy stops the form. It is not `network`: that host is your process's, this one the payer's
+  browser's. What an origin may be, and the owner's approval when an update adds one, are in PLUGIN_SDK.md §5,
+  ["Where a gateway's pages send the payer (`form_action`)"](PLUGIN_SDK.md#where-a-gateways-pages-send-the-payer-form_action).
 - `admin_page` with `secret: true` fields: the owner types the keys; Core stores them encrypted, shows them
   masked, and hands them to the plugin at `Init`. Saving them restarts the plugin.
 

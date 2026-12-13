@@ -22,6 +22,7 @@ Added:
   lower-case https origin; no port, path, query, user, space, quote, `;`, `,` or `*`; not an address, `localhost` or a
   public suffix; no duplicates), that only a `payment_gateway` may declare it, and that an update adding an origin
   waits for the owner's approval. The SDK has no manifest type of its own: Core and `nilda plugin check` validate it.
+- PAYMENTS.md §4 "The manifest": a pointer to that section for a gateway whose checkout is a form POST.
 
 ## v0.86.0 — 2026-12-12 (Core asks a plugin which media it shows)
 
