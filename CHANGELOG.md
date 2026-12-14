@@ -8,6 +8,30 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.88.0 — unreleased (the typed shapes carry every field Core sends)
+
+Additive. The typed structs of Core's resources carried only the fields someone had copied, so a field Core added was
+dropped without a word. `TestTheTypedShapesCarryEverythingCoreSends` (it replaces the site-audit-only
+`TestTheSiteAuditShapesCarryEverythingCoreSends`) now holds every typed shape to every field Core's struct writes — or,
+for an input, reads — with a short reasoned list of what is deliberately left out and a pending list that may only shrink.
+
+Added:
+
+- `User`: `UpdatedAt`, `Roles` (sent only where Core's admin list sends them), `AvatarMediaID`, and the author profile
+  — `Bio`, `AuthorSlug`, `ProfilePublic`, `JobTitle`, `Location`, `Pronouns`, `Website`.
+- `Term.ImageMediaID`; `NewTerm.ImageMediaID` and `NewTerm.Meta`.
+- `MenuItem`: `Badge`, `Icon`, `IconActive`, `CSSClass`, `Locale`; `NewMenuItem` the same, and `LabelOverride`.
+- `HoldingPage.FrontPage`: the page `/` serves, which a plugin looking for its widget's own page should pass over.
+- `MediaItem`: `Tags`, `FolderID`, `FocalX`, `FocalY`, `SrcSet`, `Blurhash`, `DominantColor`, `SourceWidth`,
+  `SourceHeight`, `SourceSize`, `Placeholder`, `DownloadOnly`, and the file's own words `Title`, `Caption` and
+  `Description` (Core migration 0456).
+- `MediaItem.Parent`, a new `MediaParent` (`ID`, `Title`, `Restricted`, `Trashed`): the content item the file was
+  uploaded to, nil for none. Held to Core's `media.Parent` in both directions.
+
+Not yet carried (pending, each a nested shape needing its own type): `MenuItem`/`NewMenuItem` `mega` and `visibility`;
+`MediaItem` `derivatives`, `credit`, `ai_generated`. Left out on purpose: `User` `social_links`, which Core sends as
+base64.
+
 ## v0.87.0 — 2026-12-13 (a gateway's form destinations, `form_action`; site import: an old site's forms — snapshot version 6)
 
 Additive. Core #1142 added a manifest field, `form_action`: the https origins a payment gateway's pages send the payer
