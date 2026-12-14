@@ -3752,7 +3752,7 @@ JSON. Each answers Core's `{"data": …}` unwrapped into structs carrying only f
 | `ContentTerms(ctx, contentType, id)` → `map[string][]nilda.Term` by taxonomy key | `GET /content/{type}/{id}/terms` | `taxonomy.read` |
 | `SetContentTerms(ctx, contentType, id, taxonomy, termIDs)` | `PUT /content/{type}/{id}/terms` | `taxonomy.write` |
 | `TaxonomyTerms(ctx, taxonomy, nilda.Paging{Limit, Offset})` → `[]nilda.Term` by name | `GET /taxonomies/{key}/terms` | `taxonomy.read` |
-| `CreateTerm(ctx, taxonomy, nilda.NewTerm{Name, Slug, ParentID, Description})` → `nilda.Term` | `POST /taxonomies/{key}/terms` | `taxonomy.write` |
+| `CreateTerm(ctx, taxonomy, nilda.NewTerm{Name, Slug, ParentID, Description, …})` → `nilda.Term` | `POST /taxonomies/{key}/terms` | `taxonomy.write` |
 | `TermContent(ctx, termID, nilda.TermContentQuery{Limit, Offset, IncludeChildren})` → `[]nilda.ContentRef`, total | `GET /terms/{id}/content` | `taxonomy.read` — published items only |
 | `TermContents(ctx, termIDs, nilda.TermContentQuery{…})` → `map[string]nilda.TermContentPage` (`Total`, `Items`) by term id — each term's page, in one call per 100 ids | `GET /terms/content?ids=` | `taxonomy.read` — published items only; an unknown term is absent |
 | `Menus(ctx)` → `[]nilda.Menu`; `Menu(ctx, id)` → `nilda.MenuTree` (`Menu`, `Items []nilda.MenuItem`, nested) | `GET /menus`, `GET /menus/{id}` | `menus.read` |
@@ -3789,6 +3789,17 @@ page, whose working version holds it until it is published. Pass the answer's `L
 
 **An account's status** is `nilda.UserStatusActive`, `UserStatusPending`, `UserStatusSuspended` or `UserStatusBanned`;
 `EmailVerifiedAt` is nil until the account confirmed its address.
+
+**Every field Core sends is carried.** A typed struct holds each field Core's handler writes, not a chosen few:
+`TestTheTypedShapesCarryEverythingCoreSends` fails when Core adds one the SDK does not read. So `nilda.User` carries the
+author profile (`Bio`, `AuthorSlug`, `ProfilePublic`, `JobTitle`, `Location`, `Pronouns`, `Website`) and
+`AvatarMediaID`; `nilda.Term` and `NewTerm` an `ImageMediaID` (and `NewTerm` its `Meta`); `nilda.MenuItem` and
+`NewMenuItem` a `Badge`, `Icon`, `IconActive`, `CSSClass` and `Locale` (and `NewMenuItem` `LabelOverride`);
+`nilda.HoldingPage` `FrontPage` — pass over the home when you look for your widget's own page; and `nilda.MediaItem`
+its `Tags`, folder, focal point, `SrcSet`, `Blurhash`, `DominantColor`, the upload's size before Core's cap, and the
+`Placeholder` and `DownloadOnly` flags. Not yet carried, each a nested shape of Core's that needs its own type: a menu
+entry's `mega` panel and `visibility` rules, and a media item's `derivatives`, `credit` and `ai_generated` record. A
+user's `social_links` is left out on purpose: Core sends it as base64.
 
 **A media file.** `MediaFile` reads the item, then the original bytes through the API's own file route
 (`GET /media/{id}/file`) with your token. What it answers is a `nilda.MediaBytes`: the open bytes (read, then `Close`),

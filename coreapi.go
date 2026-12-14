@@ -36,6 +36,21 @@ type User struct {
 	Language  string    `json:"language"`
 	Timezone  string    `json:"timezone"`
 	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	// Roles are the role names the account holds. Core sends them only where its own admin list does; elsewhere nil.
+	Roles []string `json:"roles,omitempty"`
+	// AvatarMediaID is the media item of the account's picture; "" for none.
+	AvatarMediaID string `json:"avatar_media_id"`
+	// The author profile: what the site may show of this person on an author page. Each is "" when not filled in.
+	// ProfilePublic is whether the account chose to have that page at all; a plugin showing these elsewhere should
+	// honour it the same way.
+	Bio           string `json:"bio"`
+	AuthorSlug    string `json:"author_slug"`
+	ProfilePublic bool   `json:"profile_public"`
+	JobTitle      string `json:"job_title"`
+	Location      string `json:"location"`
+	Pronouns      string `json:"pronouns"`
+	Website       string `json:"website"`
 }
 
 // An account's status (Core's users_status_check).
@@ -195,16 +210,21 @@ type Term struct {
 	// ParentID is the term above it in a hierarchical taxonomy; "" at the top.
 	ParentID    string `json:"parent_id,omitempty"`
 	Description string `json:"description,omitempty"`
+	// ImageMediaID is the media item the term's archive shows; "" for none.
+	ImageMediaID string `json:"image_media_id,omitempty"`
 	// Count is how many items carry it.
 	Count int `json:"count"`
 }
 
 // NewTerm is a term to create. Slug is derived from Name when empty, and made unique within the taxonomy by Core.
 type NewTerm struct {
-	Name        string `json:"name"`
-	Slug        string `json:"slug,omitempty"`
-	ParentID    string `json:"parent_id,omitempty"`
-	Description string `json:"description,omitempty"`
+	Name         string `json:"name"`
+	Slug         string `json:"slug,omitempty"`
+	ParentID     string `json:"parent_id,omitempty"`
+	Description  string `json:"description,omitempty"`
+	ImageMediaID string `json:"image_media_id,omitempty"`
+	// Meta is the term's own key/value data, each value stored as its JSON.
+	Meta map[string]any `json:"meta,omitempty"`
 }
 
 // Paging is one page of a list: Limit at most 100 (0 is Core's default of 20), Offset at most 10,000.
@@ -406,6 +426,11 @@ type MenuItem struct {
 	Type        string `json:"type"`
 	Label       string `json:"label"`
 	Description string `json:"description,omitempty"`
+	// Badge is the short word beside the label ("New"); Icon a name from Core's icon catalogue drawn before it, and
+	// IconActive the one drawn while the entry's panel is open ("" keeps Icon). A name the catalogue lacks draws nothing.
+	Badge      string `json:"badge,omitempty"`
+	Icon       string `json:"icon,omitempty"`
+	IconActive string `json:"icon_active,omitempty"`
 	// URL is the address the entry links to — for a content or term entry, the one Core derived from it.
 	URL       string `json:"url"`
 	ContentID string `json:"content_id,omitempty"`
@@ -414,9 +439,12 @@ type MenuItem struct {
 	Position  int    `json:"position"`
 	OpenNew   bool   `json:"open_new,omitempty"`
 	// Broken is an entry the site does not draw (its page gone or unpublished); BrokenReason says which.
-	Broken       bool       `json:"broken,omitempty"`
-	BrokenReason string     `json:"broken_reason,omitempty"`
-	Children     []MenuItem `json:"children"`
+	Broken       bool   `json:"broken,omitempty"`
+	BrokenReason string `json:"broken_reason,omitempty"`
+	// CSSClass is added to the entry's element; Locale, when set, shows the entry only in that language.
+	CSSClass string     `json:"css_class,omitempty"`
+	Locale   string     `json:"locale,omitempty"`
+	Children []MenuItem `json:"children"`
 }
 
 // MenuTree is a menu with its entries, nested.
@@ -436,6 +464,13 @@ type NewMenuItem struct {
 	ParentID    string `json:"parent_id,omitempty"`
 	Description string `json:"description,omitempty"`
 	OpenNew     bool   `json:"open_new,omitempty"`
+	Badge       string `json:"badge,omitempty"`
+	Icon        string `json:"icon,omitempty"`
+	IconActive  string `json:"icon_active,omitempty"`
+	// LabelOverride keeps Label on a content or term entry, which otherwise follows its target's title.
+	LabelOverride bool   `json:"label_override,omitempty"`
+	CSSClass      string `json:"css_class,omitempty"`
+	Locale        string `json:"locale,omitempty"`
 }
 
 // Menus lists the site's menus — GET /menus, `menus.read`.
@@ -491,6 +526,9 @@ type HoldingPage struct {
 	Slug string `json:"slug"`
 	// Status is "published" or "draft"; the published come first.
 	Status string `json:"status"`
+	// FrontPage is true for the page `/` serves. A home that shows a widget is still the home: a plugin looking for
+	// the page its widget lives on (the shop's products page) should pass it over.
+	FrontPage bool `json:"front_page,omitempty"`
 }
 
 // LayoutWrite is Core's answer to a layout write: where it went, and the page's stamp after it.
@@ -582,6 +620,27 @@ type MediaItem struct {
 	// SetMediaPrivate.
 	Private   bool      `json:"private"`
 	CreatedAt time.Time `json:"created_at"`
+	Tags      []string  `json:"tags"`
+	// FolderID is the library folder the file is filed in; "" for none.
+	FolderID string `json:"folder_id,omitempty"`
+	// FocalX and FocalY are the point a crop keeps, each 0–1 across and down the picture.
+	FocalX float64 `json:"focal_x"`
+	FocalY float64 `json:"focal_y"`
+	// SrcSet is the srcset attribute value per format ("webp", "avif", …); a private item has none.
+	SrcSet map[string]string `json:"srcset,omitempty"`
+	// Blurhash and DominantColor (#rrggbb) are what a page draws while the picture loads.
+	Blurhash      string `json:"blurhash,omitempty"`
+	DominantColor string `json:"dominant_color,omitempty"`
+	// SourceWidth, SourceHeight and SourceSize are the upload's, when Core's upload cap made the stored file
+	// smaller; 0 for a file stored as it came.
+	SourceWidth  int   `json:"source_width,omitempty"`
+	SourceHeight int   `json:"source_height,omitempty"`
+	SourceSize   int64 `json:"source_size_bytes,omitempty"`
+	// Placeholder is a file nobody chose: a design's stand-in picture, waiting for the owner's own.
+	Placeholder bool `json:"placeholder,omitempty"`
+	// DownloadOnly is a file a page must never draw (HTML, an archive, an office file): Core serves it only as a
+	// download, with no derivatives.
+	DownloadOnly bool `json:"download_only,omitempty"`
 }
 
 // Media reads one media item — GET /media/{id}, `media.read`.

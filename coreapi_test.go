@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -630,24 +631,108 @@ func TestTheTypedShapesAreCores(t *testing.T) {
 	}
 }
 
-// The other direction, for the site-audit snapshot: every json name Core's struct writes is one the SDK's type reads,
-// so a field Core adds is not silently dropped on the plugin's side. The guard above only proves the SDK reads
-// nothing Core does not send, which let Core's page_where (where on the page a broken link sits) go unread.
-func TestTheSiteAuditShapesCarryEverythingCoreSends(t *testing.T) {
+// The other direction: every json name Core's struct writes (or, for an input, reads) is one the SDK's type carries,
+// so a field Core adds is not silently dropped on the plugin's side. TestTheTypedShapesAreCores only proves the SDK
+// reads nothing Core does not send, which let Core's page_where go unread and, before this guard covered every shape,
+// a user's profile, a term's image, a menu entry's icon and badge, and a media item's tags, focal point and
+// placeholder flag. A name Core sends that the SDK leaves out on purpose is in notCarried, with the reason; a gap not
+// yet closed is in pendingShapeFields, which may only shrink.
+func TestTheTypedShapesCarryEverythingCoreSends(t *testing.T) {
 	audit := coreSource(t, "internal", "siteauditapi", "siteaudit.go")
-	where := "core siteauditapi/siteaudit.go"
-	for _, c := range []struct {
-		core string
+	stable := coreSource(t, "internal", "api", "stable", "contract.go")
+	taxSvc := coreSource(t, "internal", "taxonomy", "service.go")
+	menuSvc := coreSource(t, "internal", "menu", "service.go")
+	plugLayout := coreSource(t, "internal", "pagebuilder", "pluginlayout.go")
+	mediaSvc := coreSource(t, "internal", "media", "service.go")
+	resources := coreSource(t, "internal", "api", "rest", "resources_core.go")
+	crud := coreSource(t, "internal", "api", "rest", "crud.go")
+	sa := func(name string) string { return coreStruct(t, audit, name, "core siteauditapi/siteaudit.go") }
+	tagged := regexp.MustCompile("json:\"([a-zA-Z0-9_]+)")
+	// A struct's names are its json tags; an answer built in the handler is the keys of its gin.H and data[...].
+	built := regexp.MustCompile(`"([a-z_]+)": |data\["([a-z_]+)"\] =`)
+	type shape struct {
+		core string // the struct's source, or the handler's body
 		ours any
-	}{
-		{"Run", SiteAuditRun{}}, {"Snapshot", SiteAuditSnapshot{}}, {"Site", SiteAuditSite{}},
-		{"Pages", SiteAuditPages{}}, {"Page", SiteAuditPage{}}, {"Section", SiteAuditSection{}},
-		{"Finding", SiteAuditFinding{}},
-	} {
-		ours := strings.Join(jsonNames(c.ours), ",")
-		for _, m := range regexp.MustCompile("json:\"([a-z0-9_]+)").FindAllStringSubmatch(coreStruct(t, audit, c.core, where), -1) {
-			if !strings.Contains(","+ours+",", ","+m[1]+",") {
-				t.Errorf("Core's site-audit %s sends %q, which the SDK's %T does not read", c.core, m[1], c.ours)
+	}
+	shapes := []shape{
+		{sa("Run"), SiteAuditRun{}}, {sa("Snapshot"), SiteAuditSnapshot{}}, {sa("Site"), SiteAuditSite{}},
+		{sa("Pages"), SiteAuditPages{}}, {sa("Page"), SiteAuditPage{}}, {sa("Section"), SiteAuditSection{}},
+		{sa("Finding"), SiteAuditFinding{}},
+		{coreStruct(t, coreSource(t, "internal", "user", "public.go"), "PublicUser", "core user/public.go"), User{}},
+		{coreStruct(t, stable, "Site", "core stable/contract.go"), Site{}},
+		{coreStruct(t, stable, "Page", "core stable/contract.go"), PublishedPage{}},
+		{coreStruct(t, stable, "HeadMeta", "core stable/contract.go"), HeadMeta{}},
+		{coreStruct(t, coreSource(t, "internal", "api", "stable", "discovery.go"), "Crumb", "core stable/discovery.go"), Crumb{}},
+		{coreStruct(t, taxSvc, "Term", "core taxonomy/service.go"), Term{}},
+		{coreStruct(t, taxSvc, "TermInput", "core taxonomy/service.go"), NewTerm{}},
+		{coreStruct(t, taxSvc, "ContentRef", "core taxonomy/service.go"), ContentRef{}},
+		{coreStruct(t, coreSource(t, "internal", "taxonomy", "query.go"), "TermContent", "core taxonomy/query.go"),
+			TermContentPage{}},
+		{coreStruct(t, menuSvc, "Menu", "core menu/service.go"), Menu{}},
+		{coreStruct(t, menuSvc, "MenuItem", "core menu/service.go"), MenuItem{}},
+		{coreStruct(t, menuSvc, "MenuItemInput", "core menu/service.go"), NewMenuItem{}},
+		{coreStruct(t, plugLayout, "WidgetHolder", "core pagebuilder/pluginlayout.go"), HoldingPage{}},
+		{coreStruct(t, plugLayout, "LayoutWrite", "core pagebuilder/pluginlayout.go"), LayoutWrite{}},
+		{coreStruct(t, mediaSvc, "Media", "core media/service.go"), MediaItem{}},
+		{upTo(t, from(t, resources, "func (s *Server) getMenu(", "rest/resources_core.go"), "\n}",
+			"rest/resources_core.go getMenu"), MenuTree{}},
+		{upTo(t, from(t, crud, "func (s *Server) publishContent(", "rest/crud.go"), "\n}", "rest/crud.go publishContent"),
+			PublishResult{}},
+	}
+	// Left out on purpose. Each reason is why a plugin is better off without the field than with it.
+	notCarried := map[string]string{
+		"User.social_links": "Core's column is raw JSON held as []byte, which encoding/json writes as base64 — a string " +
+			"no plugin can read as links; carry it once Core sends it as JSON",
+	}
+	// Not yet carried: each is a nested shape of Core's own that needs its own SDK type and its own guard. This list
+	// may only shrink — an entry the SDK now carries fails below until it is taken off.
+	pendingShapeFields := map[string]string{
+		"MenuItem.mega":          "Core's MegaConfig (a panel's columns and featured content) needs a typed mirror",
+		"MenuItem.visibility":    "Core's Visibility (who and where an entry shows) needs a typed mirror",
+		"NewMenuItem.mega":       "as MenuItem.mega: an entry added through the SDK has no panel",
+		"NewMenuItem.visibility": "as MenuItem.visibility: an entry added through the SDK shows to everyone",
+		"MediaItem.derivatives":  "Core's Derivative (each resized variant's width, format and url) needs a typed mirror",
+		"MediaItem.credit":       "Core's Credit (a sample photo's author and provider) needs a typed mirror",
+		"MediaItem.ai_generated": "Core's aiprovenance.Record (which capability drew it, and when) needs a typed mirror",
+	}
+	const pendingAtMost = 7 // lower it with the list; never raise it
+	if len(pendingShapeFields) > pendingAtMost {
+		t.Errorf("pendingShapeFields has %d entries; it may only shrink (at most %d)", len(pendingShapeFields), pendingAtMost)
+	}
+	seen := map[string]bool{}
+	for _, s := range shapes {
+		ours := "," + strings.Join(jsonNames(s.ours), ",") + ","
+		typ := strings.TrimPrefix(fmt.Sprintf("%T", s.ours), "nilda.")
+		var names []string
+		for _, m := range tagged.FindAllStringSubmatch(s.core, -1) {
+			names = append(names, m[1])
+		}
+		if len(names) == 0 {
+			for _, m := range built.FindAllStringSubmatch(s.core, -1) {
+				names = append(names, m[1]+m[2])
+			}
+		}
+		if len(names) == 0 {
+			t.Errorf("found no json names in Core's source for %s — repoint the guard", typ)
+		}
+		for _, n := range names {
+			key := typ + "." + n
+			_, ignored := notCarried[key]
+			_, pending := pendingShapeFields[key]
+			carried := strings.Contains(ours, ","+n+",")
+			seen[key] = true
+			switch {
+			case carried && (ignored || pending):
+				t.Errorf("%s is carried now: take it off notCarried/pendingShapeFields", key)
+			case !carried && !ignored && !pending:
+				t.Errorf("Core sends %q, which the SDK's %s does not carry — add the field, or list it with a reason", n, typ)
+			}
+		}
+	}
+	for _, list := range []map[string]string{notCarried, pendingShapeFields} {
+		for key := range list {
+			if !seen[key] {
+				t.Errorf("%s is listed, but Core's shape no longer has it: take it off the list", key)
 			}
 		}
 	}

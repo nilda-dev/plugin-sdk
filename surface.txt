@@ -1678,6 +1678,7 @@ field HeadMeta.TwitterImage string json:twitter_image
 field HeadMeta.TwitterTitle string json:twitter_title
 field HeadlineMetric.Metric string json:metric
 field HeadlineMetric.Page string json:page
+field HoldingPage.FrontPage bool json:front_page
 field HoldingPage.ID string json:id
 field HoldingPage.Slug string json:slug
 field HoldingPage.Status string json:status
@@ -1805,14 +1806,26 @@ field MediaBytes.Disposition string
 field MediaBytes.Item MediaItem
 field MediaBytes.Size int64
 field MediaItem.Alt string json:alt_text
+field MediaItem.Blurhash string json:blurhash
 field MediaItem.CreatedAt time.Time json:created_at
+field MediaItem.DominantColor string json:dominant_color
+field MediaItem.DownloadOnly bool json:download_only
 field MediaItem.Filename string json:filename
+field MediaItem.FocalX float64 json:focal_x
+field MediaItem.FocalY float64 json:focal_y
+field MediaItem.FolderID string json:folder_id
 field MediaItem.Height *int json:height
 field MediaItem.ID string json:id
 field MediaItem.MimeType string json:mime_type
+field MediaItem.Placeholder bool json:placeholder
 field MediaItem.Private bool json:private
 field MediaItem.Size int64 json:size_bytes
+field MediaItem.SourceHeight int json:source_height
+field MediaItem.SourceSize int64 json:source_size_bytes
+field MediaItem.SourceWidth int json:source_width
+field MediaItem.SrcSet map[string]string json:srcset
 field MediaItem.Status string json:status
+field MediaItem.Tags []string json:tags
 field MediaItem.URL string json:url
 field MediaItem.Width *int json:width
 field MediaUsageRequest.MediaIDs []string json:media_ids
@@ -1825,13 +1838,18 @@ field MediaUse.Name string json:name
 field Menu.ID string json:id
 field Menu.Location string json:location
 field Menu.Name string json:name
+field MenuItem.Badge string json:badge
 field MenuItem.Broken bool json:broken
 field MenuItem.BrokenReason string json:broken_reason
+field MenuItem.CSSClass string json:css_class
 field MenuItem.Children []MenuItem json:children
 field MenuItem.ContentID string json:content_id
 field MenuItem.Description string json:description
 field MenuItem.ID string json:id
+field MenuItem.Icon string json:icon
+field MenuItem.IconActive string json:icon_active
 field MenuItem.Label string json:label
+field MenuItem.Locale string json:locale
 field MenuItem.OpenNew bool json:open_new
 field MenuItem.ParentID string json:parent_id
 field MenuItem.Position int json:position
@@ -1844,15 +1862,23 @@ field MobileRow.Badge string json:badge
 field MobileRow.Subtitle []string json:subtitle
 field MobileRow.Title string json:title
 field MobileRow.Trailing string json:trailing
+field NewMenuItem.Badge string json:badge
+field NewMenuItem.CSSClass string json:css_class
 field NewMenuItem.ContentID string json:content_id
 field NewMenuItem.Description string json:description
+field NewMenuItem.Icon string json:icon
+field NewMenuItem.IconActive string json:icon_active
 field NewMenuItem.Label string json:label
+field NewMenuItem.LabelOverride bool json:label_override
+field NewMenuItem.Locale string json:locale
 field NewMenuItem.OpenNew bool json:open_new
 field NewMenuItem.ParentID string json:parent_id
 field NewMenuItem.TermID string json:term_id
 field NewMenuItem.Type string json:type
 field NewMenuItem.URL string json:url
 field NewTerm.Description string json:description
+field NewTerm.ImageMediaID string json:image_media_id
+field NewTerm.Meta map[string]any json:meta
 field NewTerm.Name string json:name
 field NewTerm.ParentID string json:parent_id
 field NewTerm.Slug string json:slug
@@ -2995,6 +3021,7 @@ field TemplatedEmail.To string
 field Term.Count int json:count
 field Term.Description string json:description
 field Term.ID string json:id
+field Term.ImageMediaID string json:image_media_id
 field Term.Name string json:name
 field Term.ParentID string json:parent_id
 field Term.Slug string json:slug
@@ -3025,15 +3052,25 @@ field TrashRef.Kind string json:kind
 field UndoInput.RecordID string json:record_id
 field UndoTarget.ID string json:id
 field UndoTarget.Kind string json:kind
+field User.AuthorSlug string json:author_slug
+field User.AvatarMediaID string json:avatar_media_id
+field User.Bio string json:bio
 field User.CreatedAt time.Time json:created_at
 field User.DisplayName string json:display_name
 field User.Email string json:email
 field User.EmailVerifiedAt *time.Time json:email_verified_at
 field User.ID string json:id
+field User.JobTitle string json:job_title
 field User.Language string json:language
 field User.LastLoginAt *time.Time json:last_login_at
+field User.Location string json:location
+field User.ProfilePublic bool json:profile_public
+field User.Pronouns string json:pronouns
+field User.Roles []string json:roles
 field User.Status string json:status
 field User.Timezone string json:timezone
+field User.UpdatedAt time.Time json:updated_at
+field User.Website string json:website
 field UserQuery.Limit int
 field UserQuery.Offset int
 field UserQuery.Role string
