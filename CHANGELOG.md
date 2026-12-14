@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.88.0 — unreleased (the typed shapes carry every field Core sends)
+## v0.88.0 — 2026-12-14 (the typed shapes carry every field Core sends)
 
 Additive. The typed structs of Core's resources carried only the fields someone had copied, so a field Core added was
 dropped without a word. `TestTheTypedShapesCarryEverythingCoreSends` (it replaces the site-audit-only
