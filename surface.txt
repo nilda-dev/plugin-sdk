@@ -1807,7 +1807,9 @@ field MediaBytes.Item MediaItem
 field MediaBytes.Size int64
 field MediaItem.Alt string json:alt_text
 field MediaItem.Blurhash string json:blurhash
+field MediaItem.Caption string json:caption
 field MediaItem.CreatedAt time.Time json:created_at
+field MediaItem.Description string json:description
 field MediaItem.DominantColor string json:dominant_color
 field MediaItem.DownloadOnly bool json:download_only
 field MediaItem.Filename string json:filename
@@ -1817,6 +1819,7 @@ field MediaItem.FolderID string json:folder_id
 field MediaItem.Height *int json:height
 field MediaItem.ID string json:id
 field MediaItem.MimeType string json:mime_type
+field MediaItem.Parent *MediaParent json:parent
 field MediaItem.Placeholder bool json:placeholder
 field MediaItem.Private bool json:private
 field MediaItem.Size int64 json:size_bytes
@@ -1826,8 +1829,13 @@ field MediaItem.SourceWidth int json:source_width
 field MediaItem.SrcSet map[string]string json:srcset
 field MediaItem.Status string json:status
 field MediaItem.Tags []string json:tags
+field MediaItem.Title string json:title
 field MediaItem.URL string json:url
 field MediaItem.Width *int json:width
+field MediaParent.ID string json:id
+field MediaParent.Restricted bool json:restricted
+field MediaParent.Title string json:title
+field MediaParent.Trashed bool json:trashed
 field MediaUsageRequest.MediaIDs []string json:media_ids
 field MediaUsageResult.Uses []MediaUse json:uses
 field MediaUse.ID string json:id
@@ -3959,6 +3967,7 @@ type LookQuoteRefusal
 type LookQuoteRequest
 type MediaBytes
 type MediaItem
+type MediaParent
 type MediaUsageRequest
 type MediaUsageResult
 type MediaUse

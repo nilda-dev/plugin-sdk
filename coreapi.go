@@ -641,6 +641,22 @@ type MediaItem struct {
 	// DownloadOnly is a file a page must never draw (HTML, an archive, an office file): Core serves it only as a
 	// download, with no derivatives.
 	DownloadOnly bool `json:"download_only,omitempty"`
+	// Title, Caption and Description are the file's own words, plain text the owner edits beside the alt text ("" for
+	// none); an import brings them from the old site.
+	Title       string `json:"title"`
+	Caption     string `json:"caption"`
+	Description string `json:"description"`
+	// Parent is the content item the file was uploaded to; nil when it is attached to nothing.
+	Parent *MediaParent `json:"parent,omitempty"`
+}
+
+// MediaParent is the content item a media file was uploaded to (Core's media.Parent). Title is "" with Restricted true
+// where the caller may not read the item, and "" with Trashed true where the item is in the Trash.
+type MediaParent struct {
+	ID         string `json:"id"`
+	Title      string `json:"title"`
+	Restricted bool   `json:"restricted,omitempty"`
+	Trashed    bool   `json:"trashed,omitempty"`
 }
 
 // Media reads one media item — GET /media/{id}, `media.read`.

@@ -590,6 +590,8 @@ func TestTheTypedShapesAreCores(t *testing.T) {
 		{"HoldingPage", HoldingPage{}, coreStruct(t, plugLayout, "WidgetHolder", "core pagebuilder/pluginlayout.go")},
 		{"LayoutWrite", LayoutWrite{}, coreStruct(t, plugLayout, "LayoutWrite", "core pagebuilder/pluginlayout.go")},
 		{"MediaItem", MediaItem{}, coreStruct(t, mediaSvc, "Media", "core media/service.go")},
+		{"MediaParent", MediaParent{}, coreStruct(t, coreSource(t, "internal", "media", "words.go"), "Parent",
+			"core media/words.go")},
 		// The two answers built in the handler itself: the menu read and the publish.
 		{"MenuTree", MenuTree{}, upTo(t, from(t, resources, "func (s *Server) getMenu(", "rest/resources_core.go"), "\n}",
 			"rest/resources_core.go getMenu")},
@@ -674,6 +676,7 @@ func TestTheTypedShapesCarryEverythingCoreSends(t *testing.T) {
 		{coreStruct(t, plugLayout, "WidgetHolder", "core pagebuilder/pluginlayout.go"), HoldingPage{}},
 		{coreStruct(t, plugLayout, "LayoutWrite", "core pagebuilder/pluginlayout.go"), LayoutWrite{}},
 		{coreStruct(t, mediaSvc, "Media", "core media/service.go"), MediaItem{}},
+		{coreStruct(t, coreSource(t, "internal", "media", "words.go"), "Parent", "core media/words.go"), MediaParent{}},
 		{upTo(t, from(t, resources, "func (s *Server) getMenu(", "rest/resources_core.go"), "\n}",
 			"rest/resources_core.go getMenu"), MenuTree{}},
 		{upTo(t, from(t, crud, "func (s *Server) publishContent(", "rest/crud.go"), "\n}", "rest/crud.go publishContent"),

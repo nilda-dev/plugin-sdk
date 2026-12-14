@@ -23,7 +23,10 @@ Added:
 - `MenuItem`: `Badge`, `Icon`, `IconActive`, `CSSClass`, `Locale`; `NewMenuItem` the same, and `LabelOverride`.
 - `HoldingPage.FrontPage`: the page `/` serves, which a plugin looking for its widget's own page should pass over.
 - `MediaItem`: `Tags`, `FolderID`, `FocalX`, `FocalY`, `SrcSet`, `Blurhash`, `DominantColor`, `SourceWidth`,
-  `SourceHeight`, `SourceSize`, `Placeholder`, `DownloadOnly`.
+  `SourceHeight`, `SourceSize`, `Placeholder`, `DownloadOnly`, and the file's own words `Title`, `Caption` and
+  `Description` (Core migration 0456).
+- `MediaItem.Parent`, a new `MediaParent` (`ID`, `Title`, `Restricted`, `Trashed`): the content item the file was
+  uploaded to, nil for none. Held to Core's `media.Parent` in both directions.
 
 Not yet carried (pending, each a nested shape needing its own type): `MenuItem`/`NewMenuItem` `mega` and `visibility`;
 `MediaItem` `derivatives`, `credit`, `ai_generated`. Left out on purpose: `User` `social_links`, which Core sends as

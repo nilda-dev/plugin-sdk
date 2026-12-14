@@ -3797,7 +3797,8 @@ author profile (`Bio`, `AuthorSlug`, `ProfilePublic`, `JobTitle`, `Location`, `P
 `NewMenuItem` a `Badge`, `Icon`, `IconActive`, `CSSClass` and `Locale` (and `NewMenuItem` `LabelOverride`);
 `nilda.HoldingPage` `FrontPage` — pass over the home when you look for your widget's own page; and `nilda.MediaItem`
 its `Tags`, folder, focal point, `SrcSet`, `Blurhash`, `DominantColor`, the upload's size before Core's cap, and the
-`Placeholder` and `DownloadOnly` flags. Not yet carried, each a nested shape of Core's that needs its own type: a menu
+`Placeholder` and `DownloadOnly` flags, its own `Title`, `Caption` and `Description`, and its `Parent` (a
+`nilda.MediaParent`: the content item it was uploaded to, its title blank where you may not read it or it is trashed). Not yet carried, each a nested shape of Core's that needs its own type: a menu
 entry's `mega` panel and `visibility` rules, and a media item's `derivatives`, `credit` and `ai_generated` record. A
 user's `social_links` is left out on purpose: Core sends it as base64.
 
