@@ -149,9 +149,10 @@ what may be paid, a plugin only offers the line (§6).
   widget may compute "10 %" from the basket and send it as an amount; the shop checks only the bounds).
 - `shop.catalog/v1`'s `CatalogVariant` gains `buyer_chooses_amount` (and `has_options`) so a channel that cannot list a
   price the buyer sets (Google Merchant) leaves the variant out, and one that lists a price says it is a "from" price.
-- The amount is a price like every other in the shop: in a shop whose prices include VAT (the EU default) the buyer pays
-  what they typed; in one whose prices are entered without it, VAT is added as on every line. A tip or donation not
-  subject to VAT takes a tax class or status with no rate.
+- The buyer pays what they typed, VAT in it: a buyer-chosen amount needs a shop whose prices include VAT (the EU default).
+  The shop refuses to switch one on while its prices are entered without VAT, and refuses to switch to such prices while
+  one is on — an amount with VAT added on top would be a price the buyer did not choose. A tip or donation not subject to
+  VAT takes a tax class or status with no rate.
 
 ## 5. The order keeps what was chosen
 
@@ -213,7 +214,10 @@ no file kind, groups edited by the plugin and shown read-only in the shop's prod
 tip percentages computed by the widget, no release callback. Two things the first version REFUSES in words instead of
 guessing: `edit_order` of an order holding a line bought with choices (and adding an item that needs one), and an
 exchange of such a line — each points to the refund by line. A buy-now link and a draft order refuse an item that
-needs a choice: the buyer chooses on its page.
+needs a choice: the buyer chooses on its page; so do an agent's doors (`create_cart`, ACP, UCP), whose product answer
+says `buyer_chooses_amount` / `has_options` per variant. An item whose buyer chooses is not put on a plan or made a
+bundle, as options are refused on one. The owner's line doors (`ship_order`, `create_return`, `buy_shipping_label`) take a
+`line_id` beside the SKU and refuse a SKU the order holds on two lines bought with different options.
 
 ## 9. The market (read 2026-12-17)
 
