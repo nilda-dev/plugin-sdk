@@ -735,6 +735,8 @@ type ShownOptionChoice struct {
 	Label           string `json:"label"`
 	ShownPriceMinor int64  `json:"shown_price_minor"`
 	Default         bool   `json:"default,omitempty"`
+	// MaxQty is how many units of it one line takes (OptionChoice.MaxQty, ≥ 1): a widget draws a stepper above 1.
+	MaxQty int `json:"max_qty,omitempty"`
 }
 
 // ShownOptionGroup is one group as a widget draws it, in the visitor's language.
@@ -748,6 +750,8 @@ type ShownOptionGroup struct {
 	Choices   []ShownOptionChoice `json:"choices,omitempty"`
 	MinLength int                 `json:"min_length,omitempty"`
 	MaxLength int                 `json:"max_length,omitempty"`
+	// Long draws a text group as several lines (OptionGroup.Long).
+	Long bool `json:"long,omitempty"`
 	// ShownPriceMinor is a text group's price as this viewer pays it.
 	ShownPriceMinor int64 `json:"shown_price_minor,omitempty"`
 }

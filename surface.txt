@@ -2954,6 +2954,7 @@ field ShownChosenAmount.StepMinor int64 json:step_minor
 field ShownChosenAmount.SuggestedMinor int64 json:suggested_minor
 field ShownOptionChoice.Default bool json:default
 field ShownOptionChoice.Label string json:label
+field ShownOptionChoice.MaxQty int json:max_qty
 field ShownOptionChoice.ShownPriceMinor int64 json:shown_price_minor
 field ShownOptionChoice.Value string json:value
 field ShownOptionGroup.Choices []ShownOptionChoice json:choices
@@ -2961,6 +2962,7 @@ field ShownOptionGroup.Group string json:group
 field ShownOptionGroup.Help string json:help
 field ShownOptionGroup.Kind string json:kind
 field ShownOptionGroup.Label string json:label
+field ShownOptionGroup.Long bool json:long
 field ShownOptionGroup.Max int json:max
 field ShownOptionGroup.MaxLength int json:max_length
 field ShownOptionGroup.Min int json:min
