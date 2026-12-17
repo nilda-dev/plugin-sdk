@@ -28,7 +28,8 @@ Added:
   report only stops marketing mail; every withdrawal is a change; a lift keeps the entry, marked `Lifted`
   (`MarketingSuppression.Lifted`, `CoreEventData.Lifted`); sources `SuppressedByWithdrawal` and `SuppressedByPlugin`
   (the event names no plugin's key, the reader's own included; the list names the reader's own); a plugin lifts at most
-  `MaxLiftsPerDay` in any 24 hours (HTTP 429, `SuppressionLiftLimitCode`).
+  `MaxLiftsPerDay` in any 24 hours (HTTP 429, `SuppressionLiftLimitCode`); a lift of an address already lifted answers
+  `Lifted` true and changes nothing, so a retry whose answer was lost reads as done.
 - `AdIdentifiersAnswer` (`shop.events/v1`'s `ad_identifiers.get`) carries, on an allowed answer only, the browser the
   order was placed from: `client_user_agent`, `client_ip_address`, `event_source_url`, and `fbp`, `fbc`, `ttp`, `ttclid`,
   `epik` where `ad_storage` was granted too (`SHOP_EVENTS.md` §7); `ValidateAdBrowser`, `AdBrowserKept`. Past the hash's 48-hour window an

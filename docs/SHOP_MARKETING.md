@@ -93,9 +93,11 @@ With the `marketing_suppressions` capability, which the owner grants:
   takes a new place in the list, moves the moment a later lift is compared with, and un-lifts a lift. A bounce or a
   complaint already there stays (`suppressed: false`).
 - `Core.LiftMarketingSuppression(ctx, email, consentedAt)` lifts an `unsubscribe` whose LATEST withdrawal is strictly
-  older than the person's new consent — never a bounce or a complaint, never twice, never for a consent later than
-  Core's clock. The entry stays on the list, marked `lifted`, as a change every reader sees: a plugin that had not read
-  the withdrawal yet still sees it, then the lift. A lift lets the site's marketing lane mail the address again; a
+  older than the person's new consent — never a bounce or a complaint, never for a consent later than
+  Core's clock; a second lift of a lifted address answers `lifted: true` again and changes nothing. The entry stays on
+  the list, marked `lifted`, as a change every reader sees. The list keeps each address's LATEST state, so a plugin
+  that had not read the withdrawal yet reads only the lift — which tells it nothing to withdraw: it keeps to its own
+  consent. A lift lets the site's marketing lane mail the address again; a
   plugin keeps mailing it only if its OWN consent says so. Core keeps who lifted it in its audit log, in the lift's own
   transaction, and a plugin lifts at most `MaxLiftsPerDay` (100) addresses in any 24 hours (429,
   `SuppressionLiftLimitCode` `lift_limit`: nothing was lifted, lift again later). An administrator still cannot lift a

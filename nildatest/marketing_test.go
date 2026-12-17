@@ -180,6 +180,12 @@ func TestTheSuppressionListAnswersAsCoreDoes(t *testing.T) {
 	if len(after.Suppressions) != 1 || !after.Suppressions[0].Lifted || after.Suppressions[0].Email != "cat@example.com" {
 		t.Fatalf("the lift is not a change in the list: %+v", after)
 	}
+	// A retry of the lift (its answer lost) or another plugin's lift of it answers lifted, and changes nothing.
+	changes := len(list.Events())
+	if r, err := core.LiftMarketingSuppression(ctx, "cat@example.com", time.Now()); err != nil || !r.Lifted || len(list.Events()) != changes ||
+		len(list.Lifts()) != 1 {
+		t.Fatalf("a retried lift: %+v %v, %d events, %v", r, err, len(list.Events())-changes, list.Lifts())
+	}
 	// Another plugin reads the lift with the lifting plugin's key hidden.
 	other, _, otherSrv := list.Core("brevo", nilda.CapMarketingSuppressions)
 	defer otherSrv.Close()

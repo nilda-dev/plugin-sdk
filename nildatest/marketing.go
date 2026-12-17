@@ -312,8 +312,12 @@ func (s *Suppressions) lift(w http.ResponseWriter, r *http.Request, caller strin
 	switch {
 	case !ok:
 		answer(w, http.StatusOK, nilda.LiftResult{}, nil)
-	case e.reason != nilda.SuppressionUnsubscribe || e.liftedBy != "" || !e.withdrawn.Before(at):
-		// A bounce or a complaint, a lift already made, or a withdrawal not older than the consent: it stays.
+	case e.liftedBy != "":
+		// Already lifted (a retry whose answer was lost, or another plugin's lift): the address is not blocked. No new
+		// change, no event, no allowance spent.
+		answer(w, http.StatusOK, nilda.LiftResult{Lifted: true}, nil)
+	case e.reason != nilda.SuppressionUnsubscribe || !e.withdrawn.Before(at):
+		// A bounce or a complaint, or a withdrawal not older than the consent: it stays.
 		answer(w, http.StatusOK, nilda.LiftResult{Reason: e.reason}, nil)
 	case !s.takeLift(caller):
 		writeError(w, &apiError{http.StatusTooManyRequests, nilda.SuppressionLiftLimitCode,

@@ -81,8 +81,8 @@ type MarketingSuppression struct {
 	Cursor string `json:"cursor"`
 	// Lifted says the person's own unsubscribe was lifted by their later consent, recorded by a plugin through
 	// LiftMarketingSuppression: the address is no longer kept from the site's marketing lane. The entry stays on the list
-	// so every reader sees the withdrawal and then the lift; a plugin keeps mailing the address only if its OWN consent
-	// says so. Only an unsubscribe is ever lifted. The next withdrawal un-lifts it, as a new change.
+	// as a change of its own (the list keeps each address's latest state, so a reader behind it reads only the lift);
+	// a plugin keeps mailing the address only if its OWN consent says so. Only an unsubscribe is ever lifted. The next withdrawal un-lifts it, as a new change.
 	Lifted bool `json:"lifted,omitempty"`
 }
 
@@ -190,8 +190,10 @@ func (c *Core) SuppressMarketing(ctx context.Context, email, reason string, at t
 	return env.Data, nil
 }
 
-// LiftResult is what LiftMarketingSuppression did: Lifted false with a Reason is an address that stays on the list —
-// a bounce or a complaint, an unsubscribe not older than the consent, or one already lifted.
+// LiftResult is what LiftMarketingSuppression did. Lifted true: the address's unsubscribe is lifted — by this call, or
+// already (a retry whose answer was lost, or another plugin's lift: no new change then). Lifted false with a Reason is
+// an address that stays on the list — a bounce or a complaint, or an unsubscribe not older than the consent; with no
+// Reason, an address not on the list.
 type LiftResult struct {
 	Lifted bool   `json:"lifted"`
 	Reason string `json:"reason,omitempty"`
