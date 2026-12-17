@@ -261,13 +261,19 @@ func (g *Gateway) checkout(w http.ResponseWriter, r *http.Request) {
 	if lang == "" {
 		lang = "en"
 	}
+	// A whole sentence per status, never a status code written into a sentence: "checkout.already.resolved" and its
+	// kin are built here, so gateway_test.go lists their prefix in DynamicPrefixes.
+	already := "checkout.already." + s.Status
+	if !words.HasKey(already) {
+		already = "checkout.already.other"
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store") // the page carries the buttons' tokens
 	_ = checkoutPage.Execute(w, map[string]any{
 		"Lang": lang, "Open": s.Status == nilda.PaymentRedirected, "Back": s.ReturnURL,
 		"Title": words.T(lang, "checkout.title", nil), "NoMoney": words.T(lang, "checkout.no_money", nil),
 		"Pay": words.T(lang, "checkout.pay", nil), "Decline": words.T(lang, "checkout.decline", nil),
-		"Already":     words.T(lang, "checkout.already", map[string]any{"status": s.Status}),
+		"Already":     words.T(lang, already, nil),
 		"BackText":    words.T(lang, "checkout.back", nil),
 		"Description": s.Description, "Amount": amount, "Currency": s.Currency, "Session": s.ID,
 		"Action":   g.core.Route("/pay"),

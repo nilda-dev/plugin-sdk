@@ -1,5 +1,10 @@
 {
-  "checkout.already": "وضعیت این پرداخت از قبل {status} است.",
+  "checkout.already.authorized": "این پرداخت پیش‌تر تأیید شده است.",
+  "checkout.already.expired": "مهلت این پیوند پرداخت به پایان رسیده است.",
+  "checkout.already.other": "این پرداخت دیگر باز نیست.",
+  "checkout.already.pending": "این پرداخت در حال انجام است.",
+  "checkout.already.rejected": "این پرداخت پیش‌تر رد شده است.",
+  "checkout.already.resolved": "این پرداخت پیش‌تر انجام شده است.",
   "checkout.back": "بازگشت به سایت",
   "checkout.decline": "رد کردن",
   "checkout.link_invalid": "این پیوند پرداخت معتبر نیست.",

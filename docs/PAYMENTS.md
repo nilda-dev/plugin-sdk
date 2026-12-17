@@ -189,8 +189,8 @@ was kept with carries Core's note to the payer first, and the reason `card_expir
 | reason | means |
 |---|---|
 | `insufficient_funds` | the account or card does not hold enough |
-| `card_expired` | the card has expired, or the expiry date given is not the card's |
-| `incorrect_details` | a typed detail is wrong: the card number, the security code, the postcode, the PIN |
+| `card_expired` | the card has expired (an expiry date typed wrong is `incorrect_details`) |
+| `incorrect_details` | a typed detail is wrong: the card number, the expiry date, the security code, the postcode, the PIN |
 | `limit_exceeded` | over a limit of the card or account: an amount, a number of payments, PIN tries |
 | `not_supported` | this card or account cannot pay this: its kind, the currency, an online or cross-border payment |
 | `authentication_failed` | the bank's confirmation (3-D Secure, the bank's app) failed or was not done |

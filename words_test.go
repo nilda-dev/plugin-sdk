@@ -18,10 +18,11 @@ func wordsFS(files map[string]string) fstest.MapFS {
 // A plugin's words, read: the exact language, its base, English, the key — never blank; holes filled once.
 func TestWordsAreReadAndFallBackNeverToBlank(t *testing.T) {
 	w, err := LoadWords(wordsFS(map[string]string{
-		"en.json":    `{"order.placed": "Order {ref} is placed.", "shop.hello": "Hello", "admin.orders": "Orders"}`,
-		"de.json":    `{"order.placed": "Bestellung {ref} ist aufgegeben.", "admin.orders": "Bestellungen"}`,
-		"pt-br.json": `{"shop.hello": "Olá"}`,
-		"notes.txt":  "not words",
+		"en.json":      `{"order.placed": "Order {ref} is placed.", "shop.hello": "Hello", "admin.orders": "Orders"}`,
+		"de.json":      `{"order.placed": "Bestellung {ref} ist aufgegeben.", "admin.orders": "Bestellungen"}`,
+		"pt-br.json":   `{"shop.hello": "Olá"}`,
+		"zh-hant.json": "\ufeff{\"shop.hello\": \"你好\"}", // a byte-order mark first, as some editors write
+		"notes.txt":    "not words",
 	}), WordsDir)
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +35,10 @@ func TestWordsAreReadAndFallBackNeverToBlank(t *testing.T) {
 		{"pt-BR", "shop.hello", "Olá"},
 		{"pt", "shop.hello", "Hello"},
 		{"", "order.placed", "Order N-1 is placed."},
-		{"fa", "shop.missing", "shop.missing"}, // no file has it: the key, which a test can see
+		{"fa", "shop.missing", "shop.missing"},   // no file has it: the key, which a test can see
+		{"zh-Hant-TW", "shop.hello", "你好"},       // each shorter tag in turn
+		{"pt-BR, pt;q=0.9", "shop.hello", "Olá"}, // a header's list: its first tag
+		{"de;q=0.8", "order.placed", "Bestellung N-1 ist aufgegeben."},
 	} {
 		if got := w.T(c.locale, c.key, map[string]any{"ref": "N-1"}); got != c.want {
 			t.Errorf("T(%q, %q) = %q, want %q", c.locale, c.key, got, c.want)
@@ -47,17 +51,34 @@ func TestWordsAreReadAndFallBackNeverToBlank(t *testing.T) {
 	if got := w.T("en", "order.placed", nil); got != "Order {ref} is placed." {
 		t.Errorf("no args: %q", got)
 	}
-	if w.English("admin.orders") != "Orders" || w.English("admin.none") != "admin.none" || !w.Has("shop.hello") || w.Has("shop.missing") {
-		t.Error("English and Has")
+	if w.English("admin.orders") != "Orders" || w.English("admin.none") != "admin.none" || !w.HasKey("shop.hello") || w.HasKey("shop.missing") {
+		t.Error("English and HasKey")
 	}
-	if got := w.All("admin.orders"); !reflect.DeepEqual(got, map[string]string{"en": "Orders", "de": "Bestellungen"}) {
-		t.Errorf("All: %v", got)
+	if got := w.InEveryLanguage("admin.orders"); !reflect.DeepEqual(got, map[string]string{"en": "Orders", "de": "Bestellungen"}) {
+		t.Errorf("InEveryLanguage: %v", got)
 	}
-	if got := w.Languages(); !reflect.DeepEqual(got, []string{"de", "en", "pt-br"}) {
+	if got := w.Languages(); !reflect.DeepEqual(got, []string{"de", "en", "pt-br", "zh-hant"}) {
 		t.Errorf("Languages: %v", got)
 	}
 	if got := w.Keys(); !reflect.DeepEqual(got, []string{"admin.orders", "order.placed", "shop.hello"}) {
 		t.Errorf("Keys: %v", got)
+	}
+	if got := w.KeysIn("DE"); !reflect.DeepEqual(got, []string{"admin.orders", "order.placed"}) {
+		t.Errorf("KeysIn: %v", got)
+	}
+	if text, ok := w.Text("pt_BR", "shop.hello"); !ok || text != "Olá" {
+		t.Errorf("Text names a file whatever the tag's case: %q %v", text, ok)
+	}
+}
+
+// A mail's Liquid is never T's: {{name}} and {% if %} stay as written, spaces or none, beside a {name} T fills.
+func TestWordsLeaveLiquidAsWritten(t *testing.T) {
+	w := MustLoadWords(wordsFS(map[string]string{
+		"en.json": "{\"mail.x.text\": \"Hi {{name}}, {{ name }} {%if name%}{name}{% endif %}\"}",
+	}), WordsDir)
+	got := w.T("en", "mail.x.text", map[string]any{"name": "Bob"})
+	if got != "Hi {{name}}, {{ name }} {%if name%}Bob{% endif %}" {
+		t.Errorf("%q", got)
 	}
 }
 
@@ -72,12 +93,13 @@ func TestWordsThatCannotBeReadAreRefused(t *testing.T) {
 		"a text not a string": {"en.json": `{"shop.hello": 3}`},
 		"not an object":       {"en.json": `["shop.hello"]`},
 		"something after":     {"en.json": `{"shop.hello": "Hello"} {}`},
-		"a key English lacks": {"en.json": `{"shop.hello": "Hello"}`, "de.json": `{"shop.bye": "Tschüss"}`},
 		"no language tag":     {"en.json": `{"shop.hello": "Hello"}`, "German.json": `{"shop.hello": "Hallo"}`},
+		"a tag Core refuses":  {"en.json": `{"shop.hello": "Hello"}`, "es-419.json": `{"shop.hello": "Hola"}`},
+		"a capital in a tag":  {"en.json": `{"shop.hello": "Hello"}`, "pt-BR.json": `{"shop.hello": "Olá"}`},
 		"a NUL":               {"en.json": "{\"shop.hello\": \"Hel\\u0000lo\"}"},
-		"thirteen languages": func() map[string]string {
+		"English and thirteen others": func() map[string]string {
 			m := map[string]string{"en.json": `{"shop.hello": "Hello"}`}
-			for _, l := range []string{"de", "fr", "es", "it", "nl", "pl", "pt", "sv", "da", "fi", "cs", "el"} {
+			for _, l := range []string{"de", "fr", "es", "it", "nl", "pl", "pt", "sv", "da", "fi", "cs", "el", "hu"} {
 				m[l+".json"] = `{"shop.hello": "x"}`
 			}
 			return m
@@ -89,6 +111,15 @@ func TestWordsThatCannotBeReadAreRefused(t *testing.T) {
 	}
 	if _, err := LoadWords(wordsFS(nil), WordsDir); err == nil {
 		t.Error("no folder: loaded")
+	}
+	// English and the twelve others plugin.json can carry load; a key English lacks loads (nildatest.CheckWords
+	// fails on it), so a later version can give plural forms their own keys.
+	twelve := map[string]string{"en.json": `{"shop.hello": "Hello"}`, "de.json": `{"shop.bye": "Tschüss"}`}
+	for _, l := range []string{"fr", "es", "it", "nl", "pl", "pt", "sv", "da", "fi", "cs", "el"} {
+		twelve[l+".json"] = `{"shop.hello": "x"}`
+	}
+	if _, err := LoadWords(wordsFS(twelve), WordsDir); err != nil {
+		t.Errorf("English and twelve others: %v", err)
 	}
 	defer func() {
 		if recover() == nil {
@@ -111,26 +142,26 @@ func TestWordsPlaceholders(t *testing.T) {
 	}
 }
 
-// plugin.json's translations, generated: what Core draws ("admin.") and what plugin.json itself shows, keyed by the
-// English; one English with two translations in a language is refused.
+// plugin.json's translations, generated from the "admin." keys alone, keyed by the English, base languages only; one
+// English with two translations in a language is refused, and so is a text Core would refuse.
 func TestTheManifestsTranslationsAreGeneratedFromTheWords(t *testing.T) {
 	w, err := LoadWords(wordsFS(map[string]string{
-		"en.json": `{"admin.orders": "Orders", "admin.ok": "OK", "page.refund": "Refund", "shop.hidden": "Not on the manifest",
+		"en.json": `{"admin.orders": "Orders", "admin.ok": "OK", "admin.status.open": "Open", "store.open_button": "Open",
 			"mail.receipt.subject": "Your order", "mail.receipt.text": "Thanks for order {{ order_ref }}."}`,
-		"de.json": `{"admin.orders": "Bestellungen", "admin.ok": "OK", "page.refund": "Erstatten", "shop.hidden": "Nicht im Manifest",
+		"de.json": `{"admin.orders": "Bestellungen", "admin.ok": "OK", "admin.status.open": "Offen", "store.open_button": "Öffnen",
 			"mail.receipt.subject": "Ihre Bestellung", "mail.receipt.text": "Danke für Bestellung {{ order_ref }}."}`,
-		"fa.json": `{"mail.receipt.subject": "سفارش شما"}`,
+		"pt-br.json": `{"admin.orders": "Pedidos"}`,
+		"fa.json":    `{"mail.receipt.subject": "سفارش شما"}`,
 	}), WordsDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest := []byte(`{"key": "shop", "admin": {"pages": [{"label": "Refund"}]},
-		"translations": {"de": {"Not on the manifest": "x"}}, "email_templates": [{"key": "receipt", "title": "Not on the manifest"}]}`)
-	got, err := w.ManifestTranslations(manifest)
+	got, err := w.ManifestTranslations()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("a storefront word that shares an admin label's English is its own word: %v", err)
 	}
-	want := map[string]map[string]string{"de": {"Orders": "Bestellungen", "Refund": "Erstatten"}} // "OK" is the English
+	// "OK" is the English; "Öffnen" is a storefront word; pt-br is no tag Core reads labels by.
+	want := map[string]map[string]string{"de": {"Orders": "Bestellungen", "Open": "Offen"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%v, want %v", got, want)
 	}
@@ -142,11 +173,17 @@ func TestTheManifestsTranslationsAreGeneratedFromTheWords(t *testing.T) {
 		t.Error("a mail with no words has defaults")
 	}
 
-	clash, _ := LoadWords(wordsFS(map[string]string{
+	clash := MustLoadWords(wordsFS(map[string]string{
 		"en.json": `{"admin.order_noun": "Order", "admin.order_verb": "Order"}`,
 		"de.json": `{"admin.order_noun": "Bestellung", "admin.order_verb": "Bestellen"}`,
 	}), WordsDir)
-	if _, err := clash.ManifestTranslations(nil); err == nil || !strings.Contains(err.Error(), "admin.order_verb") {
+	if _, err := clash.ManifestTranslations(); err == nil || !strings.Contains(err.Error(), "admin.order_verb") {
 		t.Errorf("one English, two German words: %v", err)
+	}
+	long := MustLoadWords(wordsFS(map[string]string{
+		"en.json": `{"admin.help": "` + strings.Repeat("a", MaxManifestTranslationLen+1) + `"}`,
+	}), WordsDir)
+	if _, err := long.ManifestTranslations(); err == nil || !strings.Contains(err.Error(), "admin.help") {
+		t.Errorf("a label longer than Core takes: %v", err)
 	}
 }

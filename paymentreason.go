@@ -33,7 +33,7 @@ import (
 const (
 	// PaymentReasonInsufficientFunds — the account or card does not hold enough for this payment.
 	PaymentReasonInsufficientFunds = "insufficient_funds"
-	// PaymentReasonCardExpired — the card has expired, or the expiry date given is not the card's.
+	// PaymentReasonCardExpired — the card has expired. An expiry date typed wrong is incorrect_details.
 	PaymentReasonCardExpired = "card_expired"
 	// PaymentReasonIncorrectDetails — a detail the payer typed is wrong: the card number, the security code, the
 	// postcode, the PIN.

@@ -35,21 +35,28 @@ import (
 //
 // Three namespaces mean something:
 //   - "admin." keys are words CORE draws for you — a page label, a column, a notice, a report's status. plugin.json's
-//     `translations` block is generated from them (ManifestTranslations), keyed by their English as Core resolves it;
-//     your Go writes such a string as words.English("admin.…"), never as a literal.
+//     `translations` block is generated from them alone (ManifestTranslations), keyed by their English as Core looks a
+//     label up; plugin.json shows that English, or your Go writes it as words.English("admin.…"), never as a literal.
+//     Rewording an admin label means rewording it in en.json and plugin.json alike: Core matches the two by that text.
 //   - "mail.<template>.subject", ".text" and ".html" are a declared mail's default words (EmailDefaults), generated
 //     into plugin.json's `email_templates`; Core's Liquid ({{ order_number }}) is copied untouched.
-//   - every other key is a word you draw or send yourself, read at run time with T.
+//   - every other key is a word you draw or send yourself, read at run time with T. Its words never reach plugin.json,
+//     so the same English can be a different word here than on an admin page ("Open" the button, "Open" the status).
 //
 // THIS DIFFERS FROM CORE'S OWN CATALOGUES BY DESIGN: Core keys its catalogues by the English sentence; a plugin keys by
-// name. plugin.json's `translations` stays keyed by English, because that is how Core looks a label up — it is
-// generated, never written by hand.
+// name. plugin.json's `translations` stays keyed by English, because that is how Core looks a label up — the part the
+// words generate is never written by hand.
 //
 // What no scan can tell is English a BUYER reads from English the model or the owner reads: an ability's description,
 // a log line and an error for the owner stay English in Go, and nothing mechanical can say that a sentence written into
 // a buyer's page in Go should have been a key. nildatest.CheckWords catches what can be caught — a key missing in a
 // language, a placeholder lost, a key no code names, a stale plugin.json, a translation hardcoded in Go — and the rest
-// is the author's.
+// is the author's. It sees a key where Go writes it as a literal: at T, English, InEveryLanguage and HasKey, at a
+// wrapper of yours it is told about (WordsCheck.KeyFuncs), and as any string literal equal to a key, a constant's
+// included; a key built at run time ("payment.refused." + code) it sees only by its prefix (WordsCheck.DynamicPrefixes).
+//
+// Plural forms are not in this version: a language holds the keys English holds, no more (nildatest.CheckWords). A
+// sentence about a count says it the way every language can ("Items: {count}").
 
 // WordsDir is the folder of a plugin's words, beside its plugin.json: one <language>.json per language.
 const WordsDir = "translations"
@@ -57,9 +64,9 @@ const WordsDir = "translations"
 // WordsSource is the language every other is held to: en.json must exist, and holds every key.
 const WordsSource = "en"
 
-// MaxWordsLanguages bounds the languages a plugin ships, as plugin.json's `translations` is bounded
-// (MaxManifestTranslationLocales).
-const MaxWordsLanguages = MaxManifestTranslationLocales
+// MaxWordsLanguages bounds the languages a plugin ships, English included: English and the
+// MaxManifestTranslationLocales other languages plugin.json's `translations` can carry.
+const MaxWordsLanguages = MaxManifestTranslationLocales + 1
 
 // MaxWordsKeyLen bounds a key; MaxWordsTextBytes one text (a mail's body is the longest: Core takes 32 KB).
 const (
@@ -75,11 +82,13 @@ var shippedLanguages = []string{"en", "fa", "ar", "de", "es", "fr"}
 func ShippedLanguages() []string { return append([]string(nil), shippedLanguages...) }
 
 var (
-	wordsKeyShape  = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$`)
-	wordsLangShape = regexp.MustCompile(`^[a-z]{2,3}(-[a-z0-9]{2,8})?$`)
-	// A placeholder T fills ({ref}); a mail's Liquid output ({{ order_number }}) and tag ({% if note %}).
-	wordsHole   = regexp.MustCompile(`\{\{.*?\}\}|\{%.*?%\}|\{[a-z][a-z0-9_]*\}`)
-	wordsSingle = regexp.MustCompile(`\{([a-z][a-z0-9_]*)\}`)
+	wordsKeyShape = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$`)
+	// A file's language: a lowercase tag Core takes in plugin.json ("de", "pt-br", "zh-hant"; Core's own shape is
+	// ^[a-z]{2,3}(-[A-Za-z]{2,4})?$, a file name is its lowercase).
+	wordsLangShape = regexp.MustCompile(`^[a-z]{2,3}(-[a-z]{2,4})?$`)
+	// A placeholder T fills ({ref}); a mail's Liquid output ({{ order_number }}) and tag ({% if note %}), which T
+	// leaves as written.
+	wordsHole = regexp.MustCompile(`(?s)\{\{.*?\}\}|\{%.*?%\}|\{[a-z][a-z0-9_]*\}`)
 )
 
 // ValidWordsKey reports whether key has a key's shape: lowercase words of letters, digits and underscores joined by at
@@ -105,10 +114,10 @@ type Words struct {
 }
 
 // LoadWords reads every <language>.json in dir of fsys (an embed.FS, usually): a flat JSON object of key → text.
-// It refuses en.json missing, a file name that is no language tag, a key of another shape, a key twice in a file, an
-// empty text, a text past MaxWordsTextBytes or not UTF-8, a key another language has that English does not, and more
-// than MaxWordsLanguages languages. A key missing in a language other than English is not refused here — T falls back
-// to the English — but nildatest.CheckWords fails on it.
+// It refuses en.json missing, a file name that is no lowercase language tag ("de", "pt-br"), a key of another shape, a
+// key twice in a file, an empty text, a text past MaxWordsTextBytes or not UTF-8, and more than MaxWordsLanguages
+// languages. A key missing in a language other than English, or one English lacks, is not refused here — T falls back
+// to the English — but nildatest.CheckWords fails on both.
 func LoadWords(fsys fs.FS, dir string) (*Words, error) {
 	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {
@@ -122,7 +131,7 @@ func LoadWords(fsys fs.FS, dir string) (*Words, error) {
 		}
 		lang := strings.TrimSuffix(name, ".json")
 		if !wordsLangShape.MatchString(lang) {
-			return nil, fmt.Errorf("nilda: %s/%s: %q is no language tag (\"de\", \"pt-br\")", dir, name, lang)
+			return nil, fmt.Errorf("nilda: %s/%s: %q is no lowercase language tag (\"de\", \"pt-br\")", dir, name, lang)
 		}
 		raw, err := fs.ReadFile(fsys, path.Join(dir, name))
 		if err != nil {
@@ -134,25 +143,18 @@ func LoadWords(fsys fs.FS, dir string) (*Words, error) {
 		}
 		w.byLang[lang] = texts
 	}
-	en, ok := w.byLang[WordsSource]
-	if !ok {
+	if _, ok := w.byLang[WordsSource]; !ok {
 		return nil, fmt.Errorf("nilda: the words folder %q has no %s.json, the source every language is held to", dir, WordsSource)
 	}
 	if len(w.byLang) > MaxWordsLanguages {
-		return nil, fmt.Errorf("nilda: %d languages in %q; at most %d", len(w.byLang), dir, MaxWordsLanguages)
-	}
-	for lang, texts := range w.byLang {
-		for key := range texts {
-			if _, ok := en[key]; !ok {
-				return nil, fmt.Errorf("nilda: %s/%s.json has %q, which %s.json does not: a key starts in English", dir, lang, key, WordsSource)
-			}
-		}
+		return nil, fmt.Errorf("nilda: %d languages in %q; at most %d, English included", len(w.byLang), dir, MaxWordsLanguages)
 	}
 	return w, nil
 }
 
 // readWordsFile is one language's file: a flat object of key → text, each key once.
 func readWordsFile(raw []byte) (map[string]string, error) {
+	raw = bytes.TrimPrefix(raw, []byte("\ufeff")) // the byte-order mark some editors write first
 	if !utf8.Valid(raw) {
 		return nil, errors.New("not UTF-8")
 	}
@@ -206,18 +208,33 @@ func MustLoadWords(fsys fs.FS, dir string) *Words {
 	return w
 }
 
-// wordsLanguage is the language of a locale tag the words are looked up in: "de-AT" and "de_AT" read "de-at" first,
-// then "de".
-func wordsLanguage(locale string) (exact, base string) {
-	l := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(locale), "_", "-"))
-	base, _, _ = strings.Cut(l, "-")
-	return l, base
+// wordsLanguages are the languages a locale is looked up in, most exact first: "zh-Hant-TW" reads "zh-hant-tw", then
+// "zh-hant", then "zh"; "de_AT" reads "de-at", then "de". A header's list ("fr-CH, fr;q=0.9") is read by its first tag.
+func wordsLanguages(locale string) []string {
+	l, _, _ := strings.Cut(locale, ",")
+	l, _, _ = strings.Cut(l, ";")
+	l = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(l), "_", "-"))
+	var out []string
+	for l != "" {
+		out = append(out, l)
+		i := strings.LastIndexByte(l, '-')
+		if i < 0 {
+			break
+		}
+		l = l[:i]
+	}
+	return out
 }
 
-// T is key's words in locale, with each {name} filled from args: the exact language ("pt-br"), else its base ("pt"),
-// else English, else the key itself — never blank, so a key no file has shows as itself on the page, which a test can
-// see. A value is written with fmt's %v; a {name} args does not hold stays as it is, and a value is never read again
-// for holes (one pass).
+// wordsLang is a language as the files name it: lowercase, "-" between its parts.
+func wordsLang(lang string) string {
+	return strings.ToLower(strings.ReplaceAll(strings.TrimSpace(lang), "_", "-"))
+}
+
+// T is key's words in locale, with each {name} filled from args: the exact language ("pt-br"), else each shorter tag
+// ("pt"), else English, else the key itself — never blank, so a key no file has shows as itself on the page, which a
+// test can see. A value is written with fmt's %v; a {name} args does not hold stays as it is, a value is never read
+// again for holes (one pass), and a mail's Liquid ({{ name }}, {% if … %}) is left as written.
 func (w *Words) T(locale, key string, args map[string]any) string {
 	text, ok := w.lookup(locale, key)
 	if !ok {
@@ -226,7 +243,8 @@ func (w *Words) T(locale, key string, args map[string]any) string {
 	if len(args) == 0 || !strings.Contains(text, "{") {
 		return text
 	}
-	return wordsSingle.ReplaceAllStringFunc(text, func(hole string) string {
+	// A Liquid hole ({{name}}, {% if %}) is matched whole, so it never names an argument and stays as written.
+	return wordsHole.ReplaceAllStringFunc(text, func(hole string) string {
 		if v, ok := args[hole[1:len(hole)-1]]; ok {
 			return fmt.Sprint(v)
 		}
@@ -235,8 +253,7 @@ func (w *Words) T(locale, key string, args map[string]any) string {
 }
 
 func (w *Words) lookup(locale, key string) (string, bool) {
-	exact, base := wordsLanguage(locale)
-	for _, lang := range []string{exact, base, WordsSource} {
+	for _, lang := range append(wordsLanguages(locale), WordsSource) {
 		if t, ok := w.byLang[lang][key]; ok {
 			return t, true
 		}
@@ -253,23 +270,24 @@ func (w *Words) English(key string) string {
 	return key
 }
 
-// Text is key's words in exactly lang, with no fallback; ok is false when that language has none.
+// Text is key's words in exactly lang ("pt-BR" and "pt_br" name pt-br.json), with no fallback; ok is false when that
+// language has none.
 func (w *Words) Text(lang, key string) (text string, ok bool) {
-	text, ok = w.byLang[lang][key]
+	text, ok = w.byLang[wordsLang(lang)][key]
 	return text, ok
 }
 
-// Has reports whether en.json holds key.
-func (w *Words) Has(key string) bool {
+// HasKey reports whether en.json holds key.
+func (w *Words) HasKey(key string) bool {
 	_, ok := w.byLang[WordsSource][key]
 	return ok
 }
 
-// All is key's words in every language that has them, by language — for a field of the contract that is itself a
-// per-language map (PaymentMethod.TestHint). Empty when English has none.
-func (w *Words) All(key string) map[string]string {
+// InEveryLanguage is key's words in every language that has them, by language — for a field of the contract that is
+// itself a per-language map (PaymentMethod.TestHint). Empty when English has none.
+func (w *Words) InEveryLanguage(key string) map[string]string {
 	out := map[string]string{}
-	if !w.Has(key) {
+	if !w.HasKey(key) {
 		return out
 	}
 	for lang, texts := range w.byLang {
@@ -280,7 +298,7 @@ func (w *Words) All(key string) map[string]string {
 	return out
 }
 
-// Languages are the languages the words are in, sorted, English among them.
+// Languages are the languages the words are in, sorted, English among them, each as its file names it ("pt-br").
 func (w *Words) Languages() []string {
 	out := make([]string, 0, len(w.byLang))
 	for lang := range w.byLang {
@@ -291,37 +309,35 @@ func (w *Words) Languages() []string {
 }
 
 // Keys are every key of en.json, sorted.
-func (w *Words) Keys() []string {
-	out := make([]string, 0, len(w.byLang[WordsSource]))
-	for k := range w.byLang[WordsSource] {
+func (w *Words) Keys() []string { return w.KeysIn(WordsSource) }
+
+// KeysIn are every key of lang's file, sorted; none for a language the words are not in.
+func (w *Words) KeysIn(lang string) []string {
+	texts := w.byLang[wordsLang(lang)]
+	out := make([]string, 0, len(texts))
+	for k := range texts {
 		out = append(out, k)
 	}
 	sort.Strings(out)
 	return out
 }
 
-// ManifestTranslations is plugin.json's `translations` block, generated from the words: for every English text a key
-// under "admin." holds, and every other text plugin.json itself shows (any string value outside its `translations`
-// and `email_templates`) that a key holds, each other language's words keyed by that English, as Core looks a label
-// up. Two keys with one English and different words in a language cannot both be told to Core: that is an error naming
-// both.
-func (w *Words) ManifestTranslations(manifest []byte) (map[string]map[string]string, error) {
-	shown := map[string]bool{}
-	if len(manifest) > 0 {
-		var doc map[string]any
-		if err := json.Unmarshal(manifest, &doc); err != nil {
-			return nil, fmt.Errorf("nilda: plugin.json: %w", err)
-		}
-		for k, v := range doc {
-			if k != "translations" && k != "email_templates" {
-				collectStrings(v, shown)
-			}
-		}
-	}
+// ManifestTranslations is the part of plugin.json's `translations` block the words generate: for every key under
+// "admin.", each other language's words keyed by the English, as Core looks a label up. Only a language Core reads
+// there gets a block — a base language ("pt"), since Core reads a page's labels by the site's primary tag; a regional
+// file's admin words ("pt-br") never reach plugin.json. A translation equal to its English is left out (Core shows the
+// English anyway). It is an error for two admin keys with one English to say different words in a language (Core looks
+// a label up by its English, so one English text has one translation), and for a text past
+// MaxManifestTranslationLen characters (Core refuses the manifest).
+func (w *Words) ManifestTranslations() (map[string]map[string]string, error) {
 	en := w.byLang[WordsSource]
 	byEnglish := map[string][]string{}
 	for key, text := range en {
-		if strings.HasPrefix(key, "admin.") || shown[text] {
+		if strings.HasPrefix(key, "admin.") {
+			if n := utf8.RuneCountInString(text); n > MaxManifestTranslationLen {
+				return nil, fmt.Errorf("nilda: %s is %d characters in %s.json; plugin.json's translations take at most %d",
+					key, n, WordsSource, MaxManifestTranslationLen)
+			}
 			byEnglish[text] = append(byEnglish[text], key)
 		}
 	}
@@ -329,7 +345,7 @@ func (w *Words) ManifestTranslations(manifest []byte) (map[string]map[string]str
 	for english, keys := range byEnglish {
 		sort.Strings(keys)
 		for lang, texts := range w.byLang {
-			if lang == WordsSource {
+			if lang == WordsSource || strings.Contains(lang, "-") {
 				continue
 			}
 			var said, saidBy string
@@ -337,6 +353,10 @@ func (w *Words) ManifestTranslations(manifest []byte) (map[string]map[string]str
 				t, ok := texts[key]
 				if !ok || t == english {
 					continue
+				}
+				if n := utf8.RuneCountInString(t); n > MaxManifestTranslationLen {
+					return nil, fmt.Errorf("nilda: %s is %d characters in %s.json; plugin.json's translations take at most %d",
+						key, n, lang, MaxManifestTranslationLen)
 				}
 				if said != "" && t != said {
 					return nil, fmt.Errorf("nilda: %q is %q under %s and %q under %s in %s.json; Core looks a label up by its "+
@@ -353,21 +373,6 @@ func (w *Words) ManifestTranslations(manifest []byte) (map[string]map[string]str
 		}
 	}
 	return out, nil
-}
-
-func collectStrings(v any, into map[string]bool) {
-	switch x := v.(type) {
-	case string:
-		into[x] = true
-	case []any:
-		for _, e := range x {
-			collectStrings(e, into)
-		}
-	case map[string]any:
-		for _, e := range x {
-			collectStrings(e, into)
-		}
-	}
 }
 
 // EmailDefaults is a declared mail's default words by language, from its "mail.<templateKey>.subject", ".text" and

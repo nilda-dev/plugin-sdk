@@ -1,5 +1,10 @@
 {
-  "checkout.already": "This payment is already {status}.",
+  "checkout.already.authorized": "This payment is already approved.",
+  "checkout.already.expired": "This payment link has expired.",
+  "checkout.already.other": "This payment is no longer open.",
+  "checkout.already.pending": "This payment is already being processed.",
+  "checkout.already.rejected": "This payment was already declined.",
+  "checkout.already.resolved": "This payment has already been made.",
   "checkout.back": "Back to the site",
   "checkout.decline": "Decline",
   "checkout.link_invalid": "This payment link is not valid.",

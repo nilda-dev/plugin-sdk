@@ -3593,32 +3593,59 @@ func declined(locale string) string { return words.T(locale, "checkout.payment_d
 
 - **A key is a name**: lowercase words joined by dots (`checkout.payment_declined`), at most 128 characters. Go names
   only keys; the sentences live in the files. en.json is the source: every key starts there, and every other language is
-  held to it. Rewording the English never orphans its translations, and a translator edits files only.
-- **`words.T(locale, key, args)`** reads the exact language (`pt-br`), else its base (`pt`), else English, else the key
-  itself — never blank. `{name}` holes are filled from `args` in one pass.
-- **`"admin."` keys are what Core draws for you.** plugin.json's `translations` block is GENERATED from them, and from
-  any other key whose English plugin.json itself shows, keyed by the English as Core looks a label up
-  (`words.ManifestTranslations`). A notice your Go writes for Core to translate is `words.English("admin.…")`.
+  held to it. Rewording the English never orphans its translations, and a translator edits files only. A file's name is
+  a lowercase language tag Core takes (`de`, `pt-br`, `zh-hant`); English and up to twelve other languages
+  (`nilda.MaxWordsLanguages`, English included).
+- **`words.T(locale, key, args)`** reads the exact language (`zh-hant-tw`), then each shorter tag (`zh-hant`, `zh`),
+  then English, then the key itself — never blank. It takes a tag in any case (`pt-BR`, `de_AT`) and reads an
+  Accept-Language list by its first tag. `{name}` holes are filled from `args` in one pass; a mail's Liquid
+  (`{{ name }}`, `{% if %}`) is left as written.
+- **`"admin."` keys are what Core draws for you.** plugin.json's `translations` block is GENERATED from them alone,
+  keyed by the English as Core looks a label up (`words.ManifestTranslations`), for the base languages Core reads labels
+  by (`de`, not `de-at`). plugin.json shows that English (a page's label), or your Go writes it as
+  `words.English("admin.…")` (a notice Core translates). Reword an admin label in en.json and plugin.json together: Core
+  matches the two by that text, and the check below fails on either one alone. Every other key's words never reach
+  plugin.json, so a storefront word can differ from an admin label with the same English ("Open" the button, "Open"
+  the status).
 - **`"mail.<template>.subject"`, `.text` and `.html`** are a declared mail's default words, generated into its
   `email_templates` entry (`words.EmailDefaults`); Core's Liquid (`{{ order_number }}`) is copied untouched.
-- **`words.All(key)`** is a key in every language, for a field of the contract that is itself a per-language map
-  (`PaymentMethod.TestHint`).
-- **Hold them with one test**: `nildatest.CheckWords(t, nildatest.WordsCheck{})` fails on a key missing in any of the six
-  languages Nilda ships (`nilda.ShippedLanguages()`), a translation equal to the English, a placeholder lost, a key Go
-  names that en.json lacks, a key no Go literal names, a plugin.json whose `translations` or mail `defaults` are not what
-  the files generate (`NILDA_UPDATE_WORDS=1` rewrites both blocks, the rest of the file byte for byte), and a string
-  literal in non-test Go holding Arabic-script letters — the cell of a translation hardcoded in Go. `_examples/gateway`
-  is a plugin that does all of it.
-- The rest of `*nilda.Words` (the type `nilda.Words`): `Text(lang, key)` reads one language with no fallback, `Has`,
-  `Keys` and `Languages` list what is there. `nilda.LoadWords` is `MustLoadWords` answering the error instead of
-  panicking; `nilda.ValidWordsKey` is a key's shape; `nilda.WordsPlaceholders` is a text's holes, as the check compares
-  them.
+- **`words.InEveryLanguage(key)`** is a key in every language, for a field of the contract that is itself a
+  per-language map (`PaymentMethod.TestHint`).
+- **Build a sentence per case, never a code into a sentence.** "This payment is already {status}" writes `resolved`
+  onto a Persian page; `"checkout.already." + status`, one whole sentence per status, does not. A key built at run time
+  is listed by its prefix in `DynamicPrefixes`, below — `_examples/gateway` does exactly this.
+- **Plural forms are not in this version.** A language holds the keys English holds, no more; say a count the way
+  every language can ("Items: {count}").
+- **Hold them with one test**: `nildatest.CheckWords(t, nildatest.WordsCheck{})` fails on
+  - a key missing in any of the six languages Nilda ships (`nilda.ShippedLanguages()`), a key a language has and English
+    lacks, a translation equal to the English (`SameAsEnglish` lets a brand pass: `"shop.brand"` in every language,
+    `"de:shop.cart"` in German only), a placeholder lost;
+  - a key Go names that en.json lacks, at `T`, `English`, `InEveryLanguage`, `HasKey` and each wrapper of yours named
+    in `KeyFuncs` (`{"say": 1}`: the key is `say`'s second argument);
+  - dead words: a key no Go string literal equals (a constant counts), unless it is under one of `DynamicPrefixes`; an
+    admin key whose English plugin.json does not show and no Go literal names; a mail key whose template plugin.json
+    does not declare;
+  - a plugin.json whose `translations` or mail `defaults` are not what the files generate. `NILDA_UPDATE_WORDS=1`
+    writes the generated entries in place, in the file's own indentation (two spaces, four, tabs or none), keeping
+    every other byte, a mail's fields the SDK does not know included. It never deletes an entry: one the files do not
+    generate fails the check, naming it, unless its language is in `KeepTranslations` with a reason — `"en"` for
+    raw choice values mapped to their English labels, `"*"` while a plugin moves its labels into the files in slices;
+  - Core's bounds on the block (twelve languages, 3,000 strings each, 500 characters a text);
+  - a string or rune literal in non-test Go holding Arabic-script letters — the cell of a translation hardcoded in Go
+    (`ScriptAllowed` names a file that may, with its reason: a language's own name in a picker).
+
+  `_examples/gateway` is a plugin that does all of it.
+- The rest of `*nilda.Words` (the type `nilda.Words`): `Text(lang, key)` reads one language with no fallback,
+  `HasKey`, `Keys`, `KeysIn(lang)` and `Languages` list what is there. `nilda.LoadWords` is `MustLoadWords` answering
+  the error instead of panicking; `nilda.ValidWordsKey` is a key's shape; `nilda.WordsPlaceholders` is a text's holes,
+  as the check compares them.
 
 **This differs from Core's own catalogues by design.** Core keys its catalogues by the English sentence; a plugin keys by
-name. plugin.json's `translations` stays keyed by English because that is how Core looks a label up — and it is
-generated, never written by hand. **What no scan can tell** is English a buyer reads from English the model or the owner
-reads: an ability's description, a log line and an error for the owner stay English in Go, and nothing mechanical can
-say that a sentence written into a buyer's page in Go should have been a key. That one is the author's.
+name. plugin.json's `translations` stays keyed by English because that is how Core looks a label up — and the part the
+files generate is never written by hand. **What no scan can tell** is English a buyer reads from English the model or the
+owner reads: an ability's description, a log line and an error for the owner stay English in Go, and nothing mechanical
+can say that a sentence written into a buyer's page in Go should have been a key; nor can it follow a key through a
+variable into a function `KeyFuncs` does not name. Those are the author's.
 
 **You ship no JavaScript into the admin.** You declare; Core draws the controls. Every other CMS extends its
 admin by injecting code — a WordPress plugin enqueues a script, a Strapi plugin ships React — and pays for it

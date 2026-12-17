@@ -14,16 +14,22 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 
 - **A plugin's own words, in one format every plugin uses: `translations/<lang>.json`** (`words.go`; PLUGIN_SDK.md,
   "Words you draw or send yourself"). The owner, 2026-12-17: the standard translation path, nothing hardcoded. One flat
-  JSON file per language beside plugin.json, keyed by NAME (`checkout.payment_declined`), en.json the source;
-  `nilda.MustLoadWords(embedFS, nilda.WordsDir)` reads them, `words.T(locale, key, args)` answers the exact language, its
-  base, English or the key — never blank. `"admin."` keys generate plugin.json's `translations` block, keyed by the
-  English as Core looks a label up (`ManifestTranslations`); `"mail.<template>.subject|text|html"` generate a mail's
-  `defaults` (`EmailDefaults`); `All` fills a per-language field such as `TestHint`. `nildatest.CheckWords` holds them:
-  a key missing in any of the six languages (`nilda.ShippedLanguages()`), a translation equal to the English, a lost
-  placeholder, a key Go names that en.json lacks, dead words, a stale plugin.json (`NILDA_UPDATE_WORDS=1` rewrites its
-  two blocks), and a string literal in non-test Go with Arabic-script letters — a translation hardcoded in Go.
-  `_examples/gateway`'s payer page uses it. The format differs from Core's own catalogues by design: Core keys by the
-  English sentence, a plugin by name.
+  JSON file per language beside plugin.json, named by a lowercase tag Core takes (`de`, `pt-br`), keyed by NAME
+  (`checkout.payment_declined`), en.json the source; `nilda.MustLoadWords(embedFS, nilda.WordsDir)` reads them,
+  `words.T(locale, key, args)` answers the exact language, each shorter tag, English or the key — never blank — and
+  leaves a mail's Liquid as written. `"admin."` keys alone generate plugin.json's `translations` block, keyed by the
+  English as Core looks a label up, base languages only (`ManifestTranslations`); `"mail.<template>.subject|text|html"`
+  generate a mail's `defaults` (`EmailDefaults`); `InEveryLanguage` fills a per-language field such as `TestHint`;
+  `HasKey`, `Keys`, `KeysIn`, `Languages` and `Text` read what is there. `nildatest.CheckWords` holds them: a key
+  missing in any of the six languages (`nilda.ShippedLanguages()`) or one English lacks, a translation equal to the
+  English (`SameAsEnglish`, per key or per language), a lost placeholder, a key Go names that en.json lacks (at `T`,
+  `English`, `InEveryLanguage`, `HasKey` and the plugin's own wrappers, `KeyFuncs`), dead words (an admin key plugin.json
+  does not show, a mail key of an undeclared mail), a stale plugin.json (`NILDA_UPDATE_WORDS=1` writes the generated
+  entries in the file's own indentation and never deletes one; an entry the files do not generate fails unless its
+  language is in `KeepTranslations`), Core's bounds on the block, and a string or rune literal in non-test Go with
+  Arabic-script letters — a translation hardcoded in Go. `_examples/gateway`'s payer page uses it, a whole sentence per
+  payment status. The format differs from Core's own catalogues by design: Core keys by the English sentence, a plugin
+  by name.
 - **`nilda.ShopTipOfferedBy`** (`"nilda_ecommerce.tip"`): the offer name of the tip the shop itself offers at its checkout
   — money, never goods — on a basket line, an order line and an event line, so a plugin counting goods leaves it out by
   the constant (ATTRIBUTES.md, SHOP_EVENTS.md, SHOP_OPTIONS.md).

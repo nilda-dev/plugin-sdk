@@ -291,7 +291,7 @@ func (r rig) paid(t *testing.T) nilda.PaymentSession {
 // The payer's words are whole in the six languages, named by key in Go, never written there (plugin-sdk v0.91.0) — the
 // check a real gateway copies with this directory.
 func TestThePayersWordsAreWhole(t *testing.T) {
-	nildatest.CheckWords(t, nildatest.WordsCheck{})
+	nildatest.CheckWords(t, nildatest.WordsCheck{DynamicPrefixes: []string{"checkout.already."}})
 }
 
 // The processor's page speaks the payer's language: the session's locale picks the words.
@@ -299,8 +299,20 @@ func TestTheProcessorsPageSpeaksThePayersLanguage(t *testing.T) {
 	if got := words.T("de-AT", "checkout.pay", nil); got != "Bezahlen" {
 		t.Errorf("de-AT: %q", got)
 	}
-	if got := words.T("fa", "checkout.already", map[string]any{"status": "resolved"}); !strings.Contains(got, "resolved") {
-		t.Errorf("fa: %q", got)
+	// Every status a payer can come back to has its own sentence, and no translation shows the status code.
+	for _, status := range []string{nilda.PaymentPending, nilda.PaymentAuthorized, nilda.PaymentResolved,
+		nilda.PaymentRejected, nilda.PaymentExpired} {
+		if !words.HasKey("checkout.already." + status) {
+			t.Errorf("no sentence for a payment that is %s", status)
+		}
+		for _, lang := range nilda.ShippedLanguages() {
+			if lang == nilda.WordsSource {
+				continue // English may say "expired" as a word
+			}
+			if got := words.T(lang, "checkout.already."+status, nil); strings.Contains(got, status) {
+				t.Errorf("%s %s: %q shows the status code", lang, status, got)
+			}
+		}
 	}
 	r := httptest.NewRequest(http.MethodGet, "/checkout", nil)
 	r.Header.Set("Accept-Language", "fr-CH,fr;q=0.9,en;q=0.8")

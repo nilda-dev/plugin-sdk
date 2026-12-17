@@ -133,6 +133,8 @@ field Visitor.Locale string
 field Visitor.ShowPricesIncludingTax bool
 field WordsCheck.Dir string
 field WordsCheck.DynamicPrefixes []string
+field WordsCheck.KeepTranslations map[string]string
+field WordsCheck.KeyFuncs map[string]int
 field WordsCheck.Languages []string
 field WordsCheck.Manifest string
 field WordsCheck.Root string
