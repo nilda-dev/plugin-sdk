@@ -37,11 +37,13 @@ import (
 //   - "admin." keys are words CORE draws for you — a page label, a column, a notice, a report's status. plugin.json's
 //     `translations` block is generated from them alone (ManifestTranslations), keyed by their English as Core looks a
 //     label up; plugin.json shows that English, or your Go writes it as words.English("admin.…"), never as a literal.
-//     Rewording an admin label means rewording it in en.json and plugin.json alike: Core matches the two by that text.
+//     Rewording an admin label means rewording it in en.json and plugin.json alike: Core matches the two by that text,
+//     so an admin label holds no hole.
 //   - "mail.<template>.subject", ".text" and ".html" are a declared mail's default words (EmailDefaults), generated
-//     into plugin.json's `email_templates`; Core's Liquid ({{ order_number }}) is copied untouched.
-//   - every other key is a word you draw or send yourself, read at run time with T. Its words never reach plugin.json,
-//     so the same English can be a different word here than on an admin page ("Open" the button, "Open" the status).
+//     into plugin.json's `email_templates`; their holes are Core's Liquid ({{ order_number }}), copied untouched.
+//   - every other key is a word you draw or send yourself, read at run time with T, its holes {name}. Its words never
+//     reach plugin.json, so the same English can be a different word here than on an admin page ("Open" the button,
+//     "Open" the status).
 //
 // THIS DIFFERS FROM CORE'S OWN CATALOGUES BY DESIGN: Core keys its catalogues by the English sentence; a plugin keys by
 // name. plugin.json's `translations` stays keyed by English, because that is how Core looks a label up — the part the
@@ -51,9 +53,10 @@ import (
 // a log line and an error for the owner stay English in Go, and nothing mechanical can say that a sentence written into
 // a buyer's page in Go should have been a key. nildatest.CheckWords catches what can be caught — a key missing in a
 // language, a placeholder lost, a key no code names, a stale plugin.json, a translation hardcoded in Go — and the rest
-// is the author's. It sees a key where Go writes it as a literal: at T, English, InEveryLanguage and HasKey, at a
-// wrapper of yours it is told about (WordsCheck.KeyFuncs), and as any string literal equal to a key, a constant's
-// included; a key built at run time ("payment.refused." + code) it sees only by its prefix (WordsCheck.DynamicPrefixes).
+// is the author's. It sees a key where Go names it — a literal, or a constant of the same package holding one — at T,
+// English, InEveryLanguage and HasKey, and at a wrapper of yours it is told about (WordsCheck.KeyFuncs); any string
+// literal equal to a key keeps that key from being dead; a key built at run time ("payment.refused." + code) it sees
+// only by its prefix (WordsCheck.DynamicPrefixes).
 //
 // Plural forms are not in this version: a language holds the keys English holds, no more (nildatest.CheckWords). A
 // sentence about a count says it the way every language can ("Items: {count}").
@@ -64,7 +67,7 @@ const WordsDir = "translations"
 // WordsSource is the language every other is held to: en.json must exist, and holds every key.
 const WordsSource = "en"
 
-// MaxWordsLanguages bounds the languages a plugin ships, English included: English and the
+// MaxWordsLanguages bounds the language files a plugin ships, English and regional files included: English and the
 // MaxManifestTranslationLocales other languages plugin.json's `translations` can carry.
 const MaxWordsLanguages = MaxManifestTranslationLocales + 1
 
@@ -83,9 +86,10 @@ func ShippedLanguages() []string { return append([]string(nil), shippedLanguages
 
 var (
 	wordsKeyShape = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$`)
-	// A file's language: a lowercase tag Core takes in plugin.json ("de", "pt-br", "zh-hant"; Core's own shape is
-	// ^[a-z]{2,3}(-[A-Za-z]{2,4})?$, a file name is its lowercase).
-	wordsLangShape = regexp.MustCompile(`^[a-z]{2,3}(-[a-z]{2,4})?$`)
+	// A file's language: a lowercase tag ("de", "pt-br", "es-419", "zh-hant"), Core's shape for a mail's language. A
+	// base language's admin words reach plugin.json's translations, whose shape it also is; a regional file reaches only
+	// a mail's defaults.
+	wordsLangShape = regexp.MustCompile(`^[a-z]{2,3}(-[a-z0-9]{2,8})?$`)
 	// A placeholder T fills ({ref}); a mail's Liquid output ({{ order_number }}) and tag ({% if note %}), which T
 	// leaves as written.
 	wordsHole = regexp.MustCompile(`(?s)\{\{.*?\}\}|\{%.*?%\}|\{[a-z][a-z0-9_]*\}`)
@@ -114,7 +118,7 @@ type Words struct {
 }
 
 // LoadWords reads every <language>.json in dir of fsys (an embed.FS, usually): a flat JSON object of key → text.
-// It refuses en.json missing, a file name that is no lowercase language tag ("de", "pt-br"), a key of another shape, a
+// It refuses en.json missing, a file name that is no lowercase language tag ("de", "pt-br", "es-419"), a key of another shape, a
 // key twice in a file, an empty text, a text past MaxWordsTextBytes or not UTF-8, and more than MaxWordsLanguages
 // languages. A key missing in a language other than English, or one English lacks, is not refused here — T falls back
 // to the English — but nildatest.CheckWords fails on both.
@@ -209,19 +213,25 @@ func MustLoadWords(fsys fs.FS, dir string) *Words {
 }
 
 // wordsLanguages are the languages a locale is looked up in, most exact first: "zh-Hant-TW" reads "zh-hant-tw", then
-// "zh-hant", then "zh"; "de_AT" reads "de-at", then "de". A header's list ("fr-CH, fr;q=0.9") is read by its first tag.
+// "zh-hant", then "zh"; "de_AT" reads "de-at", then "de". A header's list ("it-CH, de;q=0.9") is read tag by tag, in
+// the order it is written.
 func wordsLanguages(locale string) []string {
-	l, _, _ := strings.Cut(locale, ",")
-	l, _, _ = strings.Cut(l, ";")
-	l = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(l), "_", "-"))
 	var out []string
-	for l != "" {
-		out = append(out, l)
-		i := strings.LastIndexByte(l, '-')
-		if i < 0 {
-			break
+	seen := map[string]bool{}
+	for _, tag := range strings.Split(locale, ",") {
+		tag, _, _ = strings.Cut(tag, ";")
+		l := wordsLang(tag)
+		for l != "" && l != "*" {
+			if !seen[l] {
+				seen[l] = true
+				out = append(out, l)
+			}
+			i := strings.LastIndexByte(l, '-')
+			if i < 0 {
+				break
+			}
+			l = l[:i]
 		}
-		l = l[:i]
 	}
 	return out
 }
@@ -232,9 +242,10 @@ func wordsLang(lang string) string {
 }
 
 // T is key's words in locale, with each {name} filled from args: the exact language ("pt-br"), else each shorter tag
-// ("pt"), else English, else the key itself — never blank, so a key no file has shows as itself on the page, which a
-// test can see. A value is written with fmt's %v; a {name} args does not hold stays as it is, a value is never read
-// again for holes (one pass), and a mail's Liquid ({{ name }}, {% if … %}) is left as written.
+// ("pt"), else the next tag of a header's list, else English, else the key itself — never blank, so a key no file has
+// shows as itself on the page, which a test can see. A value is written with fmt's %v (nil as nothing); a {name} args
+// does not hold stays as it is, a value is never read again for holes (one pass), and a mail's Liquid ({{ name }},
+// {% if … %}) is left as written.
 func (w *Words) T(locale, key string, args map[string]any) string {
 	text, ok := w.lookup(locale, key)
 	if !ok {
@@ -245,10 +256,14 @@ func (w *Words) T(locale, key string, args map[string]any) string {
 	}
 	// A Liquid hole ({{name}}, {% if %}) is matched whole, so it never names an argument and stays as written.
 	return wordsHole.ReplaceAllStringFunc(text, func(hole string) string {
-		if v, ok := args[hole[1:len(hole)-1]]; ok {
-			return fmt.Sprint(v)
+		v, ok := args[hole[1:len(hole)-1]]
+		switch {
+		case !ok:
+			return hole
+		case v == nil:
+			return ""
 		}
-		return hole
+		return fmt.Sprint(v)
 	})
 }
 
@@ -261,6 +276,17 @@ func (w *Words) lookup(locale, key string) (string, bool) {
 	return "", false
 }
 
+// Language is the language a page for locale is in: the first of T's languages that has a file, else English — what
+// a page's lang attribute says, so a screen reader reads the words in the language they are in.
+func (w *Words) Language(locale string) string {
+	for _, lang := range wordsLanguages(locale) {
+		if _, ok := w.byLang[lang]; ok {
+			return lang
+		}
+	}
+	return WordsSource
+}
+
 // English is key's English words: what a plugin writes where Core translates by the English text (an admin notice, a
 // report's status), so its Go names the key and never the sentence. The key itself when en.json has none.
 func (w *Words) English(key string) string {
@@ -270,9 +296,9 @@ func (w *Words) English(key string) string {
 	return key
 }
 
-// Text is key's words in exactly lang ("pt-BR" and "pt_br" name pt-br.json), with no fallback; ok is false when that
+// Exact is key's words in exactly lang ("pt-BR" and "pt_br" name pt-br.json), with no fallback; ok is false when that
 // language has none.
-func (w *Words) Text(lang, key string) (text string, ok bool) {
+func (w *Words) Exact(lang, key string) (text string, ok bool) {
 	text, ok = w.byLang[wordsLang(lang)][key]
 	return text, ok
 }
@@ -327,16 +353,16 @@ func (w *Words) KeysIn(lang string) []string {
 // there gets a block — a base language ("pt"), since Core reads a page's labels by the site's primary tag; a regional
 // file's admin words ("pt-br") never reach plugin.json. A translation equal to its English is left out (Core shows the
 // English anyway). It is an error for two admin keys with one English to say different words in a language (Core looks
-// a label up by its English, so one English text has one translation), and for a text past
-// MaxManifestTranslationLen characters (Core refuses the manifest).
+// a label up by its English, so one English text has one translation), and for a text Core would refuse in the
+// manifest: past MaxManifestTranslationLen characters, or holding a hidden character (a control, a direction mark, a
+// soft hyphen — a joiner inside a Persian or Arabic word is fine).
 func (w *Words) ManifestTranslations() (map[string]map[string]string, error) {
 	en := w.byLang[WordsSource]
 	byEnglish := map[string][]string{}
 	for key, text := range en {
 		if strings.HasPrefix(key, "admin.") {
-			if n := utf8.RuneCountInString(text); n > MaxManifestTranslationLen {
-				return nil, fmt.Errorf("nilda: %s is %d characters in %s.json; plugin.json's translations take at most %d",
-					key, n, WordsSource, MaxManifestTranslationLen)
+			if err := manifestText(key, WordsSource, text); err != nil {
+				return nil, err
 			}
 			byEnglish[text] = append(byEnglish[text], key)
 		}
@@ -354,9 +380,8 @@ func (w *Words) ManifestTranslations() (map[string]map[string]string, error) {
 				if !ok || t == english {
 					continue
 				}
-				if n := utf8.RuneCountInString(t); n > MaxManifestTranslationLen {
-					return nil, fmt.Errorf("nilda: %s is %d characters in %s.json; plugin.json's translations take at most %d",
-						key, n, lang, MaxManifestTranslationLen)
+				if err := manifestText(key, lang, t); err != nil {
+					return nil, err
 				}
 				if said != "" && t != said {
 					return nil, fmt.Errorf("nilda: %q is %q under %s and %q under %s in %s.json; Core looks a label up by its "+
@@ -373,6 +398,19 @@ func (w *Words) ManifestTranslations() (map[string]map[string]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// manifestText refuses a text plugin.json's translations cannot carry, as Core would at install.
+func manifestText(key, lang, text string) error {
+	if n := utf8.RuneCountInString(text); n > MaxManifestTranslationLen {
+		return fmt.Errorf("nilda: %s is %d characters in %s.json; plugin.json's translations take at most %d",
+			key, n, lang, MaxManifestTranslationLen)
+	}
+	if hiddenRune(text) {
+		return fmt.Errorf("nilda: %s in %s.json holds a hidden character (a control, a direction mark, a soft hyphen); "+
+			"Core refuses it in plugin.json's translations", key, lang)
+	}
+	return nil
 }
 
 // EmailDefaults is a declared mail's default words by language, from its "mail.<templateKey>.subject", ".text" and

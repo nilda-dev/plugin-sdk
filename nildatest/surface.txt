@@ -141,6 +141,7 @@ field WordsCheck.Manifest string
 field WordsCheck.Root string
 field WordsCheck.SameAsEnglish []string
 field WordsCheck.ScriptAllowed map[string]string
+field WordsCheck.WordsVars []string
 func AsAgent(*http.Request, nilda.Agent) (*http.Request)
 func AsUser(*http.Request, nilda.Viewer) (*http.Request)
 func AsksForSignIn(*http.Response) (bool)

@@ -39,6 +39,8 @@ func TestWordsAreReadAndFallBackNeverToBlank(t *testing.T) {
 		{"zh-Hant-TW", "shop.hello", "你好"},       // each shorter tag in turn
 		{"pt-BR, pt;q=0.9", "shop.hello", "Olá"}, // a header's list: its first tag
 		{"de;q=0.8", "order.placed", "Bestellung N-1 ist aufgegeben."},
+		{"it-CH, it;q=0.9, de;q=0.8", "order.placed", "Bestellung N-1 ist aufgegeben."}, // no Italian: the next tag
+		{"*", "order.placed", "Order N-1 is placed."},
 	} {
 		if got := w.T(c.locale, c.key, map[string]any{"ref": "N-1"}); got != c.want {
 			t.Errorf("T(%q, %q) = %q, want %q", c.locale, c.key, got, c.want)
@@ -66,8 +68,20 @@ func TestWordsAreReadAndFallBackNeverToBlank(t *testing.T) {
 	if got := w.KeysIn("DE"); !reflect.DeepEqual(got, []string{"admin.orders", "order.placed"}) {
 		t.Errorf("KeysIn: %v", got)
 	}
-	if text, ok := w.Text("pt_BR", "shop.hello"); !ok || text != "Olá" {
-		t.Errorf("Text names a file whatever the tag's case: %q %v", text, ok)
+	if text, ok := w.Exact("pt_BR", "shop.hello"); !ok || text != "Olá" {
+		t.Errorf("Exact names a file whatever the tag's case: %q %v", text, ok)
+	}
+	if _, ok := w.Exact("pt", "shop.hello"); ok {
+		t.Error("Exact fell back")
+	}
+	for locale, want := range map[string]string{"de-AT": "de", "pt-BR": "pt-br", "it": "en", "it, de;q=0.9": "de", "": "en",
+		"zh-Hant-TW": "zh-hant"} {
+		if got := w.Language(locale); got != want {
+			t.Errorf("Language(%q) = %q, want %q", locale, got, want)
+		}
+	}
+	if got := w.T("en", "order.placed", map[string]any{"ref": nil}); got != "Order  is placed." {
+		t.Errorf("a nil value: %q", got)
 	}
 }
 
@@ -94,8 +108,8 @@ func TestWordsThatCannotBeReadAreRefused(t *testing.T) {
 		"not an object":       {"en.json": `["shop.hello"]`},
 		"something after":     {"en.json": `{"shop.hello": "Hello"} {}`},
 		"no language tag":     {"en.json": `{"shop.hello": "Hello"}`, "German.json": `{"shop.hello": "Hallo"}`},
-		"a tag Core refuses":  {"en.json": `{"shop.hello": "Hello"}`, "es-419.json": `{"shop.hello": "Hola"}`},
 		"a capital in a tag":  {"en.json": `{"shop.hello": "Hello"}`, "pt-BR.json": `{"shop.hello": "Olá"}`},
+		"a long region":       {"en.json": `{"shop.hello": "Hello"}`, "de-abcdefghi.json": `{"shop.hello": "Hallo"}`},
 		"a NUL":               {"en.json": "{\"shop.hello\": \"Hel\\u0000lo\"}"},
 		"English and thirteen others": func() map[string]string {
 			m := map[string]string{"en.json": `{"shop.hello": "Hello"}`}
@@ -118,8 +132,13 @@ func TestWordsThatCannotBeReadAreRefused(t *testing.T) {
 	for _, l := range []string{"fr", "es", "it", "nl", "pl", "pt", "sv", "da", "fi", "cs", "el"} {
 		twelve[l+".json"] = `{"shop.hello": "x"}`
 	}
+	twelve["es-419.json"] = `{"shop.hello": "Hola"}` // a regional file Core takes for a mail (^[a-z]{2,3}(-[a-z0-9]{2,8})?$)
+	if _, err := LoadWords(wordsFS(twelve), WordsDir); err == nil {
+		t.Error("fourteen files loaded")
+	}
+	delete(twelve, "el.json")
 	if _, err := LoadWords(wordsFS(twelve), WordsDir); err != nil {
-		t.Errorf("English and twelve others: %v", err)
+		t.Errorf("English, a regional file and eleven others: %v", err)
 	}
 	defer func() {
 		if recover() == nil {
@@ -185,5 +204,19 @@ func TestTheManifestsTranslationsAreGeneratedFromTheWords(t *testing.T) {
 	}), WordsDir)
 	if _, err := long.ManifestTranslations(); err == nil || !strings.Contains(err.Error(), "admin.help") {
 		t.Errorf("a label longer than Core takes: %v", err)
+	}
+	hidden := MustLoadWords(wordsFS(map[string]string{
+		"en.json": `{"admin.orders": "Orders"}`,
+		"de.json": "{\"admin.orders\": \"Bestel\u00adlungen\"}",
+	}), WordsDir)
+	if _, err := hidden.ManifestTranslations(); err == nil || !strings.Contains(err.Error(), "hidden character") {
+		t.Errorf("a soft hyphen Core refuses: %v", err)
+	}
+	joined := MustLoadWords(wordsFS(map[string]string{
+		"en.json": `{"admin.orders": "Orders"}`,
+		"fa.json": "{\"admin.orders\": \"سفارش\u200cها\"}",
+	}), WordsDir)
+	if _, err := joined.ManifestTranslations(); err != nil {
+		t.Errorf("a joiner inside a Persian word is refused: %v", err)
 	}
 }

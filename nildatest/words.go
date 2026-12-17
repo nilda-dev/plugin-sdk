@@ -12,11 +12,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"testing"
 	"unicode"
+	"unicode/utf8"
 
 	nilda "github.com/nilda-dev/plugin-sdk"
 )
@@ -29,7 +31,8 @@ type WordsCheck struct {
 	Dir string
 	// Manifest is plugin.json under Root; "-" for a plugin with none. Default "plugin.json".
 	Manifest string
-	// Languages are the languages every key must be in. Default nilda.ShippedLanguages().
+	// Languages are the languages every key must be in. Default nilda.ShippedLanguages(). Every other file in Dir is
+	// still held to the rest: its holes, its braces, no key English lacks.
 	Languages []string
 	// SameAsEnglish are keys whose words may equal the English: "shop.brand" in every language, "de:shop.cart" in
 	// German only (a word German borrowed). A brand ("PayPal"), a code.
@@ -37,41 +40,50 @@ type WordsCheck struct {
 	// DynamicPrefixes are key prefixes the code builds at run time ("payment.refused." + code): no literal names such a
 	// key, so the dead-word check leaves them be. Every key under one must still be in every language.
 	DynamicPrefixes []string
-	// KeyFuncs are functions or methods of the plugin's own that take a key, by name → the index of the argument that
-	// holds it: a wrapper like `func say(locale, key string) string` is {"say": 1}. A literal passed there is checked
-	// like one passed to T.
+	// KeyFuncs are functions or methods of the plugin's own that take a key, by name → the index (from 0) of the
+	// argument that holds it: a wrapper like `func say(locale, key string) string` is {"say": 1}. A key passed there —
+	// a literal, or a constant of the same package — is checked like one passed to T.
 	KeyFuncs map[string]int
+	// WordsVars are the names the plugin's *nilda.Words is reached by ("words" for words.T, p.words.T). Empty: a call
+	// named T, English, InEveryLanguage or HasKey counts on any receiver, so a method of that name on another type
+	// (cfg.HasKey("database.url")) is read as a key; name the variable here and only calls on it count.
+	WordsVars []string
 	// ScriptAllowed are non-test Go files (slash paths under Root) that may hold Arabic-script letters in a string or
 	// rune literal, each with its reason: a language's own name in a picker, a digit table.
 	ScriptAllowed map[string]string
 	// KeepTranslations are languages of plugin.json's `translations` ("*" for every language) that may hold entries the
 	// words do not generate, each with its reason: "en" mapping a raw choice value to its English label, "*" while a
 	// plugin moves its labels into the words in slices. In any other language such an entry fails — an admin label
-	// reworded in plugin.json but not in en.json leaves one behind. A mail's `defaults` in a language the words lack is
-	// held the same way.
+	// reworded in plugin.json but not in en.json leaves one behind. While a language is kept, an entry whose English
+	// plugin.json no longer shows and no Go literal holds is only logged. A mail's `defaults` in a language the words
+	// lack is held the same way.
 	KeepTranslations map[string]string
 }
 
 // CheckWords holds a plugin's words to the format (nilda.Words) and fails t for each of:
 //
-//  1. a key missing in any of the Languages, whose words there are the English (unless SameAsEnglish lets it), or
-//     that a language has and English does not;
-//  2. a translation whose placeholders ({ref}, a mail's {{ … }} and {% … %}) are not the English's;
-//  3. a key named in Go (words.T(locale, "…"), English("…"), InEveryLanguage("…"), HasKey("…"), and each of
-//     KeyFuncs) that en.json does not hold, or that has no key's shape;
+//  1. a key missing in any of the Languages, or — in any language file — whose words are the English (unless
+//     SameAsEnglish lets it), or that English does not have;
+//  2. a text whose holes are not the English's ({ref}, a mail's {{ … }} and {% … %}), a brace that is no hole
+//     ({orderRef}, { ref }), a {name} in a mail's words (Core's mail prints it as written) or Liquid outside them, and
+//     a mail's subject past Core's 200 characters;
+//  3. a key named in Go (words.T(locale, "…"), English, InEveryLanguage, HasKey, and each of KeyFuncs — a literal, or
+//     a constant of the same package) that en.json does not hold, or that has no key's shape;
 //  4. a key of en.json nothing uses — dead words: an "admin." key whose English plugin.json does not show and no Go
 //     literal names; a "mail.<template>." key whose template plugin.json does not declare (or a part other than
 //     subject, text, html; or a mail with a subject and no text); any other key no Go string literal equals, unless
-//     it is under one of DynamicPrefixes;
+//     it is under one of DynamicPrefixes; and a regional file's admin words whose base language has no file;
 //  5. plugin.json's `translations`, or a mail's `defaults` in its `email_templates`, that differ from what the words
 //     generate (nilda.Words.ManifestTranslations, EmailDefaults), or hold entries the words do not generate in a
-//     language KeepTranslations does not name, or pass Core's bounds (languages, strings per language).
-//     NILDA_UPDATE_WORDS=1 writes the generated entries in place, in the file's own indentation; it never deletes an
-//     entry and never touches the rest of the file;
+//     language KeepTranslations does not name, or pass Core's bounds (languages, strings, bytes per language and in
+//     all, characters, hidden characters), or a member named twice in one object anywhere in plugin.json.
+//     NILDA_UPDATE_WORDS=1 writes each generated entry in place — an entry where it is, a new one after the last of
+//     its object — in the file's own indentation and line ends: every other byte stays, the order of entries and a
+//     mail's fields the SDK does not know included, and no entry is ever deleted;
 //  6. a string or rune literal in non-test Go holding Arabic-script letters, unless its file is in ScriptAllowed: every
 //     per-language table of sentences has its Persian and Arabic cells, so a translation hardcoded in Go cannot pass.
 //
-// What no scan can tell — English a buyer reads written into Go instead of a key, a key passed through a variable to a
+// What no scan can tell — English a buyer reads written into Go instead of a key, a key passed through a variable or a
 // function KeyFuncs does not name — is the author's (nilda.Words).
 func CheckWords(t testing.TB, c WordsCheck) {
 	t.Helper()
@@ -84,31 +96,62 @@ func CheckWords(t testing.TB, c WordsCheck) {
 	if c.Manifest == "" {
 		c.Manifest = "plugin.json"
 	}
-	if len(c.Languages) == 0 {
-		c.Languages = nilda.ShippedLanguages()
+	langs := c.Languages
+	if len(langs) == 0 {
+		langs = nilda.ShippedLanguages()
 	}
-	for i, l := range c.Languages {
-		c.Languages[i] = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(l), "_", "-"))
+	c.Languages = make([]string, len(langs))
+	for i, l := range langs {
+		c.Languages[i] = wordsLang(l)
+	}
+	for name, arg := range c.KeyFuncs {
+		if arg < 0 {
+			t.Fatalf("WordsCheck.KeyFuncs[%q] is %d: the index of the argument that holds the key, from 0", name, arg)
+		}
 	}
 	w, err := nilda.LoadWords(os.DirFS(c.Root), c.Dir)
 	if err != nil {
 		t.Fatalf("the words do not load: %v", err)
 	}
-	same := setOf(c.SameAsEnglish)
+	same := map[string]bool{}
+	for _, s := range c.SameAsEnglish {
+		if lang, key, ok := strings.Cut(s, ":"); ok {
+			s = wordsLang(lang) + ":" + key
+		}
+		same[s] = true
+	}
 	keys := w.Keys()
 
-	// 1 and 2: every key in every language, its holes kept; no key English lacks.
+	// 1: every key in every language.
 	for _, lang := range c.Languages {
 		if lang == nilda.WordsSource {
 			continue
 		}
 		var missing []string
 		for _, key := range keys {
-			en := w.English(key)
-			text, ok := w.Text(lang, key)
-			switch {
-			case !ok:
+			if _, ok := w.Exact(lang, key); !ok {
 				missing = append(missing, key)
+			}
+		}
+		if len(missing) > 0 {
+			t.Errorf("%s/%s.json lacks %d key(s): %s", c.Dir, lang, len(missing), strings.Join(firstOf(missing, 20), ", "))
+		}
+	}
+	// 1 and 2, in every file: no key English lacks, no English copied, the holes kept, no stray brace.
+	for _, lang := range w.Languages() {
+		var extra []string
+		for _, key := range w.KeysIn(lang) {
+			text, _ := w.Exact(lang, key)
+			checkWordsText(t, c.Dir, lang, key, text)
+			if !w.HasKey(key) {
+				extra = append(extra, key)
+				continue
+			}
+			if lang == nilda.WordsSource {
+				continue
+			}
+			en := w.English(key)
+			switch {
 			case text == en && !same[key] && !same[lang+":"+key]:
 				t.Errorf("%s/%s.json: %q is the English %q (a brand or a code? list %q or %q in SameAsEnglish)",
 					c.Dir, lang, key, en, key, lang+":"+key)
@@ -117,25 +160,25 @@ func CheckWords(t testing.TB, c WordsCheck) {
 					nilda.WordsPlaceholders(text), nilda.WordsPlaceholders(en))
 			}
 		}
-		if len(missing) > 0 {
-			t.Errorf("%s/%s.json lacks %d key(s): %s", c.Dir, lang, len(missing), strings.Join(firstOf(missing, 20), ", "))
-		}
-	}
-	for _, lang := range w.Languages() {
-		var extra []string
-		for _, key := range w.KeysIn(lang) {
-			if !w.HasKey(key) {
-				extra = append(extra, key)
-			}
-		}
 		if len(extra) > 0 {
 			t.Errorf("%s/%s.json has %d key(s) %s.json does not (a key starts in English): %s", c.Dir, lang, len(extra),
 				nilda.WordsSource, strings.Join(firstOf(extra, 20), ", "))
 		}
+		if base, _, regional := strings.Cut(lang, "-"); regional {
+			if !hasLanguage(w, base) {
+				for _, key := range w.KeysIn(lang) {
+					if strings.HasPrefix(key, "admin.") {
+						t.Errorf("%s/%s.json has admin words and there is no %s.json: Core reads admin labels by the "+
+							"base language, so they never reach plugin.json", c.Dir, lang, base)
+						break
+					}
+				}
+			}
+		}
 	}
 
 	// 3 and 6: what the Go sources name and hold.
-	scan := scanWordsSources(t, c.Root, c.KeyFuncs)
+	scan := scanWordsSources(t, c.Root, c.KeyFuncs, c.WordsVars)
 	var unknown []string
 	for key, at := range scan.named {
 		switch {
@@ -164,6 +207,10 @@ func CheckWords(t testing.TB, c WordsCheck) {
 	if c.Manifest != "-" {
 		if raw, err = os.ReadFile(manifestPath); err != nil {
 			t.Fatalf("%s: %v (a plugin with none says Manifest: \"-\")", manifestPath, err)
+		}
+		if dup := duplicateMember(raw); dup != "" {
+			t.Fatalf("%s names %s twice in one object; Core reads the last, this check cannot tell which you meant — "+
+				"keep one", c.Manifest, dup)
 		}
 		if man, err = readManifestWords(raw); err != nil {
 			t.Fatalf("%s: %v", manifestPath, err)
@@ -220,67 +267,79 @@ func CheckWords(t testing.TB, c WordsCheck) {
 		t.Fatal(err)
 	}
 	kept := func(lang string) bool {
-		_, all := c.KeepTranslations["*"]
-		_, one := c.KeepTranslations[lang]
-		return all || one
+		for k := range c.KeepTranslations {
+			if k == "*" || wordsLang(k) == wordsLang(lang) {
+				return true
+			}
+		}
+		return false
 	}
-	var stale, strays []string
+	var stale, strays, orphans []string
+	edits := map[string]map[string]string{} // language → English → the words, for each entry that is not as generated
 	merged := map[string]map[string]string{}
 	for lang, entries := range man.translations {
+		merged[lang] = map[string]string{}
 		for english, said := range entries {
-			if merged[lang] == nil {
-				merged[lang] = map[string]string{}
-			}
 			merged[lang][english] = said
-			if _, ok := generated[lang][english]; !ok && !kept(lang) {
+			if _, ok := generated[lang][english]; ok {
+				continue
+			}
+			switch {
+			case !kept(lang):
 				strays = append(strays, fmt.Sprintf("%s %q", lang, english))
+			case !man.shown[english] && !scan.literal[english]:
+				orphans = append(orphans, fmt.Sprintf("%s %q", lang, english))
 			}
 		}
 	}
 	for lang, entries := range generated {
 		for english, said := range entries {
-			if merged[lang][english] != said {
-				stale = append(stale, fmt.Sprintf("%s %q", lang, english))
+			if old, ok := merged[lang][english]; ok && old == said {
+				continue
 			}
+			stale = append(stale, fmt.Sprintf("%s %q", lang, english))
 			if merged[lang] == nil {
 				merged[lang] = map[string]string{}
 			}
 			merged[lang][english] = said
+			if edits[lang] == nil {
+				edits[lang] = map[string]string{}
+			}
+			edits[lang][english] = said
 		}
 	}
-	if n := len(nonEmpty(merged)); n > nilda.MaxManifestTranslationLocales {
-		t.Errorf("%s's translations would carry %d languages; Core takes at most %d", c.Manifest, n, nilda.MaxManifestTranslationLocales)
+	checkManifestBounds(t, c.Manifest, merged)
+	if len(orphans) > 0 {
+		t.Logf("%s keeps %d translation(s) whose English it no longer shows and no Go literal holds (kept by "+
+			"KeepTranslations; once the language is no longer kept they fail): %s", c.Manifest, len(orphans),
+			strings.Join(firstOf(orphans, 20), ", "))
 	}
-	for lang, entries := range merged {
-		if len(entries) > nilda.MaxManifestTranslationStrings {
-			t.Errorf("%s's translations would carry %d strings in %s; Core takes at most %d", c.Manifest, len(entries), lang,
-				nilda.MaxManifestTranslationStrings)
-		}
-	}
-	var mailStale []int
-	mailDefaults := map[int]map[string]nilda.EmailTemplateText{}
+	var mailStale []mailEdit
 	for i, tpl := range man.templates {
 		want := w.EmailDefaults(tpl.Key)
 		if len(want) == 0 {
 			continue
 		}
-		all := map[string]nilda.EmailTemplateText{}
-		for lang, text := range tpl.Defaults {
-			all[lang] = text
+		for lang := range tpl.Defaults {
 			if _, ok := want[lang]; !ok && !kept(lang) {
 				strays = append(strays, fmt.Sprintf("the mail %s's defaults in %s", tpl.Key, lang))
 			}
 		}
-		changed := false
 		for lang, text := range want {
-			if old, ok := tpl.Defaults[lang]; !ok || old != text {
-				changed = true
+			old := tpl.Defaults[lang]
+			fields := map[string]string{}
+			if old.Subject != text.Subject {
+				fields["subject"] = text.Subject
 			}
-			all[lang] = text
-		}
-		if changed {
-			mailStale = append(mailStale, i)
-			mailDefaults[i] = all
+			if old.Text != text.Text {
+				fields["text"] = text.Text
+			}
+			if text.HTML != "" && old.HTML != text.HTML {
+				fields["html"] = text.HTML
+			}
+			if len(fields) > 0 {
+				mailStale = append(mailStale, mailEdit{template: i, key: tpl.Key, lang: lang, fields: fields})
+			}
 		}
 	}
 	if len(strays) > 0 {
@@ -289,9 +348,9 @@ func CheckWords(t testing.TB, c WordsCheck) {
 			c.Manifest, len(strays), strings.Join(firstOf(strays, 20), ", "))
 	}
 	if os.Getenv("NILDA_UPDATE_WORDS") == "1" && (len(stale) > 0 || len(mailStale) > 0) {
-		out, err := rewriteManifestWords(raw, len(stale) > 0, merged, mailStale, mailDefaults)
+		out, err := rewriteManifestWords(raw, edits, mailStale)
 		if err != nil {
-			t.Fatalf("%s: %v", manifestPath, err)
+			t.Fatalf("%s: %v; nothing was written", manifestPath, err)
 		}
 		if err := os.WriteFile(manifestPath, out, 0o644); err != nil {
 			t.Fatal(err)
@@ -304,12 +363,87 @@ func CheckWords(t testing.TB, c WordsCheck) {
 	}
 	if len(mailStale) > 0 {
 		var names []string
-		for _, i := range mailStale {
-			names = append(names, man.templates[i].Key)
+		for _, m := range mailStale {
+			names = append(names, m.key+" "+m.lang)
 		}
 		t.Errorf("%s's email_templates defaults are not what %s/ generates (%s); run NILDA_UPDATE_WORDS=1 go test -run %s",
-			c.Manifest, c.Dir, strings.Join(names, ", "), t.Name())
+			c.Manifest, c.Dir, strings.Join(firstOf(names, 10), ", "), t.Name())
 	}
+}
+
+// wordsHole is nilda's own hole: a {name} T fills, a mail's Liquid {{ … }} and {% … %}. words_test.go holds the two
+// to the same holes.
+var wordsHole = regexp.MustCompile(`(?s)\{\{.*?\}\}|\{%.*?%\}|\{[a-z][a-z0-9_]*\}`)
+
+// checkWordsText holds one text to the holes its namespace may have: Liquid in a mail's words only, a {name} in every
+// other word, no brace that is neither, and a mail's subject within Core's bound.
+func checkWordsText(t testing.TB, dir, lang, key, text string) {
+	t.Helper()
+	mail := strings.HasPrefix(key, "mail.")
+	for _, hole := range wordsHole.FindAllString(text, -1) {
+		liquid := strings.HasPrefix(hole, "{{") || strings.HasPrefix(hole, "{%")
+		switch {
+		case strings.HasPrefix(key, "admin."):
+			t.Errorf("%s/%s.json: %q holds %s; Core looks an admin label up by its exact English, so it holds no hole",
+				dir, lang, key, hole)
+		case mail && !liquid:
+			t.Errorf("%s/%s.json: %q holds %s; a mail's words are Liquid — write {{ %s }}, or Core's mail prints it as written",
+				dir, lang, key, hole, strings.Trim(hole, "{}"))
+		case !mail && liquid:
+			t.Errorf("%s/%s.json: %q holds the Liquid %s; only a mail's words (mail.…) are Liquid — T fills {name}",
+				dir, lang, key, hole)
+		}
+	}
+	if rest := wordsHole.ReplaceAllString(text, ""); strings.ContainsAny(rest, "{}") {
+		t.Errorf("%s/%s.json: %q holds a brace that is no hole; a hole is {name} in lowercase letters, digits and "+
+			"underscores (or a mail's {{ … }}): %q", dir, lang, key, text)
+	}
+	if strings.HasSuffix(key, ".subject") && mail && utf8.RuneCountInString(text) > nilda.MaxManifestEmailSubjectLen {
+		t.Errorf("%s/%s.json: %q is %d characters; a mail's subject is at most %d", dir, lang, key,
+			utf8.RuneCountInString(text), nilda.MaxManifestEmailSubjectLen)
+	}
+}
+
+// checkManifestBounds holds plugin.json's translations, as they would be written, to what Core takes at install.
+func checkManifestBounds(t testing.TB, manifest string, merged map[string]map[string]string) {
+	t.Helper()
+	if len(merged) > nilda.MaxManifestTranslationLocales {
+		t.Errorf("%s's translations would carry %d languages; Core takes at most %d (an empty one counts)", manifest,
+			len(merged), nilda.MaxManifestTranslationLocales)
+	}
+	total := 0
+	for lang, entries := range merged {
+		if len(entries) > nilda.MaxManifestTranslationStrings {
+			t.Errorf("%s's translations would carry %d strings in %s; Core takes at most %d", manifest, len(entries), lang,
+				nilda.MaxManifestTranslationStrings)
+		}
+		size := 0
+		for english, said := range entries {
+			size += len(english) + len(said)
+		}
+		if size > nilda.MaxManifestTranslationLocaleBytes {
+			t.Errorf("%s's translations would carry %d bytes in %s; Core takes at most %d", manifest, size, lang,
+				nilda.MaxManifestTranslationLocaleBytes)
+		}
+		total += size
+	}
+	if total > nilda.MaxManifestTranslationBytes {
+		t.Errorf("%s's translations would carry %d bytes in all; Core takes at most %d", manifest, total,
+			nilda.MaxManifestTranslationBytes)
+	}
+}
+
+func wordsLang(lang string) string {
+	return strings.ToLower(strings.ReplaceAll(strings.TrimSpace(lang), "_", "-"))
+}
+
+func hasLanguage(w *nilda.Words, lang string) bool {
+	for _, l := range w.Languages() {
+		if l == lang {
+			return true
+		}
+	}
+	return false
 }
 
 // manifestWords is what CheckWords reads in plugin.json: every text it shows (outside `translations` and the mails'
@@ -383,52 +517,295 @@ func collectStrings(v any, into map[string]bool) {
 	}
 }
 
-// rewriteManifestWords writes the generated entries into plugin.json: each stale mail's `defaults` (last first, so
-// the earlier ones stay where they are), then `translations`.
-func rewriteManifestWords(raw []byte, translations bool, merged map[string]map[string]string, mails []int,
-	defaults map[int]map[string]nilda.EmailTemplateText) ([]byte, error) {
+// duplicateMember names the first member a JSON object of raw holds twice (`"translations" "de" "Orders"`), "" when
+// none.
+func duplicateMember(raw []byte) string {
+	type frame struct {
+		object  bool
+		names   map[string]bool
+		path    string
+		wantKey bool
+		last    string
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	var stack []*frame
+	closed := func() {
+		stack = stack[:len(stack)-1]
+		if n := len(stack); n > 0 && stack[n-1].object {
+			stack[n-1].wantKey = true
+		}
+	}
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return ""
+		}
+		var top *frame
+		if n := len(stack); n > 0 {
+			top = stack[n-1]
+		}
+		if top != nil && top.object && top.wantKey {
+			if tok == json.Delim('}') {
+				closed()
+				continue
+			}
+			name, _ := tok.(string)
+			if top.names[name] {
+				return strings.TrimSpace(top.path + " " + strconv.Quote(name))
+			}
+			top.names[name], top.last, top.wantKey = true, name, false
+			continue
+		}
+		switch tok {
+		case json.Delim('{'), json.Delim('['):
+			path := ""
+			if top != nil {
+				path = top.path + " []"
+				if top.object {
+					path = top.path + " " + strconv.Quote(top.last)
+				}
+			}
+			stack = append(stack, &frame{object: tok == json.Delim('{'), names: map[string]bool{},
+				path: strings.TrimSpace(path), wantKey: true})
+		case json.Delim(']'):
+			closed()
+		default:
+			if top != nil && top.object {
+				top.wantKey = true
+			}
+		}
+	}
+}
+
+// mailEdit is one language of one mail's defaults to write: the fields the words own and that differ.
+type mailEdit struct {
+	template  int
+	key, lang string
+	fields    map[string]string
+}
+
+// rewriteManifestWords writes the generated entries into plugin.json, each where it is or after the last of its
+// object: the mails' defaults first (last template first, so the earlier ones stay where they are), then the
+// translations. Nothing it does not write moves.
+func rewriteManifestWords(raw []byte, edits map[string]map[string]string, mails []mailEdit) ([]byte, error) {
+	j := jsonFile{raw: raw, nl: "\n"}
+	if bytes.Contains(raw, []byte("\r\n")) {
+		j.nl = "\r\n"
+	}
 	top := bytes.IndexByte(raw, '{')
 	if top < 0 {
 		return nil, errors.New("not a JSON object")
 	}
-	if len(mails) > 0 {
-		members, _, err := jsonObject(raw, top)
+	j.unit = "  "
+	if members, _, err := jsonObject(raw, top); err == nil && len(members) > 0 {
+		if in, ok := keyIndent(raw, members[0].keyStart); ok && in != "" {
+			j.unit = in
+		}
+	}
+	sort.SliceStable(mails, func(a, b int) bool {
+		if mails[a].template != mails[b].template {
+			return mails[a].template > mails[b].template
+		}
+		return mails[a].lang < mails[b].lang
+	})
+	for _, m := range mails {
+		list, err := j.member(top, "email_templates")
 		if err != nil {
 			return nil, err
 		}
-		var list *jsonMember
-		for i := range members {
-			if members[i].name == "email_templates" {
-				list = &members[i]
-			}
-		}
-		if list == nil {
-			return nil, errors.New("no email_templates")
-		}
-		starts, err := jsonArrayElements(raw, list.valStart)
+		starts, err := jsonArrayElements(j.raw, list)
 		if err != nil {
 			return nil, err
 		}
-		sort.Sort(sort.Reverse(sort.IntSlice(mails)))
-		for _, i := range mails {
-			if i >= len(starts) || raw[starts[i]] != '{' {
-				return nil, fmt.Errorf("email_templates[%d] is not an object", i)
-			}
-			if raw, err = setJSONMember(raw, starts[i], "defaults", defaults[i]); err != nil {
-				return nil, err
-			}
+		if m.template >= len(starts) || j.raw[starts[m.template]] != '{' {
+			return nil, fmt.Errorf("email_templates[%d] is not an object", m.template)
 		}
-	}
-	if translations {
-		var err error
-		if raw, err = setJSONMember(raw, top, "translations", nonEmpty(merged)); err != nil {
+		defaults, err := j.object(starts[m.template], "defaults")
+		if err != nil {
+			return nil, err
+		}
+		lang, err := j.object(defaults, m.lang)
+		if err != nil {
+			return nil, err
+		}
+		values := map[string]any{}
+		for k, v := range m.fields {
+			values[k] = v
+		}
+		if err := j.setMembers(lang, values); err != nil {
 			return nil, err
 		}
 	}
-	if !json.Valid(raw) {
-		return nil, errors.New("the rewrite would not be valid JSON; nothing was written")
+	langs := make([]string, 0, len(edits))
+	for lang := range edits {
+		langs = append(langs, lang)
 	}
-	return raw, nil
+	sort.Strings(langs)
+	for _, lang := range langs {
+		translations, err := j.object(top, "translations")
+		if err != nil {
+			return nil, err
+		}
+		block, err := j.object(translations, lang)
+		if err != nil {
+			return nil, err
+		}
+		values := map[string]any{}
+		for english, said := range edits[lang] {
+			values[english] = said
+		}
+		if err := j.setMembers(block, values); err != nil {
+			return nil, err
+		}
+	}
+	if !json.Valid(j.raw) {
+		return nil, errors.New("the rewrite would not be valid JSON")
+	}
+	return j.raw, nil
+}
+
+// jsonFile is plugin.json being written in place, the line end it uses, and one level of its indentation (its first
+// member's, "  " for a file with none).
+type jsonFile struct {
+	raw  []byte
+	nl   string
+	unit string
+}
+
+// member is where the value of the object's member name starts; an error when it has none.
+func (j *jsonFile) member(obj int, name string) (int, error) {
+	members, _, err := jsonObject(j.raw, obj)
+	if err != nil {
+		return 0, err
+	}
+	for _, m := range members {
+		if m.name == name {
+			return m.valStart, nil
+		}
+	}
+	return 0, fmt.Errorf("no %q", name)
+}
+
+// object is where the object under the member name of the object at obj starts, written as {} first when there is
+// none; an error when it is there and not an object.
+func (j *jsonFile) object(obj int, name string) (int, error) {
+	at, err := j.member(obj, name)
+	if err != nil {
+		if err := j.setMembers(obj, map[string]any{name: json.RawMessage("{}")}); err != nil {
+			return 0, err
+		}
+		if at, err = j.member(obj, name); err != nil {
+			return 0, err
+		}
+	}
+	if bytes.HasPrefix(j.raw[at:], []byte("null")) {
+		if err := j.setMembers(obj, map[string]any{name: json.RawMessage("{}")}); err != nil {
+			return 0, err
+		}
+		if at, err = j.member(obj, name); err != nil {
+			return 0, err
+		}
+	}
+	if j.raw[at] != '{' {
+		return 0, fmt.Errorf("%q is not an object", name)
+	}
+	return at, nil
+}
+
+// setMembers writes values into the object whose '{' is raw[start]: a member that is there gets its value in place, a
+// new one goes after the last member, sorted among the new ones, in the indentation the object's own members use (none
+// in a minified object). Every other byte stays as it was.
+func (j *jsonFile) setMembers(start int, values map[string]any) error {
+	members, end, err := jsonObject(j.raw, start)
+	if err != nil {
+		return err
+	}
+	braceIndent := lineIndent(j.raw, start)
+	indent, multiline, found := "", false, false
+	for _, m := range members {
+		if in, ok := keyIndent(j.raw, m.keyStart); ok {
+			indent, multiline, found = in, true, true
+			break
+		}
+	}
+	if !found && len(members) == 0 {
+		indent, multiline = braceIndent+j.unit, bytes.Contains(j.raw, []byte("\n"))
+	}
+	var fresh []string
+	have := map[string]bool{}
+	for _, m := range members {
+		have[m.name] = true
+	}
+	for name := range values {
+		if !have[name] {
+			fresh = append(fresh, name)
+		}
+	}
+	sort.Strings(fresh)
+	type cut struct {
+		from, to int
+		with     []byte
+	}
+	var cuts []cut
+	if len(fresh) > 0 {
+		var add bytes.Buffer
+		for i, name := range fresh {
+			body, err := encodeJSON(values[name])
+			if err != nil {
+				return err
+			}
+			quoted, _ := json.Marshal(name)
+			if len(members) > 0 || i > 0 {
+				add.WriteByte(',')
+			}
+			if multiline {
+				add.WriteString(j.nl + indent + string(quoted) + ": ")
+			} else {
+				add.WriteString(string(quoted) + ":")
+			}
+			add.Write(body)
+		}
+		if len(members) == 0 {
+			closing := "}"
+			if multiline {
+				closing = j.nl + braceIndent + "}"
+			}
+			cuts = append(cuts, cut{start, end + 1, append(append([]byte("{"), add.Bytes()...), closing...)})
+		} else {
+			last := members[len(members)-1]
+			cuts = append(cuts, cut{last.valEnd, last.valEnd, add.Bytes()})
+		}
+	}
+	for i := len(members) - 1; i >= 0; i-- {
+		m := members[i]
+		v, ok := values[m.name]
+		if !ok {
+			continue
+		}
+		body, err := encodeJSON(v)
+		if err != nil {
+			return err
+		}
+		cuts = append(cuts, cut{m.valStart, m.valEnd, body})
+	}
+	// Last first, so each cut's offsets are still the file's.
+	sort.SliceStable(cuts, func(a, b int) bool { return cuts[a].from > cuts[b].from })
+	for _, c := range cuts {
+		j.raw = splice(j.raw, c.from, c.to, c.with)
+	}
+	return nil
+}
+
+// encodeJSON is one value the rewrite writes: a text, or an empty object {} it fills member by member after — never a
+// whole block, so nothing it did not mean to write is re-encoded.
+func encodeJSON(value any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(value); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
 }
 
 // jsonMember is one member of a JSON object in a file: where its key starts, and its value's bytes
@@ -487,48 +864,6 @@ func jsonArrayElements(raw []byte, start int) ([]int, error) {
 	return starts, nil
 }
 
-// setJSONMember sets name in the object whose '{' is raw[start] to value: in place where it is, else after the last
-// member, written in the indentation the object's own members use (none in a minified file). Every other byte of raw
-// stays as it was.
-func setJSONMember(raw []byte, start int, name string, value any) ([]byte, error) {
-	members, end, err := jsonObject(raw, start)
-	if err != nil {
-		return nil, err
-	}
-	braceIndent := lineIndent(raw, start)
-	quoted, _ := json.Marshal(name)
-	for _, m := range members {
-		if m.name == name {
-			indent, multiline := keyIndent(raw, m.keyStart)
-			body, err := encodeJSON(value, indent, indentUnit(indent, braceIndent), multiline)
-			if err != nil {
-				return nil, err
-			}
-			return splice(raw, m.valStart, m.valEnd, body), nil
-		}
-	}
-	if len(members) == 0 {
-		indent := braceIndent + "  "
-		body, err := encodeJSON(value, indent, "  ", true)
-		if err != nil {
-			return nil, err
-		}
-		obj := "{\n" + indent + string(quoted) + ": " + string(body) + "\n" + braceIndent + "}"
-		return splice(raw, start, end+1, []byte(obj)), nil
-	}
-	last := members[len(members)-1]
-	indent, multiline := keyIndent(raw, last.keyStart)
-	body, err := encodeJSON(value, indent, indentUnit(indent, braceIndent), multiline)
-	if err != nil {
-		return nil, err
-	}
-	member := "," + string(quoted) + ":"
-	if multiline {
-		member = ",\n" + indent + string(quoted) + ": "
-	}
-	return splice(raw, last.valEnd, last.valEnd, append([]byte(member), body...)), nil
-}
-
 // lineIndent is the blanks the line holding raw[i] starts with.
 func lineIndent(raw []byte, i int) string {
 	ls := bytes.LastIndexByte(raw[:i], '\n') + 1
@@ -552,27 +887,6 @@ func keyIndent(raw []byte, keyStart int) (string, bool) {
 	return string(before), true
 }
 
-// indentUnit is one level of indentation: what a member's indent adds to its object's line.
-func indentUnit(indent, braceIndent string) string {
-	if strings.HasPrefix(indent, braceIndent) && len(indent) > len(braceIndent) {
-		return indent[len(braceIndent):]
-	}
-	return "  "
-}
-
-func encodeJSON(value any, prefix, unit string, multiline bool) ([]byte, error) {
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if multiline {
-		enc.SetIndent(prefix, unit)
-	}
-	if err := enc.Encode(value); err != nil {
-		return nil, err
-	}
-	return bytes.TrimRight(buf.Bytes(), "\n"), nil
-}
-
 func splice(raw []byte, from, to int, with []byte) []byte {
 	out := make([]byte, 0, len(raw)-(to-from)+len(with))
 	out = append(out, raw[:from]...)
@@ -588,15 +902,25 @@ type wordsScan struct {
 	script  []string
 }
 
-// scanWordsSources reads every non-test Go file under root.
-func scanWordsSources(t testing.TB, root string, keyFuncs map[string]int) wordsScan {
+// scanWordsSources reads every non-test Go file under root, a package (a folder) at a time, so a key a call takes
+// through a constant of the same package is read as the constant's text.
+func scanWordsSources(t testing.TB, root string, keyFuncs map[string]int, wordsVars []string) wordsScan {
 	t.Helper()
 	takes := map[string]int{"T": 1, "English": 0, "InEveryLanguage": 0, "HasKey": 0}
 	for name, arg := range keyFuncs {
 		takes[name] = arg
 	}
+	vars := map[string]bool{}
+	for _, v := range wordsVars {
+		vars[v] = true
+	}
 	s := wordsScan{named: map[string]string{}, literal: map[string]bool{}}
 	fset := token.NewFileSet()
+	type file struct {
+		rel string
+		ast *ast.File
+	}
+	byDir := map[string][]file{}
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -616,53 +940,115 @@ func scanWordsSources(t testing.TB, root string, keyFuncs map[string]int) wordsS
 			return err
 		}
 		rel, _ := filepath.Rel(root, p)
-		rel = filepath.ToSlash(rel)
-		ast.Inspect(f, func(n ast.Node) bool {
-			switch x := n.(type) {
-			case *ast.CallExpr:
-				var name string
-				switch fn := x.Fun.(type) {
-				case *ast.SelectorExpr:
-					name = fn.Sel.Name
-				case *ast.Ident:
-					if _, own := keyFuncs[fn.Name]; own {
-						name = fn.Name
-					}
-				}
-				arg, ok := takes[name]
-				if !ok || arg < 0 || len(x.Args) <= arg {
-					return true
-				}
-				if lit, ok := x.Args[arg].(*ast.BasicLit); ok && lit.Kind == token.STRING {
-					if key, err := strconv.Unquote(lit.Value); err == nil {
-						if _, seen := s.named[key]; !seen {
-							s.named[key] = fmt.Sprintf("%s:%d", rel, fset.Position(lit.Pos()).Line)
-						}
-					}
-				}
-			case *ast.BasicLit:
-				if x.Kind != token.STRING && x.Kind != token.CHAR {
-					return true
-				}
-				v, err := strconv.Unquote(x.Value)
-				if err != nil {
-					return true
-				}
-				if x.Kind == token.STRING {
-					s.literal[v] = true
-				}
-				if hasArabicScript(v) {
-					s.script = append(s.script, fmt.Sprintf("%s:%d", rel, fset.Position(x.Pos()).Line))
-				}
-			}
-			return true
-		})
+		byDir[filepath.Dir(p)] = append(byDir[filepath.Dir(p)], file{filepath.ToSlash(rel), f})
 		return nil
 	})
 	if err != nil {
 		t.Fatalf("reading the Go sources under %s: %v", root, err)
 	}
+	for _, files := range byDir {
+		// The package's constants and variables holding one string literal, by name; a name given two texts is no
+		// one text.
+		consts := map[string]string{}
+		twice := map[string]bool{}
+		for _, f := range files {
+			ast.Inspect(f.ast, func(n ast.Node) bool {
+				spec, ok := n.(*ast.ValueSpec)
+				if !ok || len(spec.Names) != len(spec.Values) {
+					return true
+				}
+				for i, name := range spec.Names {
+					lit, ok := spec.Values[i].(*ast.BasicLit)
+					if !ok || lit.Kind != token.STRING {
+						continue
+					}
+					v, err := strconv.Unquote(lit.Value)
+					if err != nil {
+						continue
+					}
+					if old, seen := consts[name.Name]; seen && old != v {
+						twice[name.Name] = true
+					}
+					consts[name.Name] = v
+				}
+				return true
+			})
+		}
+		for _, f := range files {
+			ast.Inspect(f.ast, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.CallExpr:
+					var name string
+					switch fn := x.Fun.(type) {
+					case *ast.SelectorExpr:
+						name = fn.Sel.Name
+						if _, own := keyFuncs[name]; !own && len(vars) > 0 && !vars[receiverName(fn.X)] {
+							return true
+						}
+					case *ast.Ident:
+						if _, own := keyFuncs[fn.Name]; own {
+							name = fn.Name
+						}
+					}
+					arg, ok := takes[name]
+					if !ok || len(x.Args) <= arg {
+						return true
+					}
+					var key string
+					switch a := x.Args[arg].(type) {
+					case *ast.BasicLit:
+						if a.Kind != token.STRING {
+							return true
+						}
+						v, err := strconv.Unquote(a.Value)
+						if err != nil {
+							return true
+						}
+						key = v
+					case *ast.Ident:
+						v, ok := consts[a.Name]
+						if !ok || twice[a.Name] {
+							return true
+						}
+						key = v
+					default:
+						return true
+					}
+					if _, seen := s.named[key]; !seen {
+						s.named[key] = fmt.Sprintf("%s:%d", f.rel, fset.Position(x.Args[arg].Pos()).Line)
+					}
+				case *ast.BasicLit:
+					if x.Kind != token.STRING && x.Kind != token.CHAR {
+						return true
+					}
+					v, err := strconv.Unquote(x.Value)
+					if err != nil {
+						return true
+					}
+					if x.Kind == token.STRING {
+						s.literal[v] = true
+					}
+					if hasArabicScript(v) {
+						s.script = append(s.script, fmt.Sprintf("%s:%d", f.rel, fset.Position(x.Pos()).Line))
+					}
+				}
+				return true
+			})
+		}
+	}
+	sort.Strings(s.script)
 	return s
+}
+
+// receiverName is the last name of a call's receiver: words for words.T, words for p.words.T.
+func receiverName(x ast.Expr) string {
+	switch r := x.(type) {
+	case *ast.Ident:
+		return r.Name
+	case *ast.SelectorExpr:
+		return r.Sel.Name
+	}
+	return ""
 }
 
 func hasArabicScript(s string) bool {
@@ -672,14 +1058,6 @@ func hasArabicScript(s string) bool {
 		}
 	}
 	return false
-}
-
-func setOf(xs []string) map[string]bool {
-	out := map[string]bool{}
-	for _, x := range xs {
-		out[x] = true
-	}
-	return out
 }
 
 func hasPrefix(key string, prefixes []string) bool {
@@ -697,15 +1075,4 @@ func firstOf(xs []string, n int) []string {
 		return append(xs[:n:n], fmt.Sprintf("… and %d more", len(xs)-n))
 	}
 	return xs
-}
-
-// nonEmpty drops the languages with nothing in them, so an absent block and an empty one compare equal.
-func nonEmpty(m map[string]map[string]string) map[string]map[string]string {
-	out := map[string]map[string]string{}
-	for k, v := range m {
-		if len(v) > 0 {
-			out[k] = v
-		}
-	}
-	return out
 }

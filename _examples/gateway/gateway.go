@@ -27,7 +27,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strings"
 
 	nilda "github.com/nilda-dev/plugin-sdk"
 )
@@ -216,13 +215,9 @@ var translationFiles embed.FS
 
 var words = nilda.MustLoadWords(translationFiles, nilda.WordsDir)
 
-// browserLanguage is the first language the payer's browser asks for, for a refusal answered before the payment (and
-// its locale) is known: "de-AT,de;q=0.9" reads "de-AT", which the words read as German.
-func browserLanguage(r *http.Request) string {
-	first, _, _ := strings.Cut(r.Header.Get("Accept-Language"), ",")
-	tag, _, _ := strings.Cut(first, ";")
-	return strings.TrimSpace(tag)
-}
+// browserLanguage is the languages the payer's browser asks for, for a refusal answered before the payment (and its
+// locale) is known: T reads "it-CH, de;q=0.9" tag by tag, so a payer with no Italian file reads German.
+func browserLanguage(r *http.Request) string { return r.Header.Get("Accept-Language") }
 
 var checkoutPage = template.Must(template.New("checkout").Parse(`<!doctype html>
 <html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -257,10 +252,9 @@ func (g *Gateway) checkout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	amount, _ := nilda.FormatMinor(s.AmountMinor, s.Currency)
-	lang := s.Locale
-	if lang == "" {
-		lang = "en"
-	}
+	// The language the words are in, not the one asked for: a payer whose locale has no file reads English, and the
+	// page says so, so a screen reader reads it as English.
+	lang := words.Language(s.Locale)
 	// A whole sentence per status, never a status code written into a sentence: "checkout.already.resolved" and its
 	// kin are built here, so gateway_test.go lists their prefix in DynamicPrefixes.
 	already := "checkout.already." + s.Status

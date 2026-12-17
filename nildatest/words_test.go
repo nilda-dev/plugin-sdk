@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	nilda "github.com/nilda-dev/plugin-sdk"
 )
 
 // errT records every failure and stops at a fatal one, so a test can read what CheckWords said.
@@ -271,5 +273,204 @@ func TestCheckWordsNeverDeletesAnEntry(t *testing.T) {
 	raw, _ := os.ReadFile(filepath.Join(dir, "plugin.json"))
 	if !strings.Contains(string(raw), `"Shipped": "Versandt"`) || !strings.Contains(string(raw), `"Orders": "Bestellungen"`) {
 		t.Errorf("after the rewrite:\n%s", raw)
+	}
+}
+
+// A FILE OUTSIDE Languages IS STILL HELD: its holes, its braces — a misspelt Liquid variable in an Italian mail
+// would reach plugin.json, where Core refuses it.
+func TestCheckWordsHoldsEveryFileItLoads(t *testing.T) {
+	files := goodPlugin()
+	files["translations/it.json"] = `{"order.placed": "Ordine {reff} effettuato.", "admin.orders": "Ordini", "mail.receipt.subject": "Il tuo ordine", "mail.receipt.text": "Ordine {{ order_reff }}."}`
+	errs := strings.Join(checkWords(t, WordsCheck{Root: aPlugin(t, files), Languages: twoLanguages}), "\n")
+	for _, want := range []string{`it.json: "order.placed" has the holes`, `it.json: "mail.receipt.text" has the holes`} {
+		if !strings.Contains(errs, want) {
+			t.Errorf("want %q in: %s", want, errs)
+		}
+	}
+}
+
+// What is no hole is named: a brace of another shape, a {name} in a mail's words, Liquid outside them, any hole in an
+// admin label, a subject past Core's bound.
+func TestCheckWordsNamesWhatIsNoHole(t *testing.T) {
+	for name, c := range map[string]struct {
+		en, de, want string
+	}{
+		"a camel-case hole": {`"order.placed": "Order {orderRef} is placed."`, `"order.placed": "Bestellung {orderRef} ist aufgegeben."`, "a brace that is no hole"},
+		"a spaced hole":     {`"order.placed": "Order { ref } is placed."`, `"order.placed": "Bestellung { ref } ist aufgegeben."`, "a brace that is no hole"},
+		"T's hole in a mail": {`"mail.receipt.text": "Order {ref}."`, `"mail.receipt.text": "Bestellung {ref}."`,
+			"a mail's words are Liquid"},
+		"Liquid outside a mail": {`"order.placed": "Order {{ ref }} is placed."`, `"order.placed": "Bestellung {{ ref }} ist aufgegeben."`,
+			"only a mail's words (mail.…) are Liquid"},
+		"a hole in an admin label": {`"admin.orders": "Orders {n}"`, `"admin.orders": "Bestellungen {n}"`, "holds no hole"},
+		"a long subject": {`"mail.receipt.subject": "` + strings.Repeat("a", 201) + `"`, `"mail.receipt.subject": "` + strings.Repeat("b", 201) + `"`,
+			"a mail's subject is at most 200"},
+	} {
+		files := goodPlugin()
+		key := c.en[1 : strings.Index(c.en[1:], `"`)+1]
+		files["translations/en.json"] = replaceKey(t, files["translations/en.json"], key, c.en)
+		files["translations/de.json"] = replaceKey(t, files["translations/de.json"], key, c.de)
+		errs := checkWords(t, WordsCheck{Root: aPlugin(t, files), Languages: twoLanguages})
+		if !strings.Contains(strings.Join(errs, "\n"), c.want) {
+			t.Errorf("%s: %v, want a failure saying %q", name, errs, c.want)
+		}
+	}
+}
+
+// replaceKey puts member (`"key": "text"`) in place of key's member in a one-line words file.
+func replaceKey(t *testing.T, file, key, member string) string {
+	t.Helper()
+	var m map[string]string
+	if err := json.Unmarshal([]byte(file), &m); err != nil {
+		t.Fatal(err)
+	}
+	var parts []string
+	for k, v := range m {
+		if k == key {
+			parts = append(parts, member)
+			continue
+		}
+		b, _ := json.Marshal(v)
+		parts = append(parts, fmt.Sprintf("%q: %s", k, b))
+	}
+	return "{" + strings.Join(parts, ", ") + "}"
+}
+
+// A key passed through a constant of the same package is the constant's text: one en.json lacks is named.
+func TestCheckWordsReadsAKeyThroughAConstant(t *testing.T) {
+	files := goodPlugin()
+	files["main.go"] = goodGo + "const missing = \"shop.missing\"\n\nfunc m(l string) string { return words.T(l, missing, nil) }\n"
+	errs := checkWords(t, WordsCheck{Root: aPlugin(t, files), Languages: twoLanguages})
+	if !strings.Contains(strings.Join(errs, "\n"), `"shop.missing"`) {
+		t.Errorf("a missing key through a constant passed: %v", errs)
+	}
+}
+
+// WordsVars: a method named like a Words method on another type is no key once the plugin names its words variable;
+// a KeyFuncs index below 0 is a mistake said at once; the caller's Languages are not rewritten.
+func TestCheckWordsReadsOnlyTheWordsItIsTold(t *testing.T) {
+	files := goodPlugin()
+	files["main.go"] = goodGo + "func cfgHas(cfg interface{ HasKey(string) bool }) bool { return cfg.HasKey(\"database.url\") }\n"
+	if errs := checkWords(t, WordsCheck{Root: aPlugin(t, files), Languages: twoLanguages}); !strings.Contains(strings.Join(errs, "\n"), "database.url") {
+		t.Errorf("with no WordsVars any receiver counts: %v", errs)
+	}
+	langs := []string{"EN", "De"}
+	if errs := checkWords(t, WordsCheck{Root: aPlugin(t, files), Languages: langs, WordsVars: []string{"words"}}); len(errs) != 0 {
+		t.Errorf("cfg.HasKey was read as a key: %v", errs)
+	}
+	if langs[0] != "EN" || langs[1] != "De" {
+		t.Errorf("CheckWords rewrote the caller's Languages: %v", langs)
+	}
+	if errs := checkWords(t, WordsCheck{Root: aPlugin(t, goodPlugin()), Languages: twoLanguages, KeyFuncs: map[string]int{"say": -1}}); !strings.Contains(strings.Join(errs, "\n"), "from 0") {
+		t.Errorf("a negative KeyFuncs index passed: %v", errs)
+	}
+}
+
+// A member named twice in one object anywhere in plugin.json is refused: Core reads the last, so neither the check nor
+// a rewrite can say which one was meant.
+func TestCheckWordsRefusesAMemberNamedTwice(t *testing.T) {
+	for name, manifest := range map[string]string{
+		"translations twice": `{"key": "shop", "translations": {"de": {"Orders": "A"}}, "translations": {"de": {"Orders": "Bestellungen"}}}`,
+		"an entry twice":     `{"key": "shop", "translations": {"de": {"Orders": "Bestellungen", "Orders": "Aufträge"}}}`,
+		"a mail's defaults twice": `{"key": "shop", "email_templates": [{"key": "receipt", "defaults": {}, "defaults": {}}],
+			"translations": {"de": {"Orders": "Bestellungen"}}}`,
+	} {
+		files := goodPlugin()
+		files["plugin.json"] = manifest
+		errs := checkWords(t, WordsCheck{Root: aPlugin(t, files), Languages: twoLanguages})
+		if !strings.Contains(strings.Join(errs, "\n"), "twice in one object") {
+			t.Errorf("%s: %v", name, errs)
+		}
+	}
+}
+
+// A plugin moving its labels in slices keeps every language by hand: its hand-written entries pass, one plugin.json no
+// longer shows is only logged, and a regional file's admin words without their base language are named.
+func TestCheckWordsWhileAPluginMovesInSlices(t *testing.T) {
+	files := goodPlugin()
+	files["plugin.json"] = strings.Replace(files["plugin.json"], `"Orders": "Bestellungen"`, `"Orders": "Bestellungen",
+      "Gone label": "Weg"`, 1)
+	if errs := checkWords(t, WordsCheck{Root: aPlugin(t, files), Languages: twoLanguages,
+		KeepTranslations: map[string]string{"*": "moving in slices"}}); len(errs) != 0 {
+		t.Errorf("a kept orphan failed: %v", errs)
+	}
+	files = goodPlugin()
+	files["translations/pt-br.json"] = `{"admin.orders": "Pedidos"}`
+	errs := checkWords(t, WordsCheck{Root: aPlugin(t, files), Languages: twoLanguages})
+	if !strings.Contains(strings.Join(errs, "\n"), "there is no pt.json") {
+		t.Errorf("a regional file's admin words without their base: %v", errs)
+	}
+}
+
+// THE REWRITE TOUCHES ONLY WHAT CHANGED: one changed entry in a hand-ordered block is one changed line, a new one goes
+// after the last, CRLF stays CRLF, a member sharing a line does not make the insert minified, a null block becomes
+// an object, and a kept language's mail fields the SDK does not know stay.
+func TestCheckWordsRewriteIsOneLinePerEntry(t *testing.T) {
+	files := goodPlugin()
+	files["translations/en.json"] = `{"order.placed": "Order {ref} is placed.", "admin.orders": "Orders", "admin.zebra": "Zebra", "mail.receipt.subject": "Your order", "mail.receipt.text": "Order {{ order_ref }}."}`
+	files["translations/de.json"] = `{"order.placed": "Bestellung {ref} ist aufgegeben.", "admin.orders": "Bestellungen", "admin.zebra": "Zebra (de)", "mail.receipt.subject": "Ihre Bestellung", "mail.receipt.text": "Bestellung {{ order_ref }}."}`
+	files["main.go"] = goodGo + "func z() string { return words.English(\"admin.zebra\") }\n"
+	files["plugin.json"] = "{\n  \"key\": \"shop\",\n  \"email_templates\": [\n    {\n      \"key\": \"receipt\",\n      \"title\": \"Receipt\",\n      \"defaults\": {\n        \"de\": {\n          \"subject\": \"Ihre Bestellung\",\n          \"text\": \"Bestellung {{ order_ref }}.\"\n        },\n        \"en\": {\n          \"subject\": \"old\",\n          \"preheader\": \"KEEP ME\",\n          \"text\": \"Order {{ order_ref }}.\"\n        }\n      }\n    }\n  ],\n  \"translations\": {\n    \"de\": {\n      \"Yak\": \"Yak (kept)\",\n      \"Orders\": \"Alt\",\n      \"Apple\": \"Apfel\"\n    }\n  }\n}\n"
+	dir := aPlugin(t, files)
+	check := WordsCheck{Root: dir, Languages: twoLanguages, KeepTranslations: map[string]string{"*": "moving in slices"}}
+	before, _ := os.ReadFile(filepath.Join(dir, "plugin.json"))
+	t.Setenv("NILDA_UPDATE_WORDS", "1")
+	if errs := checkWords(t, check); len(errs) != 0 {
+		t.Fatalf("the rewrite failed: %v", errs)
+	}
+	t.Setenv("NILDA_UPDATE_WORDS", "")
+	if errs := checkWords(t, check); len(errs) != 0 {
+		t.Fatalf("after the rewrite: %v", errs)
+	}
+	after, _ := os.ReadFile(filepath.Join(dir, "plugin.json"))
+	want := strings.NewReplacer(`"subject": "old"`, `"subject": "Your order"`,
+		`"Orders": "Alt",`, `"Orders": "Bestellungen",`,
+		`"Apple": "Apfel"`, "\"Apple\": \"Apfel\",\n      \"Zebra\": \"Zebra (de)\"").Replace(string(before))
+	if string(after) != want {
+		t.Errorf("the rewrite moved more than the entries it wrote:\n got %s\nwant %s", after, want)
+	}
+
+	// CRLF, a member sharing a line, a null block.
+	files = goodPlugin()
+	files["plugin.json"] = strings.ReplaceAll("{\n  \"key\": \"shop\", \"name\": \"Shop\",\n  \"email_templates\": [{\"key\": \"receipt\", \"title\": \"Receipt\", \"defaults\": {\"de\": {\"subject\": \"Ihre Bestellung\", \"text\": \"Bestellung {{ order_ref }}.\"}, \"en\": {\"subject\": \"Your order\", \"text\": \"Order {{ order_ref }}.\"}}}],\n  \"translations\": null\n}\n", "\n", "\r\n")
+	dir = aPlugin(t, files)
+	t.Setenv("NILDA_UPDATE_WORDS", "1")
+	if errs := checkWords(t, WordsCheck{Root: dir, Languages: twoLanguages}); len(errs) != 0 {
+		t.Fatalf("the rewrite failed: %v", errs)
+	}
+	t.Setenv("NILDA_UPDATE_WORDS", "")
+	if errs := checkWords(t, WordsCheck{Root: dir, Languages: twoLanguages}); len(errs) != 0 {
+		t.Fatalf("after the rewrite: %v", errs)
+	}
+	after, _ = os.ReadFile(filepath.Join(dir, "plugin.json"))
+	if strings.Count(string(after), "\n") != strings.Count(string(after), "\r\n") {
+		t.Errorf("a bare line end in a CRLF file:\n%q", after)
+	}
+	if !strings.Contains(string(after), "\"translations\": {\r\n    \"de\": {\r\n      \"Orders\": \"Bestellungen\"\r\n    }\r\n  }") {
+		t.Errorf("the null block, after the rewrite:\n%q", after)
+	}
+}
+
+// A pretty file whose last members share a line still gets a pretty insert, after the last of them.
+func TestCheckWordsInsertsInTheFilesOwnStyle(t *testing.T) {
+	files := goodPlugin()
+	files["plugin.json"] = "{\n  \"key\": \"shop\",\n  \"email_templates\": [{\"key\": \"receipt\", \"title\": \"Receipt\", \"defaults\": {\"de\": {\"subject\": \"Ihre Bestellung\", \"text\": \"Bestellung {{ order_ref }}.\"}, \"en\": {\"subject\": \"Your order\", \"text\": \"Order {{ order_ref }}.\"}}}], \"name\": \"Shop\"\n}\n"
+	dir := aPlugin(t, files)
+	t.Setenv("NILDA_UPDATE_WORDS", "1")
+	if errs := checkWords(t, WordsCheck{Root: dir, Languages: twoLanguages}); len(errs) != 0 {
+		t.Fatalf("the rewrite failed: %v", errs)
+	}
+	after, _ := os.ReadFile(filepath.Join(dir, "plugin.json"))
+	if !strings.HasSuffix(string(after), "\"name\": \"Shop\",\n  \"translations\": {\n    \"de\": {\n      \"Orders\": \"Bestellungen\"\n    }\n  }\n}\n") {
+		t.Errorf("the insert, in a pretty file whose last members share a line:\n%s", after)
+	}
+}
+
+// nildatest's hole is nilda's: the same holes in the same texts.
+func TestTheCheckReadsTheHolesTheWordsDo(t *testing.T) {
+	for _, text := range []string{"Hi {name}, {{ order_number }} {%if note%}{{note}}{% endif %}", "{{a}}{b}{%c%}", "none", "{x_1} {{ y }}\n{%\nz\n%}"} {
+		got := wordsHole.FindAllString(text, -1)
+		if len(got) != len(nilda.WordsPlaceholders(text)) {
+			t.Errorf("%q: the check reads %v, the words %v", text, got, nilda.WordsPlaceholders(text))
+		}
 	}
 }

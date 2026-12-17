@@ -101,6 +101,9 @@ func TestAPayerPaysOnTheProcessorsPage(t *testing.T) {
 	if page.Code != http.StatusOK || !strings.Contains(body, "1500 JPY") {
 		t.Fatalf("the checkout page should show 1500 JPY (a yen has no subunit): %d %s", page.Code, body)
 	}
+	if !strings.Contains(body, `<html lang="en">`) {
+		t.Errorf("a payer with no locale reads English, and the page should say so: %s", body)
+	}
 	token := regexp.MustCompile(`name="outcome" value="paid">\s*<input type="hidden" name="token" value="([0-9a-f]+)"`).
 		FindStringSubmatch(body)
 	if token == nil {
@@ -314,7 +317,15 @@ func TestTheProcessorsPageSpeaksThePayersLanguage(t *testing.T) {
 			}
 		}
 	}
+	// The page's lang is the language its words are in: Italian has no file, so an Italian payer's page is English.
+	if words.Language("it") != "en" || words.Language("de-AT") != "de" {
+		t.Errorf("the page's language: it reads %q, de-AT %q", words.Language("it"), words.Language("de-AT"))
+	}
 	r := httptest.NewRequest(http.MethodGet, "/checkout", nil)
+	r.Header.Set("Accept-Language", "it-CH, de;q=0.9")
+	if got := words.T(browserLanguage(r), "checkout.link_invalid", nil); got != words.T("de", "checkout.link_invalid", nil) {
+		t.Errorf("an Italian browser that reads German too: %q", got)
+	}
 	r.Header.Set("Accept-Language", "fr-CH,fr;q=0.9,en;q=0.8")
 	if got := words.T(browserLanguage(r), "checkout.link_invalid", nil); got != "Ce lien de paiement n’est pas valide." {
 		t.Errorf("a French browser: %q", got)
