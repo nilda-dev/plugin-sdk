@@ -474,3 +474,80 @@ func TestTheCheckReadsTheHolesTheWordsDo(t *testing.T) {
 		}
 	}
 }
+
+// A MAIL'S OLD HTML IS NAMED: the words own its subject and text and have no html, so the html plugin.json still holds
+// is older words every HTML mail client would show. The rewrite never deletes it; the check names it.
+func TestCheckWordsNamesAMailsOldHTML(t *testing.T) {
+	files := goodPlugin()
+	files["plugin.json"] = strings.Replace(files["plugin.json"], `"text": "Bestellung {{ order_ref }}."`,
+		`"text": "Bestellung {{ order_ref }}.",
+          "html": "<p>Alte Worte {{ order_ref }}</p>"`, 1)
+	errs := checkWords(t, WordsCheck{Root: aPlugin(t, files), Languages: twoLanguages})
+	if !strings.Contains(strings.Join(errs, "\n"), "the mail receipt's html in de") {
+		t.Errorf("a mail's old html passed: %v", errs)
+	}
+}
+
+// A function's own names are its own: a wrapper's parameter called key, and a variable or constant called key in
+// another function, never make that text a key; a CSS block in a mail's html is CSS; a text that is only holes says
+// the same in every language; a label with "&" is written as it is.
+func TestCheckWordsReadsWhatAPluginReallyWrites(t *testing.T) {
+	files := goodPlugin()
+	files["main.go"] = goodGo + `func say(l, key string) string { return words.T(l, key, nil) }
+func header() string { var key = "Content-Type"; return key }
+func other() string { const key = "shop.other"; return key }
+var mutable = "Content-Type" // a variable is no constant: its text at run time is anybody's guess
+func m(l string) string { return words.T(l, mutable, nil) }
+func headline(l string) string { return words.T(l, "shop.headline", nil) }
+`
+	files["translations/en.json"] = strings.Replace(files["translations/en.json"], "{", `{"shop.headline": "{headline}", "mail.receipt.html": "<style>@media (max-width:600px){p{margin:0}}</style><p>Order {{ order_ref }}.</p>", `, 1)
+	files["translations/de.json"] = strings.Replace(files["translations/de.json"], "{", `{"shop.headline": "{headline}", "mail.receipt.html": "<style>@media (max-width:600px){p{margin:0}}</style><p>Bestellung {{ order_ref }}.</p>", `, 1)
+	files["plugin.json"] = strings.Replace(strings.Replace(files["plugin.json"], `"text": "Bestellung {{ order_ref }}."`,
+		`"text": "Bestellung {{ order_ref }}.",
+          "html": "<style>@media (max-width:600px){p{margin:0}}</style><p>Bestellung {{ order_ref }}.</p>"`, 1),
+		`"text": "Order {{ order_ref }}."`, `"text": "Order {{ order_ref }}.",
+          "html": "<style>@media (max-width:600px){p{margin:0}}</style><p>Order {{ order_ref }}.</p>"`, 1)
+	if errs := checkWords(t, WordsCheck{Root: aPlugin(t, files), Languages: twoLanguages, KeyFuncs: map[string]int{"say": 1}}); len(errs) != 0 {
+		t.Errorf("what a plugin really writes failed: %v", errs)
+	}
+
+	files = goodPlugin()
+	files["translations/en.json"] = `{"order.placed": "Order {ref} is placed.", "admin.orders": "Orders & returns", "mail.receipt.subject": "Your order", "mail.receipt.text": "Order {{ order_ref }}."}`
+	files["translations/de.json"] = `{"order.placed": "Bestellung {ref} ist aufgegeben.", "admin.orders": "Bestellungen & Rücksendungen", "mail.receipt.subject": "Ihre Bestellung", "mail.receipt.text": "Bestellung {{ order_ref }}."}`
+	files["plugin.json"] = strings.Replace(files["plugin.json"], `"Orders": "Bestellungen"`, `"Old": "Alt"`, 1)
+	dir := aPlugin(t, files)
+	check := WordsCheck{Root: dir, Languages: twoLanguages, KeepTranslations: map[string]string{"de": "moving"}}
+	t.Setenv("NILDA_UPDATE_WORDS", "1")
+	if errs := checkWords(t, check); len(errs) != 0 {
+		t.Fatalf("the rewrite failed: %v", errs)
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, "plugin.json"))
+	if !strings.Contains(string(raw), `"Orders & returns": "Bestellungen & Rücksendungen"`) {
+		t.Errorf("a label with & was not written as it is:\n%s", raw)
+	}
+}
+
+// THE REWRITE'S STYLE, LINE BY LINE: an insert takes the line end of its own line, not the file's first CRLF; an empty
+// object inside a one-line object stays on that line; a mail's new fields come subject, text, html.
+func TestCheckWordsWritesInTheStyleOfTheLineItWritesOn(t *testing.T) {
+	files := goodPlugin()
+	files["translations/en.json"] = `{"order.placed": "Order {ref} is placed.", "admin.orders": "Orders", "mail.receipt.subject": "Your order", "mail.receipt.text": "Order {{ order_ref }}.", "mail.receipt.html": "<p>Order {{ order_ref }}.</p>"}`
+	files["translations/de.json"] = `{"order.placed": "Bestellung {ref} ist aufgegeben.", "admin.orders": "Bestellungen", "mail.receipt.subject": "Ihre Bestellung", "mail.receipt.text": "Bestellung {{ order_ref }}.", "mail.receipt.html": "<p>Bestellung {{ order_ref }}.</p>"}`
+	// One line of the file ends in CRLF; the block the new label goes into ends its lines in LF.
+	files["plugin.json"] = "{\n  \"key\": \"shop\",\r\n  \"email_templates\": [\n    {\"key\": \"receipt\", \"title\": \"Receipt\", \"defaults\": {}}\n  ],\n  \"translations\": {\n    \"de\": {\n      \"Old\": \"Alt\"\n    }\n  }\n}\n"
+	dir := aPlugin(t, files)
+	check := WordsCheck{Root: dir, Languages: twoLanguages, KeepTranslations: map[string]string{"de": "moving"}}
+	t.Setenv("NILDA_UPDATE_WORDS", "1")
+	if errs := checkWords(t, check); len(errs) != 0 {
+		t.Fatalf("the rewrite failed: %v", errs)
+	}
+	t.Setenv("NILDA_UPDATE_WORDS", "")
+	if errs := checkWords(t, check); len(errs) != 0 {
+		t.Fatalf("after the rewrite: %v", errs)
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, "plugin.json"))
+	want := `    {"key": "receipt", "title": "Receipt", "defaults": {"de":{"subject":"Ihre Bestellung","text":"Bestellung {{ order_ref }}.","html":"<p>Bestellung {{ order_ref }}.</p>"},"en":{"subject":"Your order","text":"Order {{ order_ref }}.","html":"<p>Order {{ order_ref }}.</p>"}}}` + "\n"
+	if !strings.Contains(string(raw), want) || !strings.Contains(string(raw), "\"Old\": \"Alt\",\n      \"Orders\": \"Bestellungen\"\n    }") {
+		t.Errorf("after the rewrite:\n%q\nwant the line %q, and the new label in LF", raw, want)
+	}
+}

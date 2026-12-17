@@ -93,7 +93,8 @@ type TrashItem struct {
 	ExpiresAfter time.Duration
 	// RestoreEffect is what putting it back does in the world, as an ability's Effect says what a call does (v0.91.0):
 	// EffectMoney for a record that prices something — a discount or its code, a product or a variant with its price, a
-	// fee, a tax rate, a shipping rate, a price group — so the assistant's trash_restore asks the person every time
+	// fee, a tax rate, a shipping rate, a price group — or that a price depends on (a collection a discount is limited
+	// to, the box a carrier's rate is quoted for), so the assistant's trash_restore asks the person every time
 	// before it brings back what buyers pay, as a money ability does. Empty (or EffectNone) for any other record: the
 	// restore then asks at the connection's level, as a write. Only those two; a person's own "Put back" on the bin is
 	// theirs and is never asked again. A Core older than the one that reads it treats every entry as EffectNone.

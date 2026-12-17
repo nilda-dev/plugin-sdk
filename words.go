@@ -9,6 +9,7 @@ import (
 	"path"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -53,7 +54,7 @@ import (
 // a log line and an error for the owner stay English in Go, and nothing mechanical can say that a sentence written into
 // a buyer's page in Go should have been a key. nildatest.CheckWords catches what can be caught — a key missing in a
 // language, a placeholder lost, a key no code names, a stale plugin.json, a translation hardcoded in Go — and the rest
-// is the author's. It sees a key where Go names it — a literal, or a constant of the same package holding one — at T,
+// is the author's. It sees a key where Go names it — a literal, or a top-level constant of the same package — at T,
 // English, InEveryLanguage and HasKey, and at a wrapper of yours it is told about (WordsCheck.KeyFuncs); any string
 // literal equal to a key keeps that key from being dead; a key built at run time ("payment.refused." + code) it sees
 // only by its prefix (WordsCheck.DynamicPrefixes).
@@ -115,6 +116,8 @@ func WordsPlaceholders(text string) []string {
 // Words is a plugin's words, every language it ships, as LoadWords read them.
 type Words struct {
 	byLang map[string]map[string]string
+	// whole are the languages whose file holds every key English has — the ones a page can say it is in.
+	whole map[string]bool
 }
 
 // LoadWords reads every <language>.json in dir of fsys (an embed.FS, usually): a flat JSON object of key → text.
@@ -152,6 +155,17 @@ func LoadWords(fsys fs.FS, dir string) (*Words, error) {
 	}
 	if len(w.byLang) > MaxWordsLanguages {
 		return nil, fmt.Errorf("nilda: %d languages in %q; at most %d, English included", len(w.byLang), dir, MaxWordsLanguages)
+	}
+	w.whole = map[string]bool{}
+	for lang, texts := range w.byLang {
+		whole := true
+		for key := range w.byLang[WordsSource] {
+			if _, ok := texts[key]; !ok {
+				whole = false
+				break
+			}
+		}
+		w.whole[lang] = whole
 	}
 	return w, nil
 }
@@ -214,12 +228,15 @@ func MustLoadWords(fsys fs.FS, dir string) *Words {
 
 // wordsLanguages are the languages a locale is looked up in, most exact first: "zh-Hant-TW" reads "zh-hant-tw", then
 // "zh-hant", then "zh"; "de_AT" reads "de-at", then "de". A header's list ("it-CH, de;q=0.9") is read tag by tag, in
-// the order it is written.
+// the order it is written; a tag it refuses (q=0) is skipped.
 func wordsLanguages(locale string) []string {
 	var out []string
 	seen := map[string]bool{}
 	for _, tag := range strings.Split(locale, ",") {
-		tag, _, _ = strings.Cut(tag, ";")
+		tag, params, _ := strings.Cut(tag, ";")
+		if refusedTag(params) {
+			continue
+		}
 		l := wordsLang(tag)
 		for l != "" && l != "*" {
 			if !seen[l] {
@@ -234,6 +251,19 @@ func wordsLanguages(locale string) []string {
 		}
 	}
 	return out
+}
+
+// refusedTag is a header tag's parameters saying q=0: the browser does not want it.
+func refusedTag(params string) bool {
+	for _, p := range strings.Split(params, ";") {
+		k, v, _ := strings.Cut(strings.TrimSpace(p), "=")
+		if strings.EqualFold(strings.TrimSpace(k), "q") {
+			if q, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil && q <= 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // wordsLang is a language as the files name it: lowercase, "-" between its parts.
@@ -276,11 +306,13 @@ func (w *Words) lookup(locale, key string) (string, bool) {
 	return "", false
 }
 
-// Language is the language a page for locale is in: the first of T's languages that has a file, else English — what
-// a page's lang attribute says, so a screen reader reads the words in the language they are in.
+// Language is the language a page for locale is in: the first of T's languages whose file holds every key English
+// has, else English — what a page's lang attribute says, so a screen reader reads the words in the language they are
+// in. A sparse file (a regional one holding a few words of its own) is never the page's language: most of its words
+// come from elsewhere.
 func (w *Words) Language(locale string) string {
 	for _, lang := range wordsLanguages(locale) {
-		if _, ok := w.byLang[lang]; ok {
+		if w.whole[lang] {
 			return lang
 		}
 	}

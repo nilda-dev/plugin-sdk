@@ -30,9 +30,9 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   receivers `WordsVars` names); dead words (an admin key plugin.json does not show, a mail key of an undeclared mail); a
   stale plugin.json (`NILDA_UPDATE_WORDS=1` writes each generated entry where it is or after the last of its object, in
   the file's own indentation and line ends, and never deletes one; an entry the files do not generate fails unless its
-  language is in `KeepTranslations`); Core's bounds on the block, counts, bytes and characters; a member named twice in
-  one object of plugin.json; and a string or rune literal in non-test Go with Arabic-script letters — a translation
-  hardcoded in Go. `_examples/gateway`'s payer page uses it, a whole sentence per payment status, its `lang` the
+  language is in `KeepTranslations`; a mail's html the words do not own beside a subject and text they do is named);
+  Core's bounds on the block, counts, bytes and characters; a member named twice in one object of plugin.json; and a
+  string or rune literal in non-test Go with Arabic-script letters — a translation hardcoded in Go. `_examples/gateway`'s payer page uses it, a whole sentence per payment status, its `lang` the
   language its words are in. The format differs from Core's own catalogues by design: Core keys by the English
   sentence, a plugin by name.
 - **`TrashItem.RestoreEffect`, what putting a binned record back does** (`trash.go`; PLUGIN_SDK.md, "The site's

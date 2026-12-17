@@ -152,7 +152,7 @@ func CheckWords(t testing.TB, c WordsCheck) {
 			}
 			en := w.English(key)
 			switch {
-			case text == en && !same[key] && !same[lang+":"+key]:
+			case text == en && !same[key] && !same[lang+":"+key] && hasLetters(wordsHole.ReplaceAllString(en, "")):
 				t.Errorf("%s/%s.json: %q is the English %q (a brand or a code? list %q or %q in SameAsEnglish)",
 					c.Dir, lang, key, en, key, lang+":"+key)
 			case !reflect.DeepEqual(nilda.WordsPlaceholders(text), nilda.WordsPlaceholders(en)):
@@ -334,8 +334,14 @@ func CheckWords(t testing.TB, c WordsCheck) {
 			if old.Text != text.Text {
 				fields["text"] = text.Text
 			}
-			if text.HTML != "" && old.HTML != text.HTML {
+			switch {
+			case text.HTML != "" && old.HTML != text.HTML:
 				fields["html"] = text.HTML
+			case text.HTML == "" && old.HTML != "":
+				// The words own this mail's subject and text and have no html: the html there is older words, which
+				// every mail client that reads HTML would show. The rewrite never deletes it, so it is named.
+				strays = append(strays, fmt.Sprintf("the mail %s's html in %s (the words have no mail.%s.html: add it, "+
+					"or remove the html by hand)", tpl.Key, lang, tpl.Key))
 			}
 			if len(fields) > 0 {
 				mailStale = append(mailStale, mailEdit{template: i, key: tpl.Key, lang: lang, fields: fields})
@@ -380,6 +386,9 @@ var wordsHole = regexp.MustCompile(`(?s)\{\{.*?\}\}|\{%.*?%\}|\{[a-z][a-z0-9_]*\
 func checkWordsText(t testing.TB, dir, lang, key, text string) {
 	t.Helper()
 	mail := strings.HasPrefix(key, "mail.")
+	if mail && strings.HasSuffix(key, ".html") {
+		text = styleBody.ReplaceAllString(text, "") // a mail's <style> block is CSS, braces and all
+	}
 	for _, hole := range wordsHole.FindAllString(text, -1) {
 		liquid := strings.HasPrefix(hole, "{{") || strings.HasPrefix(hole, "{%")
 		switch {
@@ -584,19 +593,18 @@ type mailEdit struct {
 	fields    map[string]string
 }
 
+// mailFields is the order a mail's fields are written in when they are new.
+var mailFields = []string{"subject", "text", "html"}
+
 // rewriteManifestWords writes the generated entries into plugin.json, each where it is or after the last of its
 // object: the mails' defaults first (last template first, so the earlier ones stay where they are), then the
 // translations. Nothing it does not write moves.
 func rewriteManifestWords(raw []byte, edits map[string]map[string]string, mails []mailEdit) ([]byte, error) {
-	j := jsonFile{raw: raw, nl: "\n"}
-	if bytes.Contains(raw, []byte("\r\n")) {
-		j.nl = "\r\n"
-	}
+	j := jsonFile{raw: raw, unit: "  "}
 	top := bytes.IndexByte(raw, '{')
 	if top < 0 {
 		return nil, errors.New("not a JSON object")
 	}
-	j.unit = "  "
 	if members, _, err := jsonObject(raw, top); err == nil && len(members) > 0 {
 		if in, ok := keyIndent(raw, members[0].keyStart); ok && in != "" {
 			j.unit = in
@@ -613,7 +621,7 @@ func rewriteManifestWords(raw []byte, edits map[string]map[string]string, mails 
 		if err != nil {
 			return nil, err
 		}
-		starts, err := jsonArrayElements(j.raw, list)
+		starts, err := jsonArrayElements(j.raw, list.valStart)
 		if err != nil {
 			return nil, err
 		}
@@ -628,11 +636,14 @@ func rewriteManifestWords(raw []byte, edits map[string]map[string]string, mails 
 		if err != nil {
 			return nil, err
 		}
+		var names []string
 		values := map[string]any{}
-		for k, v := range m.fields {
-			values[k] = v
+		for _, f := range mailFields {
+			if v, ok := m.fields[f]; ok {
+				names, values[f] = append(names, f), v
+			}
 		}
-		if err := j.setMembers(lang, values); err != nil {
+		if err := j.setMembers(lang, names, values); err != nil {
 			return nil, err
 		}
 	}
@@ -650,11 +661,13 @@ func rewriteManifestWords(raw []byte, edits map[string]map[string]string, mails 
 		if err != nil {
 			return nil, err
 		}
+		names := make([]string, 0, len(edits[lang]))
 		values := map[string]any{}
 		for english, said := range edits[lang] {
-			values[english] = said
+			names, values[english] = append(names, english), said
 		}
-		if err := j.setMembers(block, values); err != nil {
+		sort.Strings(names)
+		if err := j.setMembers(block, names, values); err != nil {
 			return nil, err
 		}
 	}
@@ -664,111 +677,111 @@ func rewriteManifestWords(raw []byte, edits map[string]map[string]string, mails 
 	return j.raw, nil
 }
 
-// jsonFile is plugin.json being written in place, the line end it uses, and one level of its indentation (its first
-// member's, "  " for a file with none).
+// jsonFile is plugin.json being written in place, and one level of its indentation (its first member's, "  " for a
+// file with none).
 type jsonFile struct {
 	raw  []byte
-	nl   string
 	unit string
 }
 
-// member is where the value of the object's member name starts; an error when it has none.
-func (j *jsonFile) member(obj int, name string) (int, error) {
+// member is the object's member name; an error when it has none.
+func (j *jsonFile) member(obj int, name string) (jsonMember, error) {
 	members, _, err := jsonObject(j.raw, obj)
 	if err != nil {
-		return 0, err
+		return jsonMember{}, err
 	}
 	for _, m := range members {
 		if m.name == name {
-			return m.valStart, nil
+			return m, nil
 		}
 	}
-	return 0, fmt.Errorf("no %q", name)
+	return jsonMember{}, fmt.Errorf("no %q", name)
 }
 
 // object is where the object under the member name of the object at obj starts, written as {} first when there is
-// none; an error when it is there and not an object.
+// none (or it is null); an error when it is there and is something else.
 func (j *jsonFile) object(obj int, name string) (int, error) {
-	at, err := j.member(obj, name)
-	if err != nil {
-		if err := j.setMembers(obj, map[string]any{name: json.RawMessage("{}")}); err != nil {
+	m, err := j.member(obj, name)
+	if err != nil || bytes.HasPrefix(j.raw[m.valStart:], []byte("null")) {
+		if err := j.setMembers(obj, []string{name}, map[string]any{name: json.RawMessage("{}")}); err != nil {
 			return 0, err
 		}
-		if at, err = j.member(obj, name); err != nil {
-			return 0, err
-		}
-	}
-	if bytes.HasPrefix(j.raw[at:], []byte("null")) {
-		if err := j.setMembers(obj, map[string]any{name: json.RawMessage("{}")}); err != nil {
-			return 0, err
-		}
-		if at, err = j.member(obj, name); err != nil {
+		if m, err = j.member(obj, name); err != nil {
 			return 0, err
 		}
 	}
-	if j.raw[at] != '{' {
+	if j.raw[m.valStart] != '{' {
 		return 0, fmt.Errorf("%q is not an object", name)
 	}
-	return at, nil
+	return m.valStart, nil
 }
 
 // setMembers writes values into the object whose '{' is raw[start]: a member that is there gets its value in place, a
-// new one goes after the last member, sorted among the new ones, in the indentation the object's own members use (none
-// in a minified object). Every other byte stays as it was.
-func (j *jsonFile) setMembers(start int, values map[string]any) error {
+// new one goes after the last member, in the order names gives, in the indentation and line end of the object's own
+// members (none in a one-line object). An empty object takes its style from the line it is on: on a line of its own
+// key, one member a line; inside a one-line object, one line. Every other byte stays as it was.
+func (j *jsonFile) setMembers(start int, names []string, values map[string]any) error {
 	members, end, err := jsonObject(j.raw, start)
 	if err != nil {
 		return err
 	}
 	braceIndent := lineIndent(j.raw, start)
-	indent, multiline, found := "", false, false
+	nl := lineEnd(j.raw, start)
+	indent, multiline := "", false
 	for _, m := range members {
 		if in, ok := keyIndent(j.raw, m.keyStart); ok {
-			indent, multiline, found = in, true, true
+			indent, multiline = in, true
 			break
 		}
 	}
-	if !found && len(members) == 0 {
-		indent, multiline = braceIndent+j.unit, bytes.Contains(j.raw, []byte("\n"))
+	if len(members) == 0 {
+		// The '{' ends a line that starts with its own key (or is the file's own first): one member a line.
+		ownLine := len(bytes.TrimSpace(j.raw[:start])) == 0
+		if ks := bytes.LastIndexByte(j.raw[:start], '\n'); !ownLine && ks >= 0 {
+			ownLine = bytes.HasPrefix(bytes.TrimLeft(j.raw[ks+1:start], " \t"), []byte(`"`))
+		}
+		indent, multiline = braceIndent+j.unit, ownLine && bytes.Contains(j.raw, []byte("\n"))
 	}
-	var fresh []string
 	have := map[string]bool{}
 	for _, m := range members {
 		have[m.name] = true
 	}
-	for name := range values {
-		if !have[name] {
-			fresh = append(fresh, name)
-		}
-	}
-	sort.Strings(fresh)
 	type cut struct {
 		from, to int
 		with     []byte
 	}
 	var cuts []cut
-	if len(fresh) > 0 {
-		var add bytes.Buffer
-		for i, name := range fresh {
-			body, err := encodeJSON(values[name])
-			if err != nil {
-				return err
-			}
-			quoted, _ := json.Marshal(name)
-			if len(members) > 0 || i > 0 {
-				add.WriteByte(',')
-			}
-			if multiline {
-				add.WriteString(j.nl + indent + string(quoted) + ": ")
-			} else {
-				add.WriteString(string(quoted) + ":")
-			}
-			add.Write(body)
+	var add bytes.Buffer
+	n := 0
+	for _, name := range names {
+		if have[name] {
+			continue
 		}
+		body, err := encodeJSON(values[name])
+		if err != nil {
+			return err
+		}
+		key, err := encodeJSON(name)
+		if err != nil {
+			return err
+		}
+		if len(members) > 0 || n > 0 {
+			add.WriteByte(',')
+		}
+		if multiline {
+			add.WriteString(nl + indent + string(key) + ": ")
+		} else {
+			add.Write(key)
+			add.WriteByte(':')
+		}
+		add.Write(body)
+		n++
+	}
+	if n > 0 {
 		if len(members) == 0 {
 			closing := "}"
 			if multiline {
-				closing = j.nl + braceIndent + "}"
+				closing = nl + braceIndent + "}"
 			}
 			cuts = append(cuts, cut{start, end + 1, append(append([]byte("{"), add.Bytes()...), closing...)})
 		} else {
@@ -796,8 +809,26 @@ func (j *jsonFile) setMembers(start int, values map[string]any) error {
 	return nil
 }
 
-// encodeJSON is one value the rewrite writes: a text, or an empty object {} it fills member by member after — never a
-// whole block, so nothing it did not mean to write is re-encoded.
+// lineEnd is the line end of the line holding raw[i]: "\r\n" or "\n" as that line has it, the file's first one for a
+// last line with none.
+func lineEnd(raw []byte, i int) string {
+	at := bytes.IndexByte(raw[i:], '\n')
+	if at < 0 {
+		at = bytes.IndexByte(raw, '\n')
+		if at < 0 {
+			return "\n"
+		}
+	} else {
+		at += i
+	}
+	if at > 0 && raw[at-1] == '\r' {
+		return "\r\n"
+	}
+	return "\n"
+}
+
+// encodeJSON is one value the rewrite writes: a text, a name, or an empty object {} it fills member by member after —
+// never a whole block, so nothing it did not mean to write is re-encoded. "&", "<" and ">" are written as they are.
 func encodeJSON(value any) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -947,97 +978,149 @@ func scanWordsSources(t testing.TB, root string, keyFuncs map[string]int, wordsV
 		t.Fatalf("reading the Go sources under %s: %v", root, err)
 	}
 	for _, files := range byDir {
-		// The package's constants and variables holding one string literal, by name; a name given two texts is no
-		// one text.
+		// The package's own constants — declared at the top level of a file, each holding one string literal — by name.
+		// A variable is no constant, and a name declared in a function is that function's own (localNames).
 		consts := map[string]string{}
-		twice := map[string]bool{}
 		for _, f := range files {
-			ast.Inspect(f.ast, func(n ast.Node) bool {
-				spec, ok := n.(*ast.ValueSpec)
-				if !ok || len(spec.Names) != len(spec.Values) {
-					return true
+			for _, decl := range f.ast.Decls {
+				gen, ok := decl.(*ast.GenDecl)
+				if !ok || gen.Tok != token.CONST {
+					continue
 				}
-				for i, name := range spec.Names {
-					lit, ok := spec.Values[i].(*ast.BasicLit)
-					if !ok || lit.Kind != token.STRING {
+				for _, spec := range gen.Specs {
+					vs, ok := spec.(*ast.ValueSpec)
+					if !ok || len(vs.Names) != len(vs.Values) {
 						continue
 					}
-					v, err := strconv.Unquote(lit.Value)
-					if err != nil {
-						continue
+					for i, name := range vs.Names {
+						if lit, ok := vs.Values[i].(*ast.BasicLit); ok && lit.Kind == token.STRING {
+							if v, err := strconv.Unquote(lit.Value); err == nil {
+								consts[name.Name] = v
+							}
+						}
 					}
-					if old, seen := consts[name.Name]; seen && old != v {
-						twice[name.Name] = true
-					}
-					consts[name.Name] = v
 				}
-				return true
-			})
+			}
 		}
 		for _, f := range files {
-			ast.Inspect(f.ast, func(n ast.Node) bool {
-				switch x := n.(type) {
-				case *ast.CallExpr:
-					var name string
-					switch fn := x.Fun.(type) {
-					case *ast.SelectorExpr:
-						name = fn.Sel.Name
-						if _, own := keyFuncs[name]; !own && len(vars) > 0 && !vars[receiverName(fn.X)] {
+			for _, decl := range f.ast.Decls {
+				var locals map[string]bool // the names the function being read declares: its parameters, its own vars
+				if fn, ok := decl.(*ast.FuncDecl); ok {
+					locals = localNames(fn)
+				}
+				ast.Inspect(decl, func(n ast.Node) bool {
+					switch x := n.(type) {
+					case *ast.CallExpr:
+						var name string
+						switch fn := x.Fun.(type) {
+						case *ast.SelectorExpr:
+							name = fn.Sel.Name
+							if _, own := keyFuncs[name]; !own && len(vars) > 0 && !vars[receiverName(fn.X)] {
+								return true
+							}
+						case *ast.Ident:
+							if _, own := keyFuncs[fn.Name]; own {
+								name = fn.Name
+							}
+						}
+						arg, ok := takes[name]
+						if !ok || len(x.Args) <= arg {
 							return true
 						}
-					case *ast.Ident:
-						if _, own := keyFuncs[fn.Name]; own {
-							name = fn.Name
+						var key string
+						switch a := x.Args[arg].(type) {
+						case *ast.BasicLit:
+							if a.Kind != token.STRING {
+								return true
+							}
+							v, err := strconv.Unquote(a.Value)
+							if err != nil {
+								return true
+							}
+							key = v
+						case *ast.Ident:
+							v, ok := consts[a.Name]
+							if !ok || locals[a.Name] {
+								return true
+							}
+							key = v
+						default:
+							return true
 						}
-					}
-					arg, ok := takes[name]
-					if !ok || len(x.Args) <= arg {
-						return true
-					}
-					var key string
-					switch a := x.Args[arg].(type) {
+						if _, seen := s.named[key]; !seen {
+							s.named[key] = fmt.Sprintf("%s:%d", f.rel, fset.Position(x.Args[arg].Pos()).Line)
+						}
 					case *ast.BasicLit:
-						if a.Kind != token.STRING {
+						if x.Kind != token.STRING && x.Kind != token.CHAR {
 							return true
 						}
-						v, err := strconv.Unquote(a.Value)
+						v, err := strconv.Unquote(x.Value)
 						if err != nil {
 							return true
 						}
-						key = v
-					case *ast.Ident:
-						v, ok := consts[a.Name]
-						if !ok || twice[a.Name] {
-							return true
+						if x.Kind == token.STRING {
+							s.literal[v] = true
 						}
-						key = v
-					default:
-						return true
+						if hasArabicScript(v) {
+							s.script = append(s.script, fmt.Sprintf("%s:%d", f.rel, fset.Position(x.Pos()).Line))
+						}
 					}
-					if _, seen := s.named[key]; !seen {
-						s.named[key] = fmt.Sprintf("%s:%d", f.rel, fset.Position(x.Args[arg].Pos()).Line)
-					}
-				case *ast.BasicLit:
-					if x.Kind != token.STRING && x.Kind != token.CHAR {
-						return true
-					}
-					v, err := strconv.Unquote(x.Value)
-					if err != nil {
-						return true
-					}
-					if x.Kind == token.STRING {
-						s.literal[v] = true
-					}
-					if hasArabicScript(v) {
-						s.script = append(s.script, fmt.Sprintf("%s:%d", f.rel, fset.Position(x.Pos()).Line))
-					}
-				}
-				return true
-			})
+					return true
+				})
+			}
 		}
 	}
 	sort.Strings(s.script)
 	return s
+}
+
+// localNames are the names a function declares — its receiver, parameters and results, and every name declared inside
+// it, a closure's included: a key passed by one of these names is the function's own value, never a package constant.
+func localNames(fn *ast.FuncDecl) map[string]bool {
+	names := map[string]bool{}
+	fields := func(list *ast.FieldList) {
+		if list == nil {
+			return
+		}
+		for _, f := range list.List {
+			for _, n := range f.Names {
+				names[n.Name] = true
+			}
+		}
+	}
+	fields(fn.Recv)
+	fields(fn.Type.Params)
+	fields(fn.Type.Results)
+	if fn.Body == nil {
+		return names
+	}
+	ast.Inspect(fn.Body, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.AssignStmt:
+			if x.Tok == token.DEFINE {
+				for _, l := range x.Lhs {
+					if id, ok := l.(*ast.Ident); ok {
+						names[id.Name] = true
+					}
+				}
+			}
+		case *ast.ValueSpec:
+			for _, id := range x.Names {
+				names[id.Name] = true
+			}
+		case *ast.RangeStmt:
+			for _, e := range []ast.Expr{x.Key, x.Value} {
+				if id, ok := e.(*ast.Ident); ok && x.Tok == token.DEFINE {
+					names[id.Name] = true
+				}
+			}
+		case *ast.FuncLit:
+			fields(x.Type.Params)
+			fields(x.Type.Results)
+		}
+		return true
+	})
+	return names
 }
 
 // receiverName is the last name of a call's receiver: words for words.T, words for p.words.T.
@@ -1050,6 +1133,23 @@ func receiverName(x ast.Expr) string {
 	}
 	return ""
 }
+
+// hasLetters is whether s holds a letter: a text that is only holes, tags and punctuation says the same in every
+// language.
+func hasLetters(s string) bool {
+	s = htmlTag.ReplaceAllString(s, "")
+	for _, r := range s {
+		if unicode.IsLetter(r) {
+			return true
+		}
+	}
+	return false
+}
+
+var (
+	htmlTag   = regexp.MustCompile(`<[^>]*>`)
+	styleBody = regexp.MustCompile(`(?is)<style[^>]*>.*?</style>`)
+)
 
 func hasArabicScript(s string) bool {
 	for _, r := range s {

@@ -74,11 +74,25 @@ func TestWordsAreReadAndFallBackNeverToBlank(t *testing.T) {
 	if _, ok := w.Exact("pt", "shop.hello"); ok {
 		t.Error("Exact fell back")
 	}
-	for locale, want := range map[string]string{"de-AT": "de", "pt-BR": "pt-br", "it": "en", "it, de;q=0.9": "de", "": "en",
-		"zh-Hant-TW": "zh-hant"} {
+	// Language: only a file holding every key English has is a page's language — here none but English is.
+	for locale, want := range map[string]string{"de-AT": "en", "pt-BR": "en", "it": "en", "": "en", "zh-Hant-TW": "en"} {
 		if got := w.Language(locale); got != want {
 			t.Errorf("Language(%q) = %q, want %q", locale, got, want)
 		}
+	}
+	whole := MustLoadWords(wordsFS(map[string]string{
+		"en.json":    `{"shop.hello": "Hello", "shop.bye": "Bye"}`,
+		"de.json":    `{"shop.hello": "Hallo", "shop.bye": "Tschüss"}`,
+		"pt-br.json": `{"shop.hello": "Olá"}`, // sparse: a page in it would be mostly English
+	}), WordsDir)
+	for locale, want := range map[string]string{"de-AT": "de", "it, de;q=0.9": "de", "pt-BR": "en", "de;q=0, pt": "en",
+		"de;q=0.0;x=1": "en", "DE;Q=0.5": "de"} {
+		if got := whole.Language(locale); got != want {
+			t.Errorf("Language(%q) = %q, want %q", locale, got, want)
+		}
+	}
+	if got := whole.T("de;q=0, en", "shop.hello", nil); got != "Hello" {
+		t.Errorf("a refused tag was read: %q", got)
 	}
 	if got := w.T("en", "order.placed", map[string]any{"ref": nil}); got != "Order  is placed." {
 		t.Errorf("a nil value: %q", got)

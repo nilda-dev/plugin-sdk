@@ -3155,7 +3155,8 @@ and never tell anybody it was deleted.
 
 **Say what putting it back does (`RestoreEffect`, v0.91.0).** A record that prices something — a discount or its
 code, a product or a variant with its price, a fee, a tax rate, a shipping rate, a price group — changes what buyers
-pay the moment it is back. Say so, and the assistant's `trash_restore` asks the person before EVERY such restore, as
+pay the moment it is back, and so does a record a price depends on: a collection a discount is limited to, the box a
+carrier's rate is quoted for. Say so, and the assistant's `trash_restore` asks the person before EVERY such restore, as
 it asks before a money ability, whatever the connection's level:
 
 ```go
@@ -3165,7 +3166,8 @@ err := core.Trash(ctx, nilda.TrashItem{Kind: "discount", ID: d.ID, Name: d.Code,
 Any other record leaves it empty (or `nilda.EffectNone`): its restore asks at the connection's level, as a write.
 `nilda.TrashRestoreEffects()` lists what it may be — money or none, for now. A person's own "Put back" on the bin is
 their decision and is never asked again. A Core older than the one that reads it keeps the entry and asks for it as
-for any other, so declare it whatever Core you run on.
+for any other, so declare it whatever Core you run on; the Core that reads it asks as money for every entry binned
+before it could, and a later report that leaves the field out never takes money away.
 
 Core then calls you, never anybody else, about that item — subscribe both hooks (the grant is `trash`, not `hooks`):
 
@@ -3612,15 +3614,16 @@ func declined(locale string) string { return words.T(locale, "checkout.payment_d
   a lowercase language tag (`de`, `pt-br`, `es-419`, `zh-hant`); at most `nilda.MaxWordsLanguages` files, English and
   regional files included.
 - **`words.T(locale, key, args)`** reads the exact language (`zh-hant-tw`), then each shorter tag (`zh-hant`, `zh`),
-  then the next tag of a browser's list (`it-CH, de;q=0.9` reads German when there is no Italian), then English, then
-  the key itself — never blank. It takes a tag in any case (`pt-BR`, `de_AT`). `{name}` holes are filled from `args` in
+  then the next tag of a browser's list (`it-CH, de;q=0.9` reads German when there is no Italian; a tag it refuses,
+  `q=0`, is skipped), then English, then the key itself — never blank. It takes a tag in any case (`pt-BR`, `de_AT`). `{name}` holes are filled from `args` in
   one pass (a nil value as nothing); a mail's Liquid (`{{ name }}`, `{% if %}`) is left as written.
-  **`words.Language(locale)`** is the language a page for that locale is in — put it in `<html lang>`, so a screen
-  reader reads English words as English when the payer's language has no file.
+  **`words.Language(locale)`** is the language a page for that locale is in — the first of those languages whose file
+  holds every key English has, else English. Put it in `<html lang>`, so a screen reader reads English words as English
+  when the payer's language has no file, or only a few words of its own.
 - **Holes have one shape per namespace.** A word you draw holds `{name}` (lowercase letters, digits, underscores); a
   mail's words hold Core's Liquid only (`{{ order_number }}`), since Core's mail prints `{name}` as written; an admin
   label holds no hole at all, since Core looks it up by its exact English. Any other brace (`{orderRef}`, `{ ref }`) is
-  no hole and the check below names it.
+  no hole and the check below names it — except CSS inside a mail's `<style>` block.
 - **`"admin."` keys are what Core draws for you.** plugin.json's `translations` block is GENERATED from them alone,
   keyed by the English as Core looks a label up (`words.ManifestTranslations`), for the base languages Core reads labels
   by (`de`, not `de-at`: a regional file's admin words need their base file, or they never reach plugin.json).
@@ -3642,9 +3645,10 @@ func declined(locale string) string { return words.T(locale, "checkout.payment_d
 - **Hold them with one test**: `nildatest.CheckWords(t, nildatest.WordsCheck{})` fails on
   - a key missing in any of the six languages Nilda ships (`nilda.ShippedLanguages()`); and in EVERY file it loads, a
     key English lacks, a translation equal to the English (`SameAsEnglish` lets a brand pass: `"shop.brand"` in every
-    language, `"de:shop.cart"` in German only), a placeholder lost, a brace that is no hole or a hole of the wrong
-    namespace, a mail subject past 200 characters;
-  - a key Go names that en.json lacks — a literal, or a constant of the same package — at `T`, `English`,
+    language, `"de:shop.cart"` in German only; a text that is only holes and tags needs no listing), a placeholder lost,
+    a brace that is no hole or a hole of the wrong namespace, a mail subject past 200 characters;
+  - a key Go names that en.json lacks — a literal, or a constant declared at the top of a file of the same package
+    (never a variable, never a name a function declares, its parameters included) — at `T`, `English`,
     `InEveryLanguage`, `HasKey` and each wrapper of yours named in `KeyFuncs` (`{"say": 1}`: the key is `say`'s second
     argument, counted from 0). With `WordsVars` empty a call of those names counts on any receiver, so
     `cfg.HasKey("database.url")` reads as a key; set `WordsVars: []string{"words"}` and only calls on that variable
@@ -3652,6 +3656,8 @@ func declined(locale string) string { return words.T(locale, "checkout.payment_d
   - dead words: a key no Go string literal equals (a constant counts), unless it is under one of `DynamicPrefixes`; an
     admin key whose English plugin.json does not show and no Go literal names; a mail key whose template plugin.json
     does not declare;
+  - a mail whose subject and text the words own and whose `html` in plugin.json they do not: that html is older
+    words every HTML mail client shows — add `mail.<template>.html`, or remove the html by hand;
   - a plugin.json whose `translations` or mail `defaults` are not what the files generate. `NILDA_UPDATE_WORDS=1`
     writes each generated entry where it is, or after the last of its object, in the file's own indentation and line
     ends — the order of your entries, every other byte and a mail's fields the SDK does not know all stay, so one
