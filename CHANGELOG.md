@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## Unreleased (the shop's marketing consent, `shop.marketing/v1`; Core's suppression list for plugins; the browser beside an order's hashed email)
+## v0.90.0 — 2026-12-17 (the shop's marketing consent, `shop.marketing/v1`, EXPERIMENTAL; Core's suppression list for plugins; the browser beside an order's hashed email)
 
 Additive. The site owner decided on 2026-12-17 that an unsubscribe anywhere withdraws marketing consent everywhere; an
 email-marketing plugin and an ad plugin were blocked on two doors.
