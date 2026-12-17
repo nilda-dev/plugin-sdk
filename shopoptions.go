@@ -549,7 +549,14 @@ func (g ProductOptionGroup) pick(raw json.RawMessage, given bool) (PickedOption,
 	p := PickedOption{Group: g.Name(), Kind: g.Kind, Label: g.Label}
 	if g.Kind == OptionKindText {
 		var text string
-		if err := json.Unmarshal(raw, &text); err != nil || !plainLine(text) {
+		if err := json.Unmarshal(raw, &text); err != nil {
+			return refuse(OptionPickType)
+		}
+		// A long group is typed in a textarea: its line breaks are kept as spaces, the words one plain text.
+		if g.Long {
+			text = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(text)
+		}
+		if !plainLine(text) {
 			return refuse(OptionPickType)
 		}
 		text = strings.TrimSpace(text)

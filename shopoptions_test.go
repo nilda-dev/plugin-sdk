@@ -514,6 +514,10 @@ func TestAChoicePickedTwiceIsTwoUnits(t *testing.T) {
 	if err := note.Validate(); err != nil {
 		t.Errorf("a long text of %d characters: %v", MaxOptionText, err)
 	}
+	msg, err := ProductOptions{{Plugin: "card", OptionGroup: note}}.Pick("X", map[string]json.RawMessage{"card.note": json.RawMessage(`"Dear Ana,\nhappy birthday"`)})
+	if err != nil || msg.Groups[0].Text != "Dear Ana, happy birthday" {
+		t.Errorf("a long text typed on two lines: %+v %v", msg, err)
+	}
 }
 
 // A TIP'S PERCENTAGE PRESET IS ONE RULE (round 2, P10): pct of the goods, half-up to the minor unit, then half-up to the
