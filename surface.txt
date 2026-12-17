@@ -1101,6 +1101,7 @@ field AdIdentifiersAnswer.EventSourceURL string json:event_source_url
 field AdIdentifiersAnswer.FBC string json:fbc
 field AdIdentifiersAnswer.FBP string json:fbp
 field AdIdentifiersAnswer.Found bool json:found
+field AdIdentifiersAnswer.HashExpired bool json:hash_expired
 field AdIdentifiersAnswer.HashedEmail string json:hashed_email
 field AdIdentifiersAnswer.TTClid string json:ttclid
 field AdIdentifiersAnswer.TTP string json:ttp

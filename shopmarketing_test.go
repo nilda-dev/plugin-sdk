@@ -121,6 +121,19 @@ func TestTheBrowserRidesOnlyAnAllowedAnswer(t *testing.T) {
 	if err := ok.Validate(); err != nil {
 		t.Fatal(err)
 	}
+	late := AdIdentifiersAnswer{Found: true, Allowed: true, HashExpired: true, ClientUserAgent: "Mozilla/5.0"}
+	if err := late.Validate(); err != nil {
+		t.Fatalf("past the hash's window the browser still rides an allowed answer: %v", err)
+	}
+	for name, bad := range map[string]AdIdentifiersAnswer{
+		"expired with a hash":     {Found: true, Allowed: true, HashedEmail: hash, HashExpired: true},
+		"allowed with neither":    {Found: true, Allowed: true},
+		"expired without consent": {Found: true, HashExpired: true},
+	} {
+		if bad.Validate() == nil {
+			t.Errorf("%s passed", name)
+		}
+	}
 	raw, _ := json.Marshal(AdIdentifiersAnswer{Found: true})
 	if strings.Contains(string(raw), "client_") {
 		t.Fatalf("an empty browser field was sent: %s", raw)

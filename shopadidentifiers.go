@@ -94,6 +94,11 @@ type AdIdentifiersAnswer struct {
 	Found       bool   `json:"found"`
 	Allowed     bool   `json:"allowed"`
 	HashedEmail string `json:"hashed_email,omitempty"`
+	// HashExpired says the order's consent allows it but the hash's window has passed (an enhancement is due within a
+	// day or two of the conversion; the shop answers the hash 48 hours): Allowed stays true, so "too late for the hash"
+	// is never read as "the visitor said no", and the browser fields ride it while the shop still keeps them
+	// (AdBrowserKept). From v0.90.0.
+	HashExpired bool `json:"hash_expired,omitempty"`
 
 	// ClientUserAgent is the browser's User-Agent header as it reached the shop.
 	ClientUserAgent string `json:"client_user_agent,omitempty"`
@@ -132,8 +137,10 @@ func (a AdIdentifiersAnswer) Validate() error {
 	switch {
 	case a.Allowed && !a.Found:
 		return errors.New("nilda: an order that was not found allows nothing")
-	case a.Allowed != (a.HashedEmail != ""):
-		return errors.New("nilda: a hashed email rides an allowed answer, and every allowed answer carries one")
+	case !a.Allowed && (a.HashedEmail != "" || a.HashExpired):
+		return errors.New("nilda: a hashed email, or its expiry, rides an allowed answer only")
+	case a.Allowed && (a.HashedEmail == "") != a.HashExpired:
+		return errors.New("nilda: an allowed answer carries the hashed email, or says its window passed — exactly one")
 	case !a.Allowed && a.browser():
 		return errors.New("nilda: the browser an order came from rides an allowed answer only")
 	}

@@ -27,7 +27,8 @@ Added:
   `email.suppressed` (`EventEmailSuppressed`), which never carries the address. Needs a Core with the door.
 - `AdIdentifiersAnswer` (`shop.events/v1`'s `ad_identifiers.get`) carries, on an allowed answer only, the browser the
   order was placed from: `client_user_agent`, `client_ip_address`, `event_source_url`, and `fbp`, `fbc`, `ttp`, `ttclid`,
-  `epik` where `ad_storage` was granted too (`SHOP_EVENTS.md` §7); `ValidateAdBrowser`, `AdBrowserKept`.
+  `epik` where `ad_storage` was granted too (`SHOP_EVENTS.md` §7); `ValidateAdBrowser`, `AdBrowserKept`. Past the hash's 48-hour window an
+  allowed answer says `hash_expired` and carries the browser fields alone (kept seven days).
 - nildatest: `ShopMarketing` (a fake shop of the new contract) and `Suppressions` (a fake of Core's list and its event).
 ## v0.89.0 — 2026-12-17 (door D3: priced options and buyer-chosen amounts, EXPERIMENTAL)
 

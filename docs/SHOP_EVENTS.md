@@ -115,4 +115,7 @@ did not capture it:
   order's personal data on a privacy erasure, and declares them in its processing.
 - `ValidateAdBrowser` holds their shapes; `AdIdentifiersAnswer.Validate` refuses any of them on an answer that is not
   allowed.
+- The hash is answered 48 hours after the order; the browser fields as long as the shop keeps them (seven days). Past the
+  hash's window an allowed answer says `hash_expired: true` and carries the browser fields alone, so a late send is never
+  read as the visitor saying no; `allowed` false is only ever the consent (or an order with no address left).
 - Ask when you send, as for the hash; keep none of them after the network took the event.

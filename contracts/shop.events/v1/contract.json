@@ -221,6 +221,9 @@
           "hashed_email": {
             "type": "string"
           },
+          "hash_expired": {
+            "type": "boolean"
+          },
           "client_user_agent": {
             "type": "string"
           },
