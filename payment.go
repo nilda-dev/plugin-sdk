@@ -266,7 +266,11 @@ type PaymentSession struct {
 	// ProviderRef is the processor's own id for this payment — what a person searches for at the processor.
 	ProviderRef string `json:"provider_ref,omitempty"`
 	// FailureCode is set on a rejected session, and on a pending one Core is holding for a person.
-	FailureCode    string `json:"failure_code,omitempty"`
+	FailureCode string `json:"failure_code,omitempty"`
+	// FailureReason is why the processor declined, when it said and the payer may be told (paymentreason.go, v0.91.0):
+	// only beside FailureCode declined. Word it for the payer from your own translation files; "" says nothing more.
+	FailureReason string `json:"failure_reason,omitempty"`
+	// FailureMessage is the processor's own words: a diagnostic for the site's owner, never a sentence for the payer.
 	FailureMessage string `json:"failure_message,omitempty"`
 	// Email and Locale are the payer's, when the consumer knows them: most processors send their receipt to
 	// the first and draw their page in the second.
@@ -606,15 +610,23 @@ type PaymentRejection struct {
 	// FailureCode is one of the gateway's six: declined, cancelled, provider_unavailable, invalid_request,
 	// expired, and authentication_required (a kept method's charge, v0.30.0).
 	FailureCode string `json:"failure_code"`
+	// FailureReason is why the processor declined (paymentreason.go, v0.91.0): one of PaymentFailureReasons, only
+	// beside FailureCode declined, and none for a fraud verdict or a decline the processor did not explain.
+	FailureReason string `json:"failure_reason,omitempty"`
 	// FailureMessage, at most 500 characters, is the processor's reason as a person can read it. It reaches
-	// the site owner and the consumer; say "card declined", never a card number.
+	// the site owner and the consumer; say "card declined", never a card number. It is a diagnostic for the owner:
+	// what a payer reads comes from FailureCode and FailureReason, in their language.
 	FailureMessage string `json:"failure_message,omitempty"`
 	ProviderRef    string `json:"provider_ref,omitempty"`
 }
 
-// Validate refuses a code outside the gateway's six and a message past its bound or holding a NUL.
+// Validate refuses a code outside the gateway's six, a reason outside its set or beside any code but declined, and a
+// message past its bound or holding a NUL.
 func (r PaymentRejection) Validate() error {
 	if err := validGatewayFailure(r.FailureCode); err != nil {
+		return err
+	}
+	if err := validFailureReason(r.FailureCode, r.FailureReason); err != nil {
 		return err
 	}
 	if utf8.RuneCountInString(r.FailureMessage) > maxPaymentText {
@@ -661,9 +673,12 @@ type PaymentStartResult struct {
 	ClientAction ClientAction `json:"client_action,omitempty"`
 	ProviderRef  string       `json:"provider_ref,omitempty"`
 	// ExpiresAt is when the processor gives up on its page, if it says; Core closes the session then.
-	ExpiresAt      *time.Time `json:"expires_at,omitempty"`
-	FailureCode    string     `json:"failure_code,omitempty"`
-	FailureMessage string     `json:"failure_message,omitempty"`
+	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
+	FailureCode string     `json:"failure_code,omitempty"`
+	// FailureReason is why the processor declined (paymentreason.go, v0.91.0): only with rejected and FailureCode
+	// declined.
+	FailureReason  string `json:"failure_reason,omitempty"`
+	FailureMessage string `json:"failure_message,omitempty"`
 }
 
 // PaymentRefundRequest is what HookPaymentRefund carries. Refund.ID is your idempotency key at the processor.
@@ -1152,6 +1167,12 @@ func validStart(r PaymentStartResult) error {
 		}
 	default:
 		return fmt.Errorf("nilda: payment.start answered status %q; it answers redirected, pending, resolved or rejected", r.Status)
+	}
+	if r.FailureReason != "" && r.Status != PaymentRejected {
+		return fmt.Errorf("nilda: payment.start answered %s with a failure reason; only a rejected payment has one", r.Status)
+	}
+	if err := validFailureReason(r.FailureCode, r.FailureReason); err != nil {
+		return fmt.Errorf("nilda: payment.start answered rejected: %w", err)
 	}
 	if r.ClientAction != "" && r.Status != PaymentRedirected {
 		return fmt.Errorf("nilda: payment.start answered %s with a client_action; only a redirected payment waits on the "+

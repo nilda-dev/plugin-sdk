@@ -3011,6 +3011,12 @@ checked with `nilda.ValidPaymentMark`, none twice; a describe naming any other i
 `PaymentOption.TestHint` beside the method, in its own language with `nilda.TestHintFor` (English when the gateway
 wrote none in it).
 
+**v0.91.0 adds** why a processor declined (PAYMENTS.md §3, "FailureReason"): a gateway that reports `declined` may add
+`FailureReason`, one of the closed set `nilda.PaymentFailureReasons()` lists (`insufficient_funds`, `card_expired`, …),
+on `PaymentRejection` and `PaymentStartResult`; Core keeps it on `PaymentSession.FailureReason`. A consumer words the
+code and the reason for the payer from its own translation files; `FailureMessage` is the processor's own words, for
+the owner. Never a reason for a fraud verdict.
+
 **v0.85.0 adds** (EXPERIMENTAL until Core serves it; PAYMENTS.md §3): a gateway closes one of its disputes that another
 of its disputes on the same payment carries with `SupersedeDispute`, so one money movement is not counted lost twice;
 the superseded one names the other in `PaymentDispute.SupersededBy`, and `nilda.DisputeCarriesMoney` says which

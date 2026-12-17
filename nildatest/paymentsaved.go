@@ -148,13 +148,13 @@ func (p *Payments) chargeSaved(ctx context.Context, consumer string, params nild
 	}
 	if res.Status == nilda.PaymentRedirected {
 		// The payer is not there: a gateway that answers with a page started no charge.
-		s.FailureCode, s.FailureMessage = nilda.PaymentFailInvalidRequest, "the gateway asked for the payer, who is not here; nothing was charged"
+		s.FailureCode, s.FailureReason, s.FailureMessage = nilda.PaymentFailInvalidRequest, "", "the gateway asked for the payer, who is not here; nothing was charged"
 		p.move(s, nilda.PaymentRejected)
 		return *s, nil
 	}
 	s.ProviderRef = res.ProviderRef
 	if res.Status == nilda.PaymentRejected {
-		s.FailureCode, s.FailureMessage = res.FailureCode, res.FailureMessage
+		s.FailureCode, s.FailureReason, s.FailureMessage = res.FailureCode, res.FailureReason, res.FailureMessage
 	}
 	p.move(s, res.Status)
 	return *s, nil
@@ -523,7 +523,7 @@ func (p *Payments) restartCharge(ctx context.Context, sessionID string) error {
 	case nilda.PaymentResolved:
 		p.move(s, nilda.PaymentResolved)
 	case nilda.PaymentRejected:
-		s.FailureCode, s.FailureMessage = res.FailureCode, res.FailureMessage
+		s.FailureCode, s.FailureReason, s.FailureMessage = res.FailureCode, res.FailureReason, res.FailureMessage
 		p.move(s, nilda.PaymentRejected)
 	}
 	return nil

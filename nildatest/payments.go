@@ -411,7 +411,7 @@ func (p *Payments) Decide(id, decision, note string) (nilda.PaymentSession, erro
 		} else if s.CaptureRequestedMinor > 0 {
 			s.AmountMinor = s.CaptureRequestedMinor // a capture the processor sat on: what was asked is what was taken
 		}
-		s.FailureCode, s.FailureMessage = "", ""
+		s.FailureCode, s.FailureReason, s.FailureMessage = "", "", ""
 		p.move(s, nilda.PaymentResolved)
 		p.voidAskAfter(s, nilda.PaymentPending)
 		return *s, nil
@@ -420,7 +420,7 @@ func (p *Payments) Decide(id, decision, note string) (nilda.PaymentSession, erro
 	if s.FailureCode == nilda.PaymentFailAmountMismatch {
 		code = nilda.PaymentFailAmountMismatch
 	}
-	s.FailureCode, s.FailureMessage = code, note
+	s.FailureCode, s.FailureReason, s.FailureMessage = code, "", note
 	p.move(s, nilda.PaymentRejected)
 	p.voidAskAfter(s, nilda.PaymentPending)
 	return *s, nil
@@ -891,7 +891,7 @@ func (p *Payments) applyStart(s *nilda.PaymentSession, res nilda.PaymentStartRes
 	}
 	if err == nil && s.Reader != "" && res.Status == nilda.PaymentRedirected {
 		// The payer is at a reader: a gateway that answers with a page sent nothing to it.
-		s.FailureCode, s.FailureMessage = nilda.PaymentFailInvalidRequest, "the payer is at a card reader, not on a page; nothing was charged"
+		s.FailureCode, s.FailureReason, s.FailureMessage = nilda.PaymentFailInvalidRequest, "", "the payer is at a card reader, not on a page; nothing was charged"
 		p.move(s, nilda.PaymentRejected)
 		return
 	}
@@ -899,7 +899,7 @@ func (p *Payments) applyStart(s *nilda.PaymentSession, res nilda.PaymentStartRes
 		// The gateway did not answer. The session is closed, and the consumer can offer the payer another try.
 		// No message, as Core writes none: the code is the answer, and a consumer showing FailureMessage would
 		// show text here that a real site never sends.
-		s.FailureCode = nilda.PaymentFailProviderUnavailable
+		s.FailureCode, s.FailureReason = nilda.PaymentFailProviderUnavailable, ""
 		s.FailureMessage = ""
 		p.move(s, nilda.PaymentRejected)
 		return
@@ -914,7 +914,7 @@ func (p *Payments) applyStart(s *nilda.PaymentSession, res nilda.PaymentStartRes
 		s.RedirectURL = res.RedirectURL
 		s.ClientAction = res.ClientAction // kept while the session is redirected (move drops it)
 	case nilda.PaymentRejected:
-		s.FailureCode, s.FailureMessage = res.FailureCode, res.FailureMessage
+		s.FailureCode, s.FailureReason, s.FailureMessage = res.FailureCode, res.FailureReason, res.FailureMessage
 	}
 	p.move(s, res.Status)
 }
@@ -1117,7 +1117,7 @@ func (p *Payments) report(ctx context.Context, caller, id, verb string, body []b
 				if holder := p.lateForHeldCycleLocked(s); holder != "" {
 					s.DuplicateOf = holder
 				}
-				s.FailureCode, s.FailureMessage = nilda.PaymentFailAmountMismatch, ""
+				s.FailureCode, s.FailureReason, s.FailureMessage = nilda.PaymentFailAmountMismatch, "", ""
 				if !p.move(s, nilda.PaymentPending) {
 					// Already pending: the status is the same, the reason is not — the consumer hears it.
 					s.UpdatedAt = time.Now().UTC()
@@ -1134,7 +1134,7 @@ func (p *Payments) report(ctx context.Context, caller, id, verb string, body []b
 					s.ProviderRef = r.ProviderRef
 				}
 				now := time.Now().UTC()
-				s.DuplicateOf, s.FailureCode, s.FailureMessage, s.Instrument, s.ResolvedAt = paid, "", "", r.Instrument, &now
+				s.DuplicateOf, s.FailureCode, s.FailureReason, s.FailureMessage, s.Instrument, s.ResolvedAt = paid, "", "", "", r.Instrument, &now
 				s.Status, s.UpdatedAt = nilda.PaymentResolved, now
 				p.owe(owed{session: s.ID})
 				return *s, nil
@@ -1184,12 +1184,12 @@ func (p *Payments) report(ctx context.Context, caller, id, verb string, body []b
 			if r.ProviderRef != "" {
 				s.ProviderRef = r.ProviderRef
 			}
-			s.FailureCode, s.FailureMessage = r.FailureCode, r.FailureMessage
+			s.FailureCode, s.FailureReason, s.FailureMessage = r.FailureCode, r.FailureReason, r.FailureMessage
 			// A hold whose void was asked that the processor reports cancelled or lapsed IS that void, whose answer was lost:
 			// it ends as the void's answer ends it, and the void is no longer owed (Core's Reject).
 			if voidable(*s) && s.VoidRequested &&
 				(r.FailureCode == nilda.PaymentFailCancelled || r.FailureCode == nilda.PaymentFailExpired) {
-				s.FailureCode, s.FailureMessage, s.VoidRequested = nilda.PaymentFailVoided, "", false
+				s.FailureCode, s.FailureReason, s.FailureMessage, s.VoidRequested = nilda.PaymentFailVoided, "", "", false
 				delete(p.holdDue, id)
 			}
 			return p.apply(s, nilda.PaymentRejected)
@@ -1294,7 +1294,7 @@ func (p *Payments) apply(s *nilda.PaymentSession, to string) (any, error) {
 		return nil, conflict(s)
 	}
 	if to == nilda.PaymentResolved && s.FailureCode == nilda.PaymentFailAmountMismatch {
-		s.FailureCode, s.FailureMessage = "", ""
+		s.FailureCode, s.FailureReason, s.FailureMessage = "", "", ""
 	}
 	return *s, nil
 }
@@ -1332,7 +1332,7 @@ func (p *Payments) confirm(ctx context.Context, s nilda.PaymentSession) (any, er
 		// asked has nothing to refuse, and writing consumer_refused onto it left a resolved payment with a
 		// refusal's code.
 		if live := p.sessions[s.ID]; nilda.PaymentCanMove(live.Status, nilda.PaymentRejected) {
-			live.FailureCode, live.FailureMessage = nilda.PaymentFailConsumerRefused, res.Reason
+			live.FailureCode, live.FailureReason, live.FailureMessage = nilda.PaymentFailConsumerRefused, "", res.Reason
 			p.move(live, nilda.PaymentRejected)
 		}
 		p.mu.Unlock()

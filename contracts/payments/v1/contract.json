@@ -253,6 +253,9 @@
               "failure_code": {
                 "type": "string"
               },
+              "failure_reason": {
+                "type": "string"
+              },
               "failure_message": {
                 "type": "string"
               },
@@ -607,6 +610,9 @@
           "failure_code": {
             "type": "string"
           },
+          "failure_reason": {
+            "type": "string"
+          },
           "failure_message": {
             "type": "string"
           }
@@ -734,6 +740,9 @@
                 "type": "string"
               },
               "failure_code": {
+                "type": "string"
+              },
+              "failure_reason": {
                 "type": "string"
               },
               "failure_message": {
@@ -1118,6 +1127,9 @@
                 "type": "string"
               },
               "failure_code": {
+                "type": "string"
+              },
+              "failure_reason": {
                 "type": "string"
               },
               "failure_message": {
@@ -1509,6 +1521,9 @@
                 "type": "string"
               },
               "failure_code": {
+                "type": "string"
+              },
+              "failure_reason": {
                 "type": "string"
               },
               "failure_message": {
@@ -1905,6 +1920,9 @@
               "failure_code": {
                 "type": "string"
               },
+              "failure_reason": {
+                "type": "string"
+              },
               "failure_message": {
                 "type": "string"
               },
@@ -2287,6 +2305,9 @@
                 "type": "string"
               },
               "failure_code": {
+                "type": "string"
+              },
+              "failure_reason": {
                 "type": "string"
               },
               "failure_message": {
@@ -2697,6 +2718,9 @@
               "failure_code": {
                 "type": "string"
               },
+              "failure_reason": {
+                "type": "string"
+              },
               "failure_message": {
                 "type": "string"
               },
@@ -3071,6 +3095,9 @@
                 "type": "string"
               },
               "failure_code": {
+                "type": "string"
+              },
+              "failure_reason": {
                 "type": "string"
               },
               "failure_message": {
@@ -3492,6 +3519,9 @@
                 "type": "string"
               },
               "failure_code": {
+                "type": "string"
+              },
+              "failure_reason": {
                 "type": "string"
               },
               "failure_message": {
@@ -3942,6 +3972,9 @@
                 "type": "string"
               },
               "failure_code": {
+                "type": "string"
+              },
+              "failure_reason": {
                 "type": "string"
               },
               "failure_message": {

@@ -749,6 +749,14 @@ const PaymentMarkPayPal
 const PaymentMarkSEPA
 const PaymentMarkVisa
 const PaymentPending
+const PaymentReasonAuthenticationFailed
+const PaymentReasonCardExpired
+const PaymentReasonContactBank
+const PaymentReasonIncorrectDetails
+const PaymentReasonInsufficientFunds
+const PaymentReasonLimitExceeded
+const PaymentReasonNotSupported
+const PaymentReasonTryAgainLater
 const PaymentRedirected
 const PaymentRejected
 const PaymentResolved
@@ -2320,6 +2328,7 @@ field PaymentRefundUpdate.Refund PaymentRefund json:refund
 field PaymentRefundUpdate.Session PaymentSession json:session
 field PaymentRejection.FailureCode string json:failure_code
 field PaymentRejection.FailureMessage string json:failure_message
+field PaymentRejection.FailureReason string json:failure_reason
 field PaymentRejection.ProviderRef string json:provider_ref
 field PaymentReprice.AmountMinor int64 json:amount_minor
 field PaymentReprice.ShippingOptions []PaymentShippingOption json:shipping_options
@@ -2366,6 +2375,7 @@ field PaymentSession.Email string json:email
 field PaymentSession.ExpiresAt *time.Time json:expires_at
 field PaymentSession.FailureCode string json:failure_code
 field PaymentSession.FailureMessage string json:failure_message
+field PaymentSession.FailureReason string json:failure_reason
 field PaymentSession.Fulfilment string json:fulfilment
 field PaymentSession.Gateway string json:gateway
 field PaymentSession.ID string json:id
@@ -2423,6 +2433,7 @@ field PaymentStartResult.ClientAction ClientAction json:client_action
 field PaymentStartResult.ExpiresAt *time.Time json:expires_at
 field PaymentStartResult.FailureCode string json:failure_code
 field PaymentStartResult.FailureMessage string json:failure_message
+field PaymentStartResult.FailureReason string json:failure_reason
 field PaymentStartResult.ProviderRef string json:provider_ref
 field PaymentStartResult.RedirectURL string json:redirect_url
 field PaymentStartResult.Status string json:status
@@ -3537,6 +3548,7 @@ func ParseBuyerAmount(string, string) (int64, error)
 func ParseContract([]byte) (ServiceContract, error)
 func ParseMinor(string, string) (int64, error)
 func PaymentCanMove(string, string) (bool)
+func PaymentFailureReasons() ([]string)
 func PaymentMarks() ([]string)
 func ProtocolForSDK(string) (int, bool)
 func ReadImportCall([]byte) (ImportCall, error)

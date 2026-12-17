@@ -8,6 +8,19 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.91.0 — unreleased (why a processor declined, `FailureReason`)
+
+### Added
+
+- **`FailureReason`, why a processor declined, said so a payer can act on it** (`paymentreason.go`; PAYMENTS.md §3,
+  "FailureReason"). A gateway that reports `declined` may add one of a closed set — `insufficient_funds`, `card_expired`,
+  `incorrect_details`, `limit_exceeded`, `not_supported`, `authentication_failed`, `contact_bank`, `try_again_later`
+  (`nilda.PaymentFailureReasons()`) — on `PaymentRejection` and `PaymentStartResult`; Core keeps it on
+  `PaymentSession.FailureReason`. A reason beside any other code, or outside the set, is refused like an unknown code; a
+  fraud verdict is never a reason. A consumer words code and reason for the payer from its own translation files;
+  `FailureMessage` is the processor's own words, for the owner. A Core before v0.91.0 ignores the field. `nildatest.Payments`
+  carries it as Core does, and clears it whenever Core writes its own code.
+
 ## v0.90.0 — 2026-12-17 (the shop's marketing consent, `shop.marketing/v1`, EXPERIMENTAL; Core's suppression list for plugins; the browser beside an order's hashed email)
 
 Additive. The site owner decided on 2026-12-17 that an unsubscribe anywhere withdraws marketing consent everywhere; an

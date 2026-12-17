@@ -181,6 +181,27 @@ gateway reporting one is refused:
 | `consumer_refused` | Core | the consumer's confirm step said no |
 | `voided` | Core | the consumer let a hold go (`Payments.Void`, v0.58.0). A hold the PROCESSOR dropped is the gateway's `cancelled` or `expired`, and a hold that passed its deadline uncaptured is Core's `expired` |
 
+**FailureReason** (v0.91.0), a closed set beside `declined` only: WHY the processor said no, when it said and the payer
+may be told. A consumer words it for the payer from its own translation files; `failure_message` stays the processor's
+own words, a diagnostic for the site's owner, never a sentence for the payer.
+
+| reason | means |
+|---|---|
+| `insufficient_funds` | the account or card does not hold enough |
+| `card_expired` | the card has expired, or the expiry date given is not the card's |
+| `incorrect_details` | a typed detail is wrong: the card number, the security code, the postcode, the PIN |
+| `limit_exceeded` | over a limit of the card or account: an amount, a number of payments, PIN tries |
+| `not_supported` | this card or account cannot pay this: its kind, the currency, an online or cross-border payment |
+| `authentication_failed` | the bank's confirmation (3-D Secure, the bank's app) failed or was not done |
+| `contact_bank` | the bank declined and asks the payer to contact it; the same card fails until they do |
+| `try_again_later` | a passing problem at the bank or its network; the same payment may go through in minutes |
+
+A gateway sends none when the processor did not explain, and **never for a fraud verdict** — a card reported lost or
+stolen, a suspected fraud, a merchant block: telling the person holding the card which check failed helps the wrong
+person, which is why processors ask merchants to show a generic decline for them. A reason beside any other code, or
+outside the set, is refused like an unknown code (`PaymentRejection.Validate`, a start answer). A Core before v0.91.0
+ignores the field, so send it regardless; read it as optional. `PaymentFailureReasons()` lists the set.
+
 **A person can settle a pending payment.** The site owner, in the admin, may resolve or reject a payment that
 is `pending` — one held for `amount_mismatch`, or one a processor has sat on. Resolve moves it to `resolved`
 and clears the failure code; a held mismatch is resolved **at the amount the processor took** — the session's
@@ -1028,7 +1049,7 @@ Hooks arrive over the plugin protocol (docs/ANY_LANGUAGE.md) with these JSON pay
 | hook | to | payload in | answer |
 |---|---|---|---|
 | `payment.describe` | gateway | `{}` | `{"methods":[{"key","label","description","currencies","refunds","test","test_hint","supports","credential_types","readers","express","marks","currency_digits"}]}` — a reader is `{"id","label"}`; express is `{"kind","script","origins":{"script","frame","connect","img"},"config"}` |
-| `payment.start` | gateway | `{"session":{…}}` | `{"status","redirect_url","client_action","provider_ref","expires_at","failure_code","failure_message"}` |
+| `payment.start` | gateway | `{"session":{…}}` | `{"status","redirect_url","client_action","provider_ref","expires_at","failure_code","failure_reason","failure_message"}` |
 | `payment.refund` | gateway | `{"refund":{…},"session":{…}}` | `{"status","provider_ref","failure_code","failure_message"}` |
 | `payment.session.confirm` | consumer | `{"session":{…}}` | `{"proceed","reason"}` |
 | `payment.session.updated` | consumer | `{"session":{…}}` | `{}` — an error means "tell me again" |
@@ -1042,7 +1063,7 @@ Hooks arrive over the plugin protocol (docs/ANY_LANGUAGE.md) with these JSON pay
 | `payment.reprice` | gateway (a `PaymentRepricer`) | `{"session":{…},"amount_minor","shipping_options":[{"id","label","amount_minor","selected"}]}` | `{"repriced","failure_message"}` — an error means "not answered, nothing changed" (v0.58.0, EXPERIMENTAL; from the Core of plan 10.2's X2b) |
 
 A session is `{"id","consumer","gateway","method","reference","amount_minor","currency","status","test",
-"description","return_url","cancel_url","redirect_url","client_action","provider_ref","failure_code","failure_message",
+"description","return_url","cancel_url","redirect_url","client_action","provider_ref","failure_code","failure_reason","failure_message",
 "email","locale","supports","fulfilment","billing_address","shipping_address","reader","expires_at","save","saved_method","charged_saved","off_session","agreement","cycle","duplicate_of","instrument","resolved_at","risk",
 "lines","breakdown",
 "capture","authorized_minor","authorization_expires_at","capture_requested_minor","void_requested","refunded_minor",
@@ -1067,7 +1088,7 @@ Calls into Core, under `/api/rest/v1`, with the plugin's token; answers inside `
 | `POST /payments/sessions/{id}/refunds` + `Idempotency-Key` | consumer | `{"amount_minor","reason"}` | 201, the refund |
 | `GET /payments/refunds/{id}` | either side of it | — | the refund |
 | `POST /payments/sessions/{id}/resolve` | gateway | `{"amount_minor","currency","provider_ref","saved","instrument","risk"}` — a risk is `{"level","score","reason"}` | the session |
-| `POST /payments/sessions/{id}/reject` | gateway | `{"failure_code","failure_message","provider_ref"}` | the session |
+| `POST /payments/sessions/{id}/reject` | gateway | `{"failure_code","failure_reason","failure_message","provider_ref"}` | the session |
 | `POST /payments/sessions/{id}/pending` | gateway | `{"provider_ref"}` | the session |
 | `POST /payments/sessions/{id}/authorize` | gateway | `{"amount_minor","currency","provider_ref","expires_at","risk"}` | the session, `authorized` (v0.58.0) |
 | `POST /payments/sessions/{id}/confirm` | gateway | — | `{"proceed","reason"}` |
