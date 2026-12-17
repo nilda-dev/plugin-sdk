@@ -119,6 +119,10 @@ field StubGateway.Started []nilda.PaymentSession
 field StubGateway.VoidErr error
 field StubGateway.VoidResult nilda.PaymentVoidResult
 field StubGateway.Voided []nilda.PaymentVoidRequest
+field SuppressionEvent.At time.Time
+field SuppressionEvent.Cursor string
+field SuppressionEvent.Reason string
+field SuppressionEvent.Source string
 field TrashEntry.ExpiresAfter time.Duration
 field TrashEntry.Name string
 field TrashEntry.RequestID string
@@ -134,6 +138,7 @@ func Basket(testing.TB, http.Handler, string) (nilda.BasketAnswer)
 func CheckPersonalDataHolder(context.Context, nilda.PersonalDataHolder, string) (error)
 func CheckPersonalDataHolderByPhone(context.Context, nilda.PersonalDataHolder, string) (error)
 func CheckWidget(testing.TB, nilda.WidgetChecker, nilda.WidgetCheckRequest) ([]nilda.WidgetWarning)
+func ContactRef(string) (string)
 func FromVisitor(*http.Request, Visitor) (*http.Request)
 func LookQuote(testing.TB, http.Handler, string, nilda.LookQuoteRequest) (nilda.LookQuoteAnswer, *nilda.LookQuoteRefusal)
 func MailBlockedError() (error)
@@ -153,9 +158,11 @@ func NewReference() (*Reference)
 func NewSecrets() (*Secrets)
 func NewServices() (*Services)
 func NewShopEvents() (*ShopEvents)
+func NewShopMarketing() (*ShopMarketing)
 func NewSite() (*Site)
 func NewStorefront(nilda.Commerce) (*Storefront)
 func NewStubCarrier(string, ...nilda.CarrierRate) (*StubCarrier)
+func NewSuppressions() (*Suppressions)
 func NewTrash() (*Trash)
 func NewWithAPI(string, http.Handler, ...string) (*nilda.Core, *Host, *httptest.Server)
 func OptionsConformance(*testing.T, OptionsShopUnderTest)
@@ -272,6 +279,18 @@ method (*ShopEvents) Record(nilda.ShopOrderEvent) (nilda.ShopOrderEvent, error)
 method (*ShopEvents) ServiceMethods() ([]nilda.ServiceMethod)
 method (*ShopEvents) ShopEvents(context.Context, nilda.ShopEventsRequest) (nilda.ShopEventsAnswer, error)
 method (*ShopEvents) String() (string)
+method (*ShopMarketing) Consent(string, string, time.Time)
+method (*ShopMarketing) Contact(string) (nilda.MarketingContact, bool)
+method (*ShopMarketing) Events() ([]nilda.MarketingConsentChanged)
+method (*ShopMarketing) MarketingContacts(context.Context, nilda.MarketingContactsRequest) (nilda.MarketingContactsAnswer, error)
+method (*ShopMarketing) MarketingOrderContact(context.Context, nilda.MarketingOrderContactRequest) (nilda.MarketingOrderContactAnswer, error)
+method (*ShopMarketing) Order(string, string)
+method (*ShopMarketing) Pending(string, time.Time)
+method (*ShopMarketing) Recipients(string) ([]string)
+method (*ShopMarketing) ResolveMarketingContact(context.Context, nilda.MarketingResolveRequest) (nilda.MarketingResolveAnswer, error)
+method (*ShopMarketing) ServiceMethods() ([]nilda.ServiceMethod)
+method (*ShopMarketing) Withdraw(string, string, time.Time)
+method (*ShopMarketing) WithdrawMarketingConsent(context.Context, nilda.MarketingWithdrawRequest) (nilda.MarketingWithdrawAnswer, error)
 method (*Site) AddMenu(string, string) (string)
 method (*Site) AddMenuItem(string, nilda.NewMenuItem) (string, error)
 method (*Site) AddPage(SitePage) (string)
@@ -315,6 +334,13 @@ method (*StubGateway) StartPayment(context.Context, nilda.PaymentSession) (nilda
 method (*StubGateway) StartPaymentWithCredential(context.Context, nilda.PaymentSession, nilda.PaymentCredential) (nilda.PaymentStartResult, error)
 method (*StubGateway) StartPaymentWithSaved(context.Context, nilda.PaymentSession, string) (nilda.PaymentStartResult, error)
 method (*StubGateway) VoidPayment(context.Context, nilda.PaymentVoidRequest) (nilda.PaymentVoidResult, error)
+method (*Suppressions) Core(string, ...string) (*nilda.Core, *Host, *httptest.Server)
+method (*Suppressions) Events() ([]SuppressionEvent)
+method (*Suppressions) Lifts() ([]string)
+method (*Suppressions) Reason(string) (string)
+method (*Suppressions) Report(string, string, time.Time)
+method (*Suppressions) Source(string) (string)
+method (*Suppressions) Unsubscribe(string, time.Time)
 method (*Trash) Core(string, ...string) (*nilda.Core, *Host, *httptest.Server)
 method (*Trash) Items(string) ([]TrashEntry)
 method (*Trash) Purge(context.Context, string, HookFunc, TrashEntry) (error)
@@ -347,11 +373,14 @@ type ServiceCallLog
 type Services
 type ShopEvent
 type ShopEvents
+type ShopMarketing
 type Site
 type SitePage
 type Storefront
 type StubCarrier
 type StubGateway
+type SuppressionEvent
+type Suppressions
 type Trash
 type TrashEntry
 type Visitor

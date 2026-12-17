@@ -202,13 +202,19 @@ func ReadImportCall(input []byte) (ImportCall, error) {
 //     result with already: true, for as long as the record exists, not Core's 24-hour window;
 //   - it never runs without a key (the provider refuses), and its fallback is "block": a write is never skipped;
 //   - its answer names the record (record_id) and says whether this call made it (already);
-//   - it can be taken back by its Undo method, which takes the record_id, and is itself a write command;
+//   - it can be taken back by its Undo method, which takes the record_id, and is itself a write command — or, where
+//     taking it back would undo a person's own act (a withdrawal of consent), it says why not in Final instead;
 //   - the provider keeps which plugin wrote it (CallOf(ctx).Caller) on the record, and announces it with Emits.
 type ContractWrite struct {
 	// Record is the kind of record written, e.g. "order.attribute".
 	Record string `json:"record"`
-	// Undo names the contract's method that takes this write back. Required, except on an undo method itself.
+	// Undo names the contract's method that takes this write back. Required, except on an undo method itself and on
+	// a FINAL write.
 	Undo string `json:"undo,omitempty"`
+	// Final says, in one sentence, why this write has no undo: it records a person's own act that no plugin may reverse
+	// (shop.marketing/v1's consent.withdraw — a withdrawal of consent, GDPR Art. 7(3)). A write names Undo or Final,
+	// never both (WRITE_COMMANDS.md §2 rule 4).
+	Final string `json:"final,omitempty"`
 	// Emits is the event type the provider emits once the write is committed, e.g. "shop.attribute.set".
 	Emits string `json:"emits"`
 }
@@ -500,6 +506,15 @@ func checkWrites(c ServiceContract) error {
 		if !requiresProps(m.Output, "record_id", "already") {
 			return fmt.Errorf("write command %q: its answer must require record_id and already (nilda.WriteAnswer)", m.Name)
 		}
+		if w.Final != "" && (w.Undo != "" || undoes[m.Name]) {
+			return fmt.Errorf("write command %q is final and names an undo, or is one; a write is taken back or final, never both", m.Name)
+		}
+		if w.Final != "" {
+			if strings.TrimSpace(w.Final) != w.Final || len(w.Final) > 300 || strings.ContainsAny(w.Final, "\n\r") {
+				return fmt.Errorf("write command %q: final is one trimmed line of at most 300 bytes saying why it cannot be taken back", m.Name)
+			}
+			continue
+		}
 		if undoes[m.Name] {
 			if w.Undo != "" {
 				return fmt.Errorf("write command %q is an undo and names an undo of its own", m.Name)
@@ -510,7 +525,7 @@ func checkWrites(c ServiceContract) error {
 			continue
 		}
 		if w.Undo == "" {
-			return fmt.Errorf("write command %q names no undo method; every write a plugin makes can be taken back", m.Name)
+			return fmt.Errorf("write command %q names no undo method; every write a plugin makes can be taken back, or says in final why it cannot", m.Name)
 		}
 		u, ok := c.Method(w.Undo)
 		if !ok || u.Write == nil || u.Write.Record != w.Record {

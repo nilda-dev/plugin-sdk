@@ -188,7 +188,7 @@
     {
       "name": "ad_identifiers.get",
       "answered_by": "provider",
-      "description": "EXPERIMENTAL. One order's buyer email hashed by a network's rule (sha256, or google with Gmail's dots and +tag dropped), only when the order's consent snapshot says ad_user_data granted; otherwise allowed is false and nothing else is said. Never the address itself.",
+      "description": "EXPERIMENTAL. One order's buyer email hashed by a network's rule (sha256, or google with Gmail's dots and +tag dropped), only when the order's consent snapshot says ad_user_data granted; otherwise allowed is false and nothing else is said. Never the address itself. An allowed answer also carries, unhashed, the browser the order was placed from as the shop captured it with that consent — its user agent, its IP address as Core settled it, the page's address without query — and, only where ad_storage was granted too, the networks' own first-party cookies and click ids (fbp, fbc, ttp, ttclid, epik); the shop keeps them seven days at most.",
       "retry_class": "failure",
       "fallback": "block",
       "idempotent": true,
@@ -219,6 +219,33 @@
             "type": "boolean"
           },
           "hashed_email": {
+            "type": "string"
+          },
+          "hash_expired": {
+            "type": "boolean"
+          },
+          "client_user_agent": {
+            "type": "string"
+          },
+          "client_ip_address": {
+            "type": "string"
+          },
+          "event_source_url": {
+            "type": "string"
+          },
+          "fbp": {
+            "type": "string"
+          },
+          "fbc": {
+            "type": "string"
+          },
+          "ttp": {
+            "type": "string"
+          },
+          "ttclid": {
+            "type": "string"
+          },
+          "epik": {
             "type": "string"
           }
         },

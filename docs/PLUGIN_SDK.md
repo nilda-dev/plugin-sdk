@@ -428,6 +428,7 @@ Declared in the manifest, approved by the site owner at install, enforced by Cor
 | `events` | subscribe to events, and emit your own — see below for which names are yours |
 | `datastore` | a dedicated Postgres schema, tables Core creates from your declaration, DML-only access |
 | `kv` | a scoped key-value namespace for small state: a value is at most 64 KiB (a larger one answers `InvalidArgument`), and on every install one plugin holds at most 10,000 keys and 16 MiB (in Core's memory on a Lite install, beside Core's cache on Dragonfly, where writes racing each other at the very edge can pass it together) — a write past that answers `ResourceExhausted`, after expired keys are cleared (on Dragonfly by re-counting the namespace, at most once a minute for each plugin: a write refused within a minute of the last re-count is refused on the count as it stood), with no `google.rpc.RetryInfo` (a call past the kv rate limit carries one; waiting does not empty a full namespace); declare `datastore` for more |
+| `marketing_suppressions` | read the site's email suppression list after a cursor, add a withdrawal your plugin recorded to it, and lift a person's own unsubscribe once that person consented again later — `Core.MarketingSuppressions`, `Core.SuppressMarketing`, `Core.LiftMarketingSuppression`; Core tells each change with `email.suppressed`, never with the address — see SHOP_MARKETING.md §5 (Core from the release built on the SDK version that carries `marketingsuppressions.go`) |
 | `route` | a reverse-proxied URL prefix |
 | `secrets` | keep your own secrets with Core — a sign-in token for a service the owner connects — encrypted, and still there after a restart; see "Keeping a secret" |
 | `render.assets` | load its own scripts on public pages — see §4.1 |
@@ -3974,9 +3975,31 @@ currency, its `ShopEventLine`s and the visitor's `ConsentSnapshot` copied when t
 - `ad_identifiers.get`: the shop answers an order's buyer email HASHED by a network's rule (`HashEmailForAds`,
   `AdEmailSchemes()`: `AdEmailSHA256`, `AdEmailGoogle`) only when its consent says `ad_user_data` granted —
   `AdIdentifiersRequest` → `AdIdentifiersAnswer` (`Validate`), `AdIdentifiersProvider` / `AdIdentifiersMethods` for the
-  shop, `Services.AdIdentifiers` for an ad plugin (SHOP_EVENTS.md §6).
+  shop, `Services.AdIdentifiers` for an ad plugin (SHOP_EVENTS.md §6). From v0.90.0 an allowed answer also carries the
+  browser the order was placed from, unhashed — `client_user_agent`, `client_ip_address`, `event_source_url`, and with
+  `ad_storage` granted too the networks' cookies `fbp`, `fbc`, `ttp`, `ttclid`, `epik` — held to their shapes by
+  `ValidateAdBrowser` and kept by the shop at most `AdBrowserKept` (SHOP_EVENTS.md §7).
 - Test against `nildatest.ShopEvents` (`NewShopEvents`): it records events as the shop would, delivers them to your
   `HandleEvent`, and answers the read.
+
+### The shop's marketing consent (`shop.marketing/v1`, experimental)
+
+`docs/SHOP_MARKETING.md` is the whole of it (`shopmarketing.go`). The shop implements `MarketingProvider`;
+`MarketingMethods` answers `contacts.list` (`MarketingContactsRequest` → `MarketingContactsAnswer` of `MarketingContact`s,
+each in one of `MarketingStates()`, paged by `MarketingCursor`), `contact.resolve` (`MarketingResolveRequest` →
+`MarketingResolveAnswer`), `consent.withdraw` (`MarketingWithdrawRequest` with one of `MarketingWithdrawReasons()` →
+`MarketingWithdrawAnswer`; a FINAL write: no undo) and `order.contact` (`MarketingOrderContactRequest` →
+`MarketingOrderContactAnswer`). `Serve` finds it by itself. A marketing plugin asks with `Services.MarketingContacts`,
+`Services.ResolveMarketingContact`, `Services.WithdrawMarketingConsent` (always with a key derived from what the withdrawal
+is) and `Services.MarketingOrderContact`, and decodes the shop's consent event with `DecodeMarketingConsentChanged`
+(`MarketingConsentChanged`). Test against `nildatest.ShopMarketing` (`NewShopMarketing`).
+
+Beside it, Core's suppression list (`marketing_suppressions`, from v0.90.0; SHOP_MARKETING.md §5):
+`Core.MarketingSuppressions` reads it after a cursor (`MarketingSuppressionsPage` of `MarketingSuppression`s, each with
+one of `SuppressionReasons()`), `Core.SuppressMarketing` adds to it (`SuppressResult`), and
+`Core.LiftMarketingSuppression` lifts a person's own unsubscribe once they consented again later (`LiftResult`). Core
+tells each change with `EventEmailSuppressed`, never with the address. Test against `nildatest.Suppressions`
+(`NewSuppressions`).
 
 ### What a rewards plugin gives a buyer (`shop.rewards/v1`, experimental)
 

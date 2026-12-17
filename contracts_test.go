@@ -235,7 +235,7 @@ const deliverablesAgentReason = "what was delivered is shown to its buyer; the o
 // contractDefs is every contract this module defines.
 var contractDefs = []contractDef{paymentsV1, shippingCarrierV1, shopCatalogV1, shopOrdersV1,
 	shopDeliverablesV1, siteReaderV1, shopAttributesV1, shopAttributeValuesV1, shopEventsV1, shopRewardsV1, shopSubscriptionsV1,
-	shopAccountSectionsV1, shopImportV1, shopOptionsV1}
+	shopAccountSectionsV1, shopImportV1, shopOptionsV1, shopMarketingV1}
 
 // shopOptionsV1 is door D3's option prices (SHOP_OPTIONS.md): an options plugin writes its groups onto the shop's products,
 // the shop stores, draws, checks and prices them. One shop answers, so a failure blocks; every write is a write command.
@@ -268,6 +268,47 @@ var shopOptionsV1 = contractDef{
 // shopOptionsAgentReason: the owner edits options through the options plugin's own abilities and reads them on the shop's.
 const shopOptionsAgentReason = "the owner builds option groups through the options plugin's own screens and abilities, and " +
 	"reads them on the shop's product abilities (get_product); this is how that plugin writes them into the shop"
+
+// shopMarketingV1 is the shop's door for its marketing consent (SHOP_MARKETING.md): the consents a marketing plugin keeps
+// its list in step with, the address behind a consent event, a withdrawal made outside the shop, and an order's buyer
+// only while subscribed. Experimental until its first plugin ships.
+var shopMarketingV1 = contractDef{
+	name:   ContractShopMarketing,
+	status: ContractExperimental,
+	description: "The shop's marketing consent for a plugin that sends or syncs marketing mail (SHOP_MARKETING.md): the addresses " +
+		"that agreed, are waiting for their confirming click, or withdrew, each with the moment and the source of its proof; the " +
+		"address behind the opaque contact a consent event names; a withdrawal made outside the shop (at a mail provider, or by the " +
+		"site's own unsubscribe link), which the shop records and Core's suppression list follows; and an order's buyer address, " +
+		"only while that address has agreed. No plugin can give a consent: only the person can.",
+	methods: []methodDef{
+		{ContractMethod{Name: MarketingContactsList, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none",
+			AgentReason: "the owner reads and changes a customer's consent through the shop's own abilities (list_customers, " +
+				"set_marketing_consent); this is how a marketing plugin keeps its list in step with the shop's",
+			Description: "EXPERIMENTAL. The shop's marketing consents in the order they last changed, after a cursor, at most 500 a page: each address with its state (subscribed; pending — ticked and waiting for its confirming click, never to be treated as subscribed; unsubscribed), when it changed and the shop's sequence of that change, when and where the consent was given and confirmed, when it was withdrawn, the wording's version and the reader's language. Withdrawals are listed too, so a withdrawal reaches the provider. The shop notes the asking plugin as a recipient of every address it answers."},
+			MarketingContactsRequest{}, MarketingContactsAnswer{}},
+		{ContractMethod{Name: MarketingContactResolve, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none",
+			AgentReason: "the marketing plugin's read of the shop's own consent event; the owner reads a customer's consent " +
+				"through list_customers",
+			Description: "EXPERIMENTAL. The address, state, moment and sequence behind the opaque contact an ecommerce.marketing_consent_changed event names. found is false for a contact the shop does not know, or no longer knows (erased)."},
+			MarketingResolveRequest{}, MarketingResolveAnswer{}},
+		{ContractMethod{Name: MarketingConsentWithdraw, AnsweredBy: "provider", RetryClass: "answer", Fallback: "block",
+			Idempotent: true, Agent: "none",
+			AgentReason: "a withdrawal a mail provider reported, reaching the shop; the owner records a person's withdrawal " +
+				"with the shop's own set_marketing_consent",
+			Write: &ContractWrite{Record: MarketingConsentRecord, Emits: EventMarketingConsentChanged,
+				Final: "a withdrawal of consent is the person's own act (GDPR Art. 7(3)); no plugin and no undo gives it back — only the person consents again"},
+			Description: "EXPERIMENTAL. Record that a person withdrew their marketing consent outside the shop: at the plugin's mail provider (provider_unsubscribe, provider_complaint) or by the site's own unsubscribe link (site_unsubscribe). The later act wins and a tie goes to the withdrawal: a withdrawal older than a consent given afterwards changes nothing. One withdrawal per idempotency key, kept with the plugin that reported it; the shop emits ecommerce.marketing_consent_changed and puts the address on Core's suppression list. It cannot be taken back: only the person gives consent again. An address the shop holds no consent record for is refused unknown_contact; one already withdrawn answers changed false."},
+			MarketingWithdrawRequest{}, MarketingWithdrawAnswer{}},
+		{ContractMethod{Name: MarketingOrderContact, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none",
+			AgentReason: "the marketing plugin's read of one order's buyer; the owner reads an order's buyer through the shop's " +
+				"own order abilities (get_order, customer_history)",
+			Description: "EXPERIMENTAL. One order's buyer address and language, answered only while that address's marketing consent is subscribed; otherwise refused no_marketing_consent, so a person who did not agree never reaches a mail provider through an order. An unknown order is refused not_found."},
+			MarketingOrderContactRequest{}, MarketingOrderContactAnswer{}},
+	},
+}
 
 // shopImportV1 is door D10 (SHOP_IMPORT.md): an import plugin writes an old shop into this one, in the shop's neutral
 // records. One shop answers, so a failure blocks; records.put and the act (publish.apply, publish.undo) are import calls.
@@ -488,7 +529,7 @@ var shopEventsV1 = contractDef{
 			ShopEventsRequest{}, ShopEventsAnswer{}},
 		{ContractMethod{Name: ShopAdIdentifiersGet, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
 			Idempotent: true, Agent: "none", AgentReason: adIdentifiersAgentReason,
-			Description: "EXPERIMENTAL. One order's buyer email hashed by a network's rule (sha256, or google with Gmail's dots and +tag dropped), only when the order's consent snapshot says ad_user_data granted; otherwise allowed is false and nothing else is said. Never the address itself."},
+			Description: "EXPERIMENTAL. One order's buyer email hashed by a network's rule (sha256, or google with Gmail's dots and +tag dropped), only when the order's consent snapshot says ad_user_data granted; otherwise allowed is false and nothing else is said. Never the address itself. An allowed answer also carries, unhashed, the browser the order was placed from as the shop captured it with that consent — its user agent, its IP address as Core settled it, the page's address without query — and, only where ad_storage was granted too, the networks' own first-party cookies and click ids (fbp, fbc, ttp, ttclid, epik); the shop keeps them seven days at most."},
 			AdIdentifiersRequest{}, AdIdentifiersAnswer{}},
 	},
 }

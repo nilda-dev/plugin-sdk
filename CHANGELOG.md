@@ -8,6 +8,28 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.90.0 — 2026-12-17 (the shop's marketing consent, `shop.marketing/v1`, EXPERIMENTAL; Core's suppression list for plugins; the browser beside an order's hashed email)
+
+Additive. The site owner decided on 2026-12-17 that an unsubscribe anywhere withdraws marketing consent everywhere; an
+email-marketing plugin and an ad plugin were blocked on two doors.
+
+Added:
+
+- `shop.marketing/v1` (EXPERIMENTAL, `docs/SHOP_MARKETING.md`, `shopmarketing.go`): `contacts.list`, `contact.resolve`,
+  `consent.withdraw` and `order.contact` — the shop's consents with their moment and source, pending never subscribed,
+  withdrawals written back from a provider, an order's buyer only while subscribed. `MarketingProvider` /
+  `MarketingMethods` (found by `Serve`), the `Services` helpers, `MarketingConsentChanged` and
+  `DecodeMarketingConsentChanged` for `ecommerce.marketing_consent_changed`, which gains `sequence`.
+- `ContractWrite.Final`: a write that records a person's own act no plugin may reverse names no undo and says why
+  (`WRITE_COMMANDS.md` §2 rule 4). `ParseContract` refuses a write with neither an undo nor a final, or with both.
+- The capability `marketing_suppressions` (`CapMarketingSuppressions`) and `Core.MarketingSuppressions`,
+  `Core.SuppressMarketing`, `Core.LiftMarketingSuppression` over Core's `/plugin-suppressions`; Core's event
+  `email.suppressed` (`EventEmailSuppressed`), which never carries the address. Needs a Core with the door.
+- `AdIdentifiersAnswer` (`shop.events/v1`'s `ad_identifiers.get`) carries, on an allowed answer only, the browser the
+  order was placed from: `client_user_agent`, `client_ip_address`, `event_source_url`, and `fbp`, `fbc`, `ttp`, `ttclid`,
+  `epik` where `ad_storage` was granted too (`SHOP_EVENTS.md` §7); `ValidateAdBrowser`, `AdBrowserKept`. Past the hash's 48-hour window an
+  allowed answer says `hash_expired` and carries the browser fields alone (kept seven days).
+- nildatest: `ShopMarketing` (a fake shop of the new contract) and `Suppressions` (a fake of Core's list and its event).
 ## v0.89.0 — 2026-12-17 (door D3: priced options and buyer-chosen amounts, EXPERIMENTAL)
 
 Additive. The shop's door D3 (`docs/SHOP_OPTIONS.md`): an options plugin writes priced option groups onto the shop's

@@ -1,0 +1,254 @@
+{
+  "name": "shop.marketing/v1",
+  "description": "The shop's marketing consent for a plugin that sends or syncs marketing mail (SHOP_MARKETING.md): the addresses that agreed, are waiting for their confirming click, or withdrew, each with the moment and the source of its proof; the address behind the opaque contact a consent event names; a withdrawal made outside the shop (at a mail provider, or by the site's own unsubscribe link), which the shop records and Core's suppression list follows; and an order's buyer address, only while that address has agreed. No plugin can give a consent: only the person can.",
+  "methods": [
+    {
+      "name": "contacts.list",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. The shop's marketing consents in the order they last changed, after a cursor, at most 500 a page: each address with its state (subscribed; pending — ticked and waiting for its confirming click, never to be treated as subscribed; unsubscribed), when it changed and the shop's sequence of that change, when and where the consent was given and confirmed, when it was withdrawn, the wording's version and the reader's language. Withdrawals are listed too, so a withdrawal reaches the provider. The shop notes the asking plugin as a recipient of every address it answers.",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner reads and changes a customer's consent through the shop's own abilities (list_customers, set_marketing_consent); this is how a marketing plugin keeps its list in step with the shop's",
+      "input": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "changed_at": {
+                  "type": "string"
+                },
+                "sequence": {
+                  "type": "integer"
+                },
+                "consented_at": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "confirmed_at": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "withdrawn_at": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "text_version": {
+                  "type": "string"
+                },
+                "locale": {
+                  "type": "string"
+                },
+                "customer_user_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "email",
+                "state",
+                "changed_at",
+                "sequence",
+                "source"
+              ]
+            }
+          },
+          "next": {
+            "type": "string"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contacts",
+          "next",
+          "more"
+        ]
+      }
+    },
+    {
+      "name": "contact.resolve",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. The address, state, moment and sequence behind the opaque contact an ecommerce.marketing_consent_changed event names. found is false for a contact the shop does not know, or no longer knows (erased).",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the marketing plugin's read of the shop's own consent event; the owner reads a customer's consent through list_customers",
+      "input": {
+        "type": "object",
+        "properties": {
+          "contact": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "changed_at": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sequence": {
+            "type": "integer"
+          },
+          "locale": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "found"
+        ]
+      }
+    },
+    {
+      "name": "consent.withdraw",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Record that a person withdrew their marketing consent outside the shop: at the plugin's mail provider (provider_unsubscribe, provider_complaint) or by the site's own unsubscribe link (site_unsubscribe). The later act wins and a tie goes to the withdrawal: a withdrawal older than a consent given afterwards changes nothing. One withdrawal per idempotency key, kept with the plugin that reported it; the shop emits ecommerce.marketing_consent_changed and puts the address on Core's suppression list. It cannot be taken back: only the person gives consent again. An address the shop holds no consent record for is refused unknown_contact; one already withdrawn answers changed false.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "a withdrawal a mail provider reported, reaching the shop; the owner records a person's withdrawal with the shop's own set_marketing_consent",
+      "input": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "at": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "reason",
+          "provider"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string"
+          },
+          "refused": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already",
+          "changed"
+        ]
+      },
+      "write": {
+        "record": "marketing.consent",
+        "final": "a withdrawal of consent is the person's own act (GDPR Art. 7(3)); no plugin and no undo gives it back — only the person consents again",
+        "emits": "ecommerce.marketing_consent_changed"
+      }
+    },
+    {
+      "name": "order.contact",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. One order's buyer address and language, answered only while that address's marketing consent is subscribed; otherwise refused no_marketing_consent, so a person who did not agree never reaches a mail provider through an order. An unknown order is refused not_found.",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the marketing plugin's read of one order's buyer; the owner reads an order's buyer through the shop's own order abilities (get_order, customer_history)",
+      "input": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "refused": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ],
+  "status": "experimental"
+}

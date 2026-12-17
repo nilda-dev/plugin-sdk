@@ -42,6 +42,10 @@ part, and `ParseContract` refuses the file unless the method keeps every rule of
    that something later depends on (an order already paid with the tax answer on it) is refused in words by the
    provider — it is a compensation the provider understands, never a blind delete. What an undo removes goes to Core's
    recycle bin where the provider bins its own deletes (the shop: `binDelete`, DR-22).
+   **The one exception is a FINAL write** (amended 2026-12-17, `shop.marketing/v1`): a write that records a person's
+   own act no plugin may reverse — a withdrawal of marketing consent (GDPR Art. 7(3): only the person consents again) —
+   names no undo and says why in `write.final`, one line. `ParseContract` refuses a write with neither, or with both. A
+   refusing undo that could never succeed would be a door to nothing; `final` says so instead.
 5. **The provider keeps who wrote it.** Every record a write command makes carries the calling plugin's key
    (`CallOf(ctx).Caller`, set by Core, never by the caller's arguments), so the owner sees "added by <plugin>" and an
    uninstall can name what the plugin left (door D11). The provider's test shows the attribution.

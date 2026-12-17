@@ -6,7 +6,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/netip"
+	"net/url"
 	"strings"
+	"time"
+	"unicode/utf8"
 )
 
 // THE BUYER'S HASHED EMAIL FOR AN AD NETWORK, ONLY WITH THEIR CONSENT, ENFORCED BY THE SHOP (door D1, shop.events/v1's
@@ -77,23 +81,101 @@ func (r AdIdentifiersRequest) Validate() error {
 
 // AdIdentifiersAnswer is the shop's answer: Found says the order exists; Allowed that its consent snapshot says
 // ad_user_data granted and it has an email, and only then HashedEmail.
+//
+// THE BROWSER THE ORDER WAS PLACED FROM (from v0.90.0; SHOP_EVENTS.md §7). A network's server-side API matches a
+// website conversion by the browser it came from as well as by the hashed email: Meta's Conversions API REQUIRES
+// client_user_agent and event_source_url for a website event, TikTok's Events API page.url; both take the client's IP
+// address and their own first-party cookies. The shop captures them from the request that placed the order, in
+// checkout's own transaction, ONLY when Core told it the visitor granted ad_user_data — nothing is captured otherwise —
+// and the network's cookies and click ids only when ad_storage was granted too (reading a stored identifier is
+// storage, ePrivacy Art. 5(3)). It keeps them at most AdBrowserKept, and answers them only on an Allowed answer. None is
+// hashed: the networks ask for them as they are. Each is empty when the shop did not capture it.
 type AdIdentifiersAnswer struct {
 	Found       bool   `json:"found"`
 	Allowed     bool   `json:"allowed"`
 	HashedEmail string `json:"hashed_email,omitempty"`
+	// HashExpired says the order's consent allows it but the hash's window has passed (an enhancement is due within a
+	// day or two of the conversion; the shop answers the hash 48 hours): Allowed stays true, so "too late for the hash"
+	// is never read as "the visitor said no", and the browser fields ride it while the shop still keeps them
+	// (AdBrowserKept). From v0.90.0.
+	HashExpired bool `json:"hash_expired,omitempty"`
+
+	// ClientUserAgent is the browser's User-Agent header as it reached the shop.
+	ClientUserAgent string `json:"client_user_agent,omitempty"`
+	// ClientIPAddress is the visitor's address as Core settled it (never a client's own X-Forwarded-For), IPv4 or IPv6.
+	ClientIPAddress string `json:"client_ip_address,omitempty"`
+	// EventSourceURL is the absolute address of the page the order was placed on, without its query or fragment.
+	EventSourceURL string `json:"event_source_url,omitempty"`
+	// The networks' own first-party cookies and click ids, read from the request, only with ad_storage granted too:
+	// Meta's _fbp and _fbc, TikTok's _ttp and ttclid, Pinterest's _epik.
+	FBP    string `json:"fbp,omitempty"`
+	FBC    string `json:"fbc,omitempty"`
+	TTP    string `json:"ttp,omitempty"`
+	TTClid string `json:"ttclid,omitempty"`
+	Epik   string `json:"epik,omitempty"`
 }
 
-// Validate refuses an answer that would carry anything but a hash, or a hash without consent.
+// The bounds of the browser fields.
+const (
+	// AdBrowserKept is the longest the shop keeps an order's browser fields: Meta refuses a website event older than
+	// seven days, so nothing is kept for longer than any network accepts it.
+	AdBrowserKept         = 7 * 24 * time.Hour
+	MaxAdUserAgent        = 512
+	MaxAdEventSourceURL   = 2048
+	MaxAdBrowserCookieLen = 512
+)
+
+// browser reports whether the answer carries any browser field.
+func (a AdIdentifiersAnswer) browser() bool {
+	return a.ClientUserAgent != "" || a.ClientIPAddress != "" || a.EventSourceURL != "" || a.FBP != "" || a.FBC != "" ||
+		a.TTP != "" || a.TTClid != "" || a.Epik != ""
+}
+
+// Validate refuses an answer that would carry anything but a hash and the browser's own fields, or anything without
+// consent.
 func (a AdIdentifiersAnswer) Validate() error {
 	switch {
 	case a.Allowed && !a.Found:
 		return errors.New("nilda: an order that was not found allows nothing")
-	case a.Allowed != (a.HashedEmail != ""):
-		return errors.New("nilda: a hashed email rides an allowed answer, and every allowed answer carries one")
+	case !a.Allowed && (a.HashedEmail != "" || a.HashExpired):
+		return errors.New("nilda: a hashed email, or its expiry, rides an allowed answer only")
+	case a.Allowed && (a.HashedEmail == "") != a.HashExpired:
+		return errors.New("nilda: an allowed answer carries the hashed email, or says its window passed — exactly one")
+	case !a.Allowed && a.browser():
+		return errors.New("nilda: the browser an order came from rides an allowed answer only")
 	}
 	if a.HashedEmail != "" {
 		if len(a.HashedEmail) != 64 || strings.Trim(a.HashedEmail, "0123456789abcdef") != "" {
 			return errors.New("nilda: a hashed email is 64 lower-case hex characters, never the address")
+		}
+	}
+	return ValidateAdBrowser(a.ClientUserAgent, a.ClientIPAddress, a.EventSourceURL, a.FBP, a.FBC, a.TTP, a.TTClid, a.Epik)
+}
+
+// ValidateAdBrowser holds the browser fields to their shapes: a User-Agent is one plain line, an IP address parses, the
+// page is an absolute http(s) address with no query, fragment or credentials, and a cookie is one token. The shop
+// checks what it captures with it before keeping it.
+func ValidateAdBrowser(userAgent, ip, pageURL string, cookies ...string) error {
+	if len(userAgent) > MaxAdUserAgent || !utf8.ValidString(userAgent) || !plainLine(userAgent) {
+		return fmt.Errorf("nilda: a client user agent is one plain line of at most %d bytes", MaxAdUserAgent)
+	}
+	if ip != "" {
+		addr, err := netip.ParseAddr(ip)
+		if err != nil || addr.Zone() != "" || addr.String() != ip {
+			return errors.New("nilda: a client IP address is one IPv4 or IPv6 address in its canonical form")
+		}
+	}
+	if pageURL != "" {
+		u, err := url.Parse(pageURL)
+		if err != nil || len(pageURL) > MaxAdEventSourceURL || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" ||
+			u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.ContainsAny(pageURL, " \t\r\n#?") {
+			return errors.New("nilda: an event source URL is the page's absolute http(s) address, without query, fragment or credentials")
+		}
+	}
+	for _, c := range cookies {
+		if len(c) > MaxAdBrowserCookieLen || strings.Trim(c, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-~") != "" {
+			return fmt.Errorf("nilda: a network's cookie or click id is one token of letters, digits and . _ - ~, at most %d bytes",
+				MaxAdBrowserCookieLen)
 		}
 	}
 	return nil

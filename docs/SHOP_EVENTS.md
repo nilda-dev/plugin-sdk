@@ -90,3 +90,32 @@ and only when that order's consent snapshot says `ad_user_data` granted:
 - Ask it when you are about to send, never ahead: the consent rule is the shop's, and a plugin keeps neither the hash
   nor anything it was derived from.
 
+
+## 7. The browser an order was placed from, beside the hash (from v0.90.0)
+
+A network's server-side API matches a WEBSITE conversion by the browser it came from as well as by the hashed email:
+Meta's Conversions API requires `client_user_agent` and `event_source_url` for a website event (and asks for the client
+IP), TikTok's Events API requires `page.url` for a web event; both take their own first-party cookies. So an ALLOWED
+`ad_identifiers.get` answer also carries, never hashed (the networks ask for them as they are), each empty when the shop
+did not capture it:
+
+| field | what | captured only when |
+|---|---|---|
+| `client_user_agent` | the browser's User-Agent | `ad_user_data` granted |
+| `client_ip_address` | the visitor's address as CORE settled it (never a client's own `X-Forwarded-For`) | `ad_user_data` granted |
+| `event_source_url` | the absolute address of the page the order was placed on, without query or fragment | `ad_user_data` granted |
+| `fbp`, `fbc` | Meta's `_fbp` and `_fbc` cookies | `ad_user_data` AND `ad_storage` granted |
+| `ttp`, `ttclid` | TikTok's `_ttp` cookie and click id | `ad_user_data` AND `ad_storage` granted |
+| `epik` | Pinterest's `_epik` click id | `ad_user_data` AND `ad_storage` granted |
+
+- The shop CAPTURES them in checkout's own transaction from the request that placed the order, and only with the consent
+  Core told (`source: core`): with `ad_user_data` denied or unknown nothing is stored at all. Reading a network's cookie
+  is reading a stored identifier (ePrivacy Art. 5(3)), so those need `ad_storage` as well.
+- It keeps them at most `AdBrowserKept` (seven days: Meta refuses a website event older than that), deletes them with the
+  order's personal data on a privacy erasure, and declares them in its processing.
+- `ValidateAdBrowser` holds their shapes; `AdIdentifiersAnswer.Validate` refuses any of them on an answer that is not
+  allowed.
+- The hash is answered 48 hours after the order; the browser fields as long as the shop keeps them (seven days). Past the
+  hash's window an allowed answer says `hash_expired: true` and carries the browser fields alone, so a late send is never
+  read as the visitor saying no; `allowed` false is only ever the consent (or an order with no address left).
+- Ask when you send, as for the hash; keep none of them after the network took the event.

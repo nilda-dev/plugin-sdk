@@ -232,6 +232,8 @@ func scopesFor(granted []string) []string {
 		"trash": {"manage:trash"},
 		// An import plugin's doors (/plugin-import: the import map, redirects, the safety copy).
 		"import": {"manage:import"},
+		// The site's email suppression list, read and added to (/plugin-suppressions, SHOP_MARKETING.md §5).
+		"marketing_suppressions": {"manage:marketing_suppressions"},
 	}
 	seen := map[string]bool{}
 	var out []string

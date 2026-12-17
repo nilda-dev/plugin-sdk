@@ -8,6 +8,7 @@ const AccountSectionView
 const AccountSectionsDescribe
 const AccountStartHook
 const AccountStatusHook
+const AdBrowserKept
 const AdEmailGoogle
 const AdEmailSHA256
 const AddressSuggestPerMinute
@@ -108,6 +109,7 @@ const CapField
 const CapHooks
 const CapImport
 const CapKV
+const CapMarketingSuppressions
 const CapMediaRead
 const CapMediaWrite
 const CapMenusRead
@@ -219,6 +221,7 @@ const ContractShopCatalog
 const ContractShopDeliverables
 const ContractShopEvents
 const ContractShopImport
+const ContractShopMarketing
 const ContractShopOptions
 const ContractShopOrders
 const ContractShopRewards
@@ -229,9 +232,11 @@ const CredentialStripeConfirmationToken
 const CredentialStripeSPT
 const DatastoreMaxConns
 const DefaultHTTPWriteTimeout
+const DefaultMarketingContacts
 const DefaultMaxRequestBody
 const DefaultServicePoints
 const DefaultShopEventsRead
+const DefaultSuppressionsRead
 const DeliverableKey
 const DeliverableLink
 const DeliverablesDescribe
@@ -288,8 +293,10 @@ const EventContentRestored
 const EventContentTrashed
 const EventContentUnpublished
 const EventContentUpdated
+const EventEmailSuppressed
 const EventFormSubmitted
 const EventFormSubscribe
+const EventMarketingConsentChanged
 const EventProductOptionsSet
 const EventProductOptionsUndone
 const EventRenewalFailed
@@ -436,10 +443,24 @@ const LookQuoteUnavailable
 const MandatePreOrder
 const MandateSubscription
 const MandateUpdate
+const MarketingConsentRecord
+const MarketingConsentWithdraw
+const MarketingContactResolve
+const MarketingContactsList
+const MarketingNoConsent
+const MarketingOrderContact
+const MarketingOrderNotFound
+const MarketingPending
+const MarketingSubscribed
+const MarketingUnknownContact
+const MarketingUnsubscribed
 const MaxAccountSectionLabel
 const MaxAccountSectionOrder
 const MaxAccountSectionPath
 const MaxAccountSections
+const MaxAdBrowserCookieLen
+const MaxAdEventSourceURL
+const MaxAdUserAgent
 const MaxAddressQuery
 const MaxAddressSuggestions
 const MaxAdminNoticeLen
@@ -586,6 +607,8 @@ const MaxManifestVisitorToolPaths
 const MaxManifestVisitorTools
 const MaxManifestWebhookPathLen
 const MaxManifestWebhookPaths
+const MaxMarketingContacts
+const MaxMarketingProvider
 const MaxMediaUsageIDs
 const MaxMediaUseNameBytes
 const MaxObligationKind
@@ -630,6 +653,7 @@ const MaxShopImportUnmapped
 const MaxSubscriptionCycles
 const MaxSubscriptionLines
 const MaxSubscriptionSKUs
+const MaxSuppressionsRead
 const MaxTermsPerCall
 const MaxTrashID
 const MaxTrashKind
@@ -962,6 +986,13 @@ const SupportRefund
 const SupportReprice
 const SupportSaveForLater
 const SupportSync
+const SuppressedByErasure
+const SuppressedByLink
+const SuppressedByPluginPrefix
+const SuppressedByProvider
+const SuppressionComplaint
+const SuppressionHardBounce
+const SuppressionUnsubscribe
 const TaxRowImportRegime
 const TaxRowNotice
 const TaxRowRate
@@ -1013,6 +1044,9 @@ const WidgetProductReviews
 const WidgetProductTerms
 const WindDownDisable
 const WindDownUninstall
+const WithdrawProviderComplaint
+const WithdrawProviderUnsubscribe
+const WithdrawSiteUnsubscribe
 field APIError.Body string
 field APIError.Code string
 field APIError.Method string
@@ -1060,8 +1094,17 @@ field AccountStatus.Connected bool json:connected
 field AccountStatus.Problem string json:problem
 field AccountStatus.Who string json:who
 field AdIdentifiersAnswer.Allowed bool json:allowed
+field AdIdentifiersAnswer.ClientIPAddress string json:client_ip_address
+field AdIdentifiersAnswer.ClientUserAgent string json:client_user_agent
+field AdIdentifiersAnswer.Epik string json:epik
+field AdIdentifiersAnswer.EventSourceURL string json:event_source_url
+field AdIdentifiersAnswer.FBC string json:fbc
+field AdIdentifiersAnswer.FBP string json:fbp
 field AdIdentifiersAnswer.Found bool json:found
+field AdIdentifiersAnswer.HashExpired bool json:hash_expired
 field AdIdentifiersAnswer.HashedEmail string json:hashed_email
+field AdIdentifiersAnswer.TTClid string json:ttclid
+field AdIdentifiersAnswer.TTP string json:ttp
 field AdIdentifiersRequest.OrderID string json:order_id
 field AdIdentifiersRequest.Scheme string json:scheme
 field AddToCartRequest.Attribution *FirstTouch json:attribution
@@ -1547,6 +1590,7 @@ field ContractMethod.Output json.RawMessage json:output
 field ContractMethod.RetryClass string json:retry_class
 field ContractMethod.Write *ContractWrite json:write
 field ContractWrite.Emits string json:emits
+field ContractWrite.Final string json:final
 field ContractWrite.Record string json:record
 field ContractWrite.Undo string json:undo
 field Core.DatastoreDSN string
@@ -1560,7 +1604,9 @@ field Core.SiteURL string
 field CoreEventData.EntityID string json:entity_id
 field CoreEventData.EntityKind string json:entity_kind
 field CoreEventData.OccurredAt time.Time json:occurred_at
+field CoreEventData.Reason string json:reason
 field CoreEventData.Slug string json:slug
+field CoreEventData.Source string json:source
 field CoreEventData.Type string json:type
 field Crumb.Label string json:label
 field Crumb.URL string json:url
@@ -1839,6 +1885,8 @@ field Licence.Quantity int32
 field Licence.Source string
 field Licence.State LicenceState
 field Licence.Trial bool
+field LiftResult.Lifted bool json:lifted
+field LiftResult.Reason string json:reason
 field LinkChoice.Label string json:label
 field LinkChoice.Value string json:value
 field LinkParam.Choices []LinkChoice json:choices
@@ -1890,6 +1938,52 @@ field LookQuoteLine.SKU string json:sku
 field LookQuoteRefusal.Code string json:code
 field LookQuoteRefusal.SKU string json:sku
 field LookQuoteRequest.Lines []LookQuoteLine json:lines
+field MarketingConsentChanged.Contact string json:contact
+field MarketingConsentChanged.Sequence int64 json:sequence
+field MarketingConsentChanged.Source string json:source
+field MarketingConsentChanged.State string json:state
+field MarketingContact.ChangedAt time.Time json:changed_at
+field MarketingContact.ConfirmedAt *time.Time json:confirmed_at
+field MarketingContact.ConsentedAt *time.Time json:consented_at
+field MarketingContact.CustomerUserID string json:customer_user_id
+field MarketingContact.Email string json:email
+field MarketingContact.Locale string json:locale
+field MarketingContact.Sequence int64 json:sequence
+field MarketingContact.Source string json:source
+field MarketingContact.State string json:state
+field MarketingContact.TextVersion string json:text_version
+field MarketingContact.WithdrawnAt *time.Time json:withdrawn_at
+field MarketingContactsAnswer.Contacts []MarketingContact json:contacts
+field MarketingContactsAnswer.More bool json:more
+field MarketingContactsAnswer.Next string json:next
+field MarketingContactsRequest.After string json:after
+field MarketingContactsRequest.Limit int json:limit
+field MarketingOrderContactAnswer.Email string json:email
+field MarketingOrderContactAnswer.Locale string json:locale
+field MarketingOrderContactAnswer.Refused string json:refused
+field MarketingOrderContactRequest.OrderID string json:order_id
+field MarketingResolveAnswer.ChangedAt *time.Time json:changed_at
+field MarketingResolveAnswer.Email string json:email
+field MarketingResolveAnswer.Found bool json:found
+field MarketingResolveAnswer.Locale string json:locale
+field MarketingResolveAnswer.Sequence int64 json:sequence
+field MarketingResolveAnswer.State string json:state
+field MarketingResolveRequest.Contact string json:contact
+field MarketingSuppression.At time.Time json:at
+field MarketingSuppression.Cursor string json:cursor
+field MarketingSuppression.Email string json:email
+field MarketingSuppression.Reason string json:reason
+field MarketingSuppression.Source string json:source
+field MarketingSuppressionsPage.More bool json:more
+field MarketingSuppressionsPage.Next string json:next
+field MarketingSuppressionsPage.Suppressions []MarketingSuppression json:suppressions
+field MarketingWithdrawAnswer.Changed bool json:changed
+field MarketingWithdrawAnswer.Refused string json:refused
+field MarketingWithdrawAnswer.State string json:state
+field MarketingWithdrawRequest.At *time.Time json:at
+field MarketingWithdrawRequest.Email string json:email
+field MarketingWithdrawRequest.Provider string json:provider
+field MarketingWithdrawRequest.Reason string json:reason
 field MediaBytes.ContentType string
 field MediaBytes.Disposition string
 field MediaBytes.Item MediaItem
@@ -3154,6 +3248,8 @@ field SubscriptionStopRequest.AgreementID string json:agreement_id
 field SubscriptionStopRequest.EndsAt *time.Time json:ends_at
 field SubscriptionStopRequest.Reason string json:reason
 field SubscriptionWriteAnswer.Refused string json:refused
+field SuppressResult.Reason string json:reason
+field SuppressResult.Suppressed bool json:suppressed
 field TableExport.Columns []string json:columns
 field TableExport.Note string json:note
 field TableExport.RowCount int json:row_count
@@ -3366,6 +3462,7 @@ func DecodeBasketAnswer(io.Reader) (BasketAnswer, error)
 func DecodeExpressRequest(io.Reader) (ExpressRequest, error)
 func DecodeItemOptionsAnswer(io.Reader) (ItemOptionsAnswer, error)
 func DecodeLookQuoteRequest(io.Reader) (LookQuoteRequest, error)
+func DecodeMarketingConsentChanged([]byte) (MarketingConsentChanged, error)
 func DecodeShopOrderEvent(string, []byte) (ShopOrderEvent, error)
 func DefaultChosenAmount() (ChosenAmount)
 func DeliverablesMethods(DeliverablesProvider) ([]ServiceMethod)
@@ -3411,6 +3508,10 @@ func LocaleDirection(string) (string)
 func Log() (*slog.Logger)
 func MailAddressBlocked(error) (bool)
 func MailDeferred(error) (time.Duration, bool)
+func MarketingCursor(int64) (string)
+func MarketingMethods(MarketingProvider) ([]ServiceMethod)
+func MarketingStates() ([]string)
+func MarketingWithdrawReasons() ([]string)
 func MetricFormats() ([]string)
 func MinorUnits(string) (int, bool)
 func MobileIcons() ([]string)
@@ -3469,6 +3570,7 @@ func SubscriptionRefusals() ([]string)
 func SubscriptionsMethods(SubscriptionsProvider) ([]ServiceMethod)
 func Supports([]string, string) (bool)
 func SupportsOf(PaymentMethod) ([]string)
+func SuppressionReasons() ([]string)
 func TestHintFor(map[string]string, string) (string)
 func TextBody(string) (json.RawMessage)
 func UnderRoutePrefix(string, string) (bool)
@@ -3478,6 +3580,7 @@ func UndoWarnings([]Ability, []AdminPage) ([]string)
 func ValidAccountSectionPath(string) (error)
 func ValidPaymentMark(string) (bool)
 func ValidPriceGroup(string) (bool)
+func ValidateAdBrowser(string, string, string, ...string) (error)
 func ValidateRecommendations([]Recommendation) (error)
 func ValidateWidgetWarnings([]WidgetWarning) (error)
 func VisitorConsent(*http.Request) (ConsentSnapshot, bool)
@@ -3531,6 +3634,10 @@ imethod Handler.HandleEvent(context.Context, string, []byte) (error)
 imethod Handler.HandleHook(context.Context, string, []byte) ([]byte, error)
 imethod Handler.Init(context.Context, *Core) (InitResult, error)
 imethod LinkTargetProvider.LinkTargets(context.Context, LinkTargetsRequest) ([]LinkTarget, error)
+imethod MarketingProvider.MarketingContacts(context.Context, MarketingContactsRequest) (MarketingContactsAnswer, error)
+imethod MarketingProvider.MarketingOrderContact(context.Context, MarketingOrderContactRequest) (MarketingOrderContactAnswer, error)
+imethod MarketingProvider.ResolveMarketingContact(context.Context, MarketingResolveRequest) (MarketingResolveAnswer, error)
+imethod MarketingProvider.WithdrawMarketingConsent(context.Context, MarketingWithdrawRequest) (MarketingWithdrawAnswer, error)
 imethod ObligationsHolder.Obligations(context.Context, ObligationsRequest) ([]Obligation, error)
 imethod ObligationsHolder.WindDown(context.Context, WindDownRequest) (WindDownResult, error)
 imethod OptionsProvider.ProductOptionsOf(context.Context, OptionsGetRequest) (OptionsGetAnswer, error)
@@ -3657,8 +3764,10 @@ method (*Core) KVDel(context.Context, string) (error)
 method (*Core) KVGet(context.Context, string) (string, bool, error)
 method (*Core) KVIncr(context.Context, string) (int64, error)
 method (*Core) KVSet(context.Context, string, string, time.Duration) (error)
+method (*Core) LiftMarketingSuppression(context.Context, string, time.Time) (LiftResult, error)
 method (*Core) Log() (*slog.Logger)
 method (*Core) LogValue() (slog.Value)
+method (*Core) MarketingSuppressions(context.Context, string, int) (MarketingSuppressionsPage, error)
 method (*Core) RevokeIdentity(context.Context, string, string, string) (int, error)
 method (*Core) Route(string) (string)
 method (*Core) SendEmail(context.Context, string, string, string) (error)
@@ -3668,6 +3777,7 @@ method (*Core) SendTransactionalEmail(context.Context, string, string, string, s
 method (*Core) Setting(string) (string)
 method (*Core) SettingBool(string) (bool)
 method (*Core) SettingNumber(string) (float64)
+method (*Core) SuppressMarketing(context.Context, string, string, time.Time) (SuppressResult, error)
 method (*Core) Trash(context.Context, TrashItem) (error)
 method (*Core) Untrash(context.Context, string, string) (error)
 method (*Core) UpgradedFrom(...string) (bool)
@@ -3734,6 +3844,8 @@ method (*Services) CreateShippingLabel(context.Context, string, LabelRequest) (L
 method (*Services) DeliveredSKUs(context.Context) (map[string]bool, error)
 method (*Services) IssueRewardDiscount(context.Context, string, RewardDiscountRequest) (RewardWriteAnswer, error)
 method (*Services) IssueStoreCredit(context.Context, string, RewardCreditRequest) (RewardWriteAnswer, error)
+method (*Services) MarketingContacts(context.Context, MarketingContactsRequest) (MarketingContactsAnswer, error)
+method (*Services) MarketingOrderContact(context.Context, string) (MarketingOrderContactAnswer, error)
 method (*Services) MethodUpdateLink(context.Context, SubscriptionMethodLinkRequest) (SubscriptionLinkAnswer, error)
 method (*Services) OrderDeliverables(context.Context, DeliverablesRequest) ([]DeliveredItem, int, error)
 method (*Services) PlaceRenewal(context.Context, string, SubscriptionRenewalRequest) (SubscriptionRenewalAnswer, error)
@@ -3742,6 +3854,7 @@ method (*Services) ProductOptionsOf(context.Context, string) (OptionsGetAnswer, 
 method (*Services) PutShopImportRecords(context.Context, string, ShopImportBatch) (ShopImportAnswer, error)
 method (*Services) RenewalPayLink(context.Context, SubscriptionPayLinkRequest) (SubscriptionLinkAnswer, error)
 method (*Services) ResolveAddress(context.Context, string, AddressResolveRequest) (AddressResolveAnswer, error)
+method (*Services) ResolveMarketingContact(context.Context, string) (MarketingResolveAnswer, error)
 method (*Services) SetAttribute(context.Context, string, AttributeSetRequest) (AttributeWriteAnswer, error)
 method (*Services) SetProductOptions(context.Context, string, OptionsSetRequest) (OptionsWriteAnswer, error)
 method (*Services) ShippingDocuments(context.Context, string, DocumentsRequest) (DocumentsResult, error)
@@ -3760,6 +3873,7 @@ method (*Services) UndoReward(context.Context, string, string, string) (RewardWr
 method (*Services) UndoShopImport(context.Context, string, ShopImportUndoRequest) (ShopImportActPage, error)
 method (*Services) ValidateAttributes(context.Context, string, AttributeDescription, AttributeValidateRequest) (AttributeValidateAnswer, error)
 method (*Services) VoidShippingLabel(context.Context, string, VoidRequest) (VoidResult, error)
+method (*Services) WithdrawMarketingConsent(context.Context, string, MarketingWithdrawRequest) (MarketingWithdrawAnswer, error)
 method (API) Format(fmt.State, rune)
 method (API) GoString() (string)
 method (API) String() (string)
@@ -3851,6 +3965,16 @@ method (LookQuoteAnswer) ValidateFor(LookQuoteRequest) (error)
 method (LookQuoteRefusal) Status() (int)
 method (LookQuoteRefusal) Validate() (error)
 method (LookQuoteRequest) Validate() (error)
+method (MarketingContact) Validate() (error)
+method (MarketingContactsAnswer) Validate() (error)
+method (MarketingContactsRequest) Validate() (error)
+method (MarketingOrderContactAnswer) Validate() (error)
+method (MarketingOrderContactRequest) Validate() (error)
+method (MarketingResolveAnswer) Validate() (error)
+method (MarketingResolveRequest) Validate() (error)
+method (MarketingSuppressionsPage) Validate() (error)
+method (MarketingWithdrawAnswer) Validate() (error)
+method (MarketingWithdrawRequest) Validate() (error)
 method (Obligation) Validate() (error)
 method (ObligationsAnswer) Validate() (error)
 method (OptionGroup) ForSKU(string) (bool)
@@ -4161,6 +4285,7 @@ type LayoutTree
 type LayoutWrite
 type Licence
 type LicenceState
+type LiftResult
 type LinkChoice
 type LinkParam
 type LinkTarget
@@ -4175,6 +4300,19 @@ type LookQuoteDiscount
 type LookQuoteLine
 type LookQuoteRefusal
 type LookQuoteRequest
+type MarketingConsentChanged
+type MarketingContact
+type MarketingContactsAnswer
+type MarketingContactsRequest
+type MarketingOrderContactAnswer
+type MarketingOrderContactRequest
+type MarketingProvider
+type MarketingResolveAnswer
+type MarketingResolveRequest
+type MarketingSuppression
+type MarketingSuppressionsPage
+type MarketingWithdrawAnswer
+type MarketingWithdrawRequest
 type MediaBytes
 type MediaItem
 type MediaParent
@@ -4443,6 +4581,7 @@ type SubscriptionRenewalRequest
 type SubscriptionStopRequest
 type SubscriptionWriteAnswer
 type SubscriptionsProvider
+type SuppressResult
 type TableExport
 type TaxImportRegimeValue
 type TaxNoticeValue
