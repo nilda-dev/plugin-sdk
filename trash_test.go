@@ -58,7 +58,9 @@ func TestATrashItemCoreWouldRefuseIsRefusedHere(t *testing.T) {
 		"a long name":     {Kind: "discount", ID: "d-1", Name: strings.Repeat("n", MaxTrashName+1)},
 		"a minute's stay": {Kind: "discount", ID: "d-1", Name: "x", ExpiresAfter: time.Minute},
 		"a longer stay":   {Kind: "discount", ID: "d-1", Name: "x", ExpiresAfter: TrashRetention + time.Hour},
-		"a role's effect": {Kind: "discount", ID: "d-1", Name: "x", RestoreEffect: EffectRole},
+		"a credential's":  {Kind: "discount", ID: "d-1", Name: "x", RestoreEffect: EffectCredential},
+		"a card's":        {Kind: "discount", ID: "d-1", Name: "x", RestoreEffect: EffectEndpoint},
+		"a build's":       {Kind: "discount", ID: "d-1", Name: "x", RestoreEffect: EffectOutward},
 		"an unknown one":  {Kind: "discount", ID: "d-1", Name: "x", RestoreEffect: "prices"},
 	} {
 		if err := it.Validate(); err == nil {
@@ -81,7 +83,8 @@ func TestTrashSendsAPricedRecordsRestoreEffect(t *testing.T) {
 	for _, c := range []struct {
 		effect Effect
 		want   string
-	}{{EffectMoney, `"restore_effect":"money"`}, {EffectNone, `"restore_effect":"none"`}, {"", `"restore_effect":"none"`}} {
+	}{{EffectMoney, `"restore_effect":"money"`}, {EffectRedirect, `"restore_effect":"redirect"`},
+		{EffectNone, `"restore_effect":"none"`}, {"", `"restore_effect":"none"`}} {
 		var got []byte
 		core := coreAnswering(t, func(body []byte) { got = body })
 		if err := core.Trash(context.Background(), TrashItem{Kind: "discount", ID: "d-1", Name: "SUMMER10", RestoreEffect: c.effect}); err != nil {
@@ -135,4 +138,26 @@ func coreAnswering(t *testing.T, seen func([]byte)) *Core {
 	}))
 	t.Cleanup(srv.Close)
 	return NewCoreForTest("shop", []string{"trash"}, nil, srv.URL, "nlda_test", []string{"manage:trash"})
+}
+
+// A restore's effect is the assistant's to ask: never a person's own act (no tool restores it), never a card's (the
+// restore has none), never one only a build asks (a restore is never a build's step) — and every other effect the
+// vocabulary has that asks, so the bin speaks the abilities' one list.
+func TestTheRestoreEffectsAreTheAssistantsToAsk(t *testing.T) {
+	allowed := map[Effect]bool{}
+	for _, e := range TrashRestoreEffects() {
+		allowed[e] = true
+		r := ruleOf(e)
+		if r.humanOnly || r.onCard || (r.asksInRun && !r.alwaysAsk) {
+			t.Errorf("%q is a restore effect, but the assistant cannot ask for it on a restore", e)
+		}
+	}
+	for e, r := range effectRules {
+		if (r.alwaysAsk && !r.humanOnly && !r.onCard) != allowed[e] && e != EffectNone && e != EffectPublish {
+			t.Errorf("%q: asks every time and is the assistant's (%v), but a restore effect: %v", e, r.alwaysAsk && !r.humanOnly && !r.onCard, allowed[e])
+		}
+	}
+	if !allowed[EffectNone] || !allowed[EffectPublish] {
+		t.Error("none and publish are restore effects")
+	}
 }

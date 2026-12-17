@@ -39,9 +39,11 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   recycle bin"). The owner's G15, 2026-12-17: a restore that brings back something priced asks as money. A plugin says
   `nilda.EffectMoney` when it bins a record that prices something — a discount or its code, a product or variant with
   its price, a fee, a tax rate, a shipping rate — and Core's assistant tool `trash_restore` then asks the person before
-  every such restore, as for a money ability, whatever the connection's level; any other record says nothing (or
-  `EffectNone`) and its restore asks at the connection's level, as before. Only those two
-  (`nilda.TrashRestoreEffects()`); `Validate` refuses any other. On the wire it is `restore_effect` on
+  every such restore, as for a money ability, whatever the connection's level. It is the abilities' own vocabulary: a
+  webhook says redirect, a store policy publish, and the restore asks as that effect does; any other record says nothing
+  (or `EffectNone`) and its restore asks at the connection's level, as before. `nilda.TrashRestoreEffects()` lists what
+  it may be — none, publish, and every effect that asks each time and that the assistant carries out itself; `Validate`
+  refuses any other. On the wire it is `restore_effect` on
   `PUT /plugin-trash/{kind}/{id}`, always sent (`"none"` for none): the Core that reads it reads a body without it — a
   plugin built on an older SDK — as money, what cannot say asks; an older Core ignores it.
   `nildatest.TrashEntry.RestoreEffect` shows what the fake bin kept.

@@ -3163,12 +3163,17 @@ it asks before a money ability, whatever the connection's level:
 err := core.Trash(ctx, nilda.TrashItem{Kind: "discount", ID: d.ID, Name: d.Code, RestoreEffect: nilda.EffectMoney})
 ```
 
-Any other record leaves it empty (or `nilda.EffectNone`): its restore asks at the connection's level, as a write.
-`nilda.TrashRestoreEffects()` lists what it may be — money or none, for now. A person's own "Put back" on the bin is
-their decision and is never asked again. A Core older than the one that reads it keeps the entry and asks for it as
-for any other, so declare it whatever Core you run on. The Core that reads it asks as money for every entry that
-cannot say: one binned before it could, and one a plugin built on an older SDK reports (`Trash` always sends the
-field, `"none"` for none). A later report never takes money away.
+It is the abilities' own vocabulary (one list): say of a record what the ability that made it says. A webhook says
+where data goes, `nilda.EffectRedirect`, and its restore asks every time as `register_webhook` does; a store policy the
+public reads again says `nilda.EffectPublish`, and its restore asks at the connection's level with its preview. Any
+other record leaves it empty (or `nilda.EffectNone`): its restore asks at the connection's level, as a write.
+`nilda.TrashRestoreEffects()` lists what it may be: none, publish, and every effect that asks before each call and that
+the assistant carries out itself — never a person's own act (a credential, a sign-in, a delete for good), never a
+card's, never one only a build asks. A person's own "Put back" on the bin is their decision and is never asked again. A
+Core older than the one that reads it keeps the entry and asks for it as for any other, so declare it whatever Core
+you run on. The Core that reads it asks as money for every entry that cannot say: one binned before it could, and one a
+plugin built on an older SDK reports (`Trash` always sends the field, `"none"` for none). A later report never makes a
+restore ask less.
 
 Core then calls you, never anybody else, about that item — subscribe both hooks (the grant is `trash`, not `hooks`):
 
