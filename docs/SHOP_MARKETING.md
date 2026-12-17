@@ -84,23 +84,32 @@ With the `marketing_suppressions` capability, which the owner grants:
 
 - `Core.MarketingSuppressions(ctx, after, limit ≤ 500)` → `MarketingSuppressionsPage{suppressions, next, more}`, oldest
   change first. Each `MarketingSuppression` is `email`, `reason` (`unsubscribe`, `hard_bounce`, `complaint`), `source`
-  (`link`, `provider`, `erasure`, `plugin:<key>`), `at` and its `cursor`.
-- `Core.SuppressMarketing(ctx, email, reason, at)` adds an address for a withdrawal the plugin recorded (`unsubscribe`, or
-  `complaint` for a spam report at a provider). A reason only gets stronger: an unsubscribe never replaces a bounce or a
-  complaint. `SuppressResult{suppressed, reason}`; calling it again is harmless.
-- `Core.LiftMarketingSuppression(ctx, email, consentedAt)` lifts an `unsubscribe` strictly older than the person's new
-  consent (`LiftResult{lifted, reason}`); Core keeps who lifted it in its audit log. An administrator still cannot lift a
-  person's own unsubscribe.
-- Core emits `email.suppressed` (`EventEmailSuppressed`) for every new entry or stronger reason: a `CoreEventData` whose
-  `entity_id` is the change's cursor, with `reason` and `source` — never the address. Read the list after your cursor
-  to learn which.
+  (`link`, `provider`, `withdrawn` — a withdrawal Core says no more about, a privacy erasure among them —, `plugin:<your
+  key>` for your own, `plugin` for another plugin's), `at` (Core's own moment of the change), its `cursor`, and
+  `lifted` when the change lifted the address's unsubscribe.
+- `Core.SuppressMarketing(ctx, email, reason, at)` adds a withdrawal the plugin recorded. A plugin's report only ever
+  stops MARKETING mail: a `complaint` from a plugin is kept as an `unsubscribe` (the answer's `reason` says what is
+  kept), so no plugin can stop an address's password resets or receipts. Every withdrawal is a change of its own: it
+  takes a new place in the list, moves the moment a later lift is compared with, and un-lifts a lift. A bounce or a
+  complaint already there stays (`suppressed: false`).
+- `Core.LiftMarketingSuppression(ctx, email, consentedAt)` lifts an `unsubscribe` whose LATEST withdrawal is strictly
+  older than the person's new consent — never a bounce or a complaint, never twice, never for a consent later than
+  Core's clock. The entry stays on the list, marked `lifted`, as a change every reader sees: a plugin that had not read
+  the withdrawal yet still sees it, then the lift. A lift lets the site's marketing lane mail the address again; a
+  plugin keeps mailing it only if its OWN consent says so. Core keeps who lifted it in its audit log, in the lift's own
+  transaction, and a plugin lifts at most 100 addresses a day (429, `lift_limit`). An administrator still cannot lift a
+  person's own unsubscribe, and unblocking a bounce or a complaint laid over a person's unsubscribe brings the
+  unsubscribe back rather than deleting it.
+- Core emits `email.suppressed` (`EventEmailSuppressed`) for every change: a `CoreEventData` whose `entity_id` is the
+  change's cursor, with `reason`, `source` and `lifted` — never the address. Read the list after your cursor to learn
+  which.
 
 ## 6. What a marketing plugin does
 
 - Read `contacts.list` from your cursor on install, on a schedule and on each consent event; sync `subscribed` to the
   provider, remove `unsubscribed`, ignore `pending`.
-- Read Core's list from your cursor; stop the provider mailing every address on it; for an `unsubscribe` or a
-  `complaint` call `consent.withdraw` with `site_unsubscribe` (the shop reads the list too and answers `changed: false`
+- Read Core's list from your cursor; stop the provider mailing every address on it that is not `lifted`; for an
+  `unsubscribe` or a `complaint` that is not `lifted`, call `consent.withdraw` with `site_unsubscribe` (the shop reads the list too and answers `changed: false`
   when it was first). Skip the entries whose `source` is `plugin:<your key>`: they are your own `SuppressMarketing`
   read back. An entry's `at` is Core's own moment of the change (when Core wrote it), never the `at` a plugin sent.
 - Report every unsubscribe and complaint the provider tells you with `consent.withdraw` and a key derived from the

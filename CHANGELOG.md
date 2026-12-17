@@ -24,7 +24,9 @@ Added:
   (`WRITE_COMMANDS.md` §2 rule 4). `ParseContract` refuses a write with neither an undo nor a final, or with both.
 - The capability `marketing_suppressions` (`CapMarketingSuppressions`) and `Core.MarketingSuppressions`,
   `Core.SuppressMarketing`, `Core.LiftMarketingSuppression` over Core's `/plugin-suppressions`; Core's event
-  `email.suppressed` (`EventEmailSuppressed`), which never carries the address. Needs a Core with the door.
+  `email.suppressed` (`EventEmailSuppressed`), which never carries the address. Needs a Core with the door. A plugin's
+  report only stops marketing mail; every withdrawal is a change; a lift keeps the entry, marked `Lifted`
+  (`MarketingSuppression.Lifted`, `CoreEventData.Lifted`); sources `SuppressedByWithdrawal` and `SuppressedByPlugin`.
 - `AdIdentifiersAnswer` (`shop.events/v1`'s `ad_identifiers.get`) carries, on an allowed answer only, the browser the
   order was placed from: `client_user_agent`, `client_ip_address`, `event_source_url`, and `fbp`, `fbc`, `ttp`, `ttclid`,
   `epik` where `ad_storage` was granted too (`SHOP_EVENTS.md` §7); `ValidateAdBrowser`, `AdBrowserKept`. Past the hash's 48-hour window an

@@ -3996,7 +3996,7 @@ is) and `Services.MarketingOrderContact`, and decodes the shop's consent event w
 
 Beside it, Core's suppression list (`marketing_suppressions`, from v0.90.0; SHOP_MARKETING.md §5):
 `Core.MarketingSuppressions` reads it after a cursor (`MarketingSuppressionsPage` of `MarketingSuppression`s, each with
-one of `SuppressionReasons()`), `Core.SuppressMarketing` adds to it (`SuppressResult`), and
+one of `SuppressionReasons()`, `Lifted` when it lifts an unsubscribe), `Core.SuppressMarketing` adds to it (`SuppressResult`), and
 `Core.LiftMarketingSuppression` lifts a person's own unsubscribe once they consented again later (`LiftResult`). Core
 tells each change with `EventEmailSuppressed`, never with the address. Test against `nildatest.Suppressions`
 (`NewSuppressions`).

@@ -45,4 +45,6 @@ type CoreEventData struct {
 	// came from (SuppressedByLink, SuppressedByProvider, SuppressedByErasure, "plugin:<key>"); "" for other events.
 	Reason string `json:"reason,omitempty"`
 	Source string `json:"source,omitempty"`
+	// Lifted is EventEmailSuppressed's: the change is a lift of the address's unsubscribe (MarketingSuppression.Lifted).
+	Lifted bool `json:"lifted,omitempty"`
 }

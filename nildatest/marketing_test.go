@@ -129,10 +129,10 @@ func TestTheSuppressionListAnswersAsCoreDoes(t *testing.T) {
 		t.Fatalf("second page: %+v %v", rest, err)
 	}
 
-	// A complaint is stronger than an unsubscribe; an unsubscribe never weakens a bounce.
+	// A plugin's complaint stops marketing only: it is kept as an unsubscribe; an unsubscribe never weakens a bounce.
 	if r, err := core.SuppressMarketing(ctx, "ann@example.com", nilda.SuppressionComplaint, time.Time{}); err != nil || !r.Suppressed ||
-		r.Reason != nilda.SuppressionComplaint {
-		t.Fatalf("upgrade: %+v %v", r, err)
+		r.Reason != nilda.SuppressionUnsubscribe {
+		t.Fatalf("a plugin's complaint: %+v %v", r, err)
 	}
 	if r, err := core.SuppressMarketing(ctx, "ben@example.com", nilda.SuppressionUnsubscribe, time.Time{}); err != nil || r.Suppressed ||
 		r.Reason != nilda.SuppressionHardBounce {
@@ -148,19 +148,47 @@ func TestTheSuppressionListAnswersAsCoreDoes(t *testing.T) {
 		t.Fatalf("source %q", got)
 	}
 
-	// Lifts: a consent strictly after the unsubscribe lifts it; the same moment does not; a complaint never.
-	catAt := list.entries["cat@example.com"].at
-	if r, err := core.LiftMarketingSuppression(ctx, "cat@example.com", catAt); err != nil || r.Lifted || r.Reason != nilda.SuppressionUnsubscribe {
-		t.Fatalf("a tie lifted an unsubscribe: %+v %v", r, err)
+	// THE LATER ACT WINS (the review of 2026-12-17): 10:00 an unsubscribe, 10:10 a consent, 10:20 a second unsubscribe —
+	// a lift with the 10:10 consent arriving late lifts nothing, because the latest withdrawal is newer.
+	consent := time.Now().Add(-time.Minute)
+	list.Unsubscribe("dan@example.com", consent.Add(-10*time.Minute))
+	list.Unsubscribe("dan@example.com", consent.Add(10*time.Second))
+	if r, err := core.LiftMarketingSuppression(ctx, "dan@example.com", consent); err != nil || r.Lifted {
+		t.Fatalf("an older consent lifted a newer withdrawal: %+v %v", r, err)
 	}
-	if r, err := core.LiftMarketingSuppression(ctx, "ann@example.com", time.Now()); err != nil || r.Lifted {
+	// A consent later than Core's clock is refused.
+	if _, err := core.LiftMarketingSuppression(ctx, "cat@example.com", time.Now().Add(time.Hour)); err == nil {
+		t.Fatal("a consent from the future was taken")
+	}
+	// A complaint is never lifted.
+	list.Report("eve@example.com", nilda.SuppressionComplaint, time.Now().Add(-time.Hour))
+	if r, err := core.LiftMarketingSuppression(ctx, "eve@example.com", time.Now()); err != nil || r.Lifted {
 		t.Fatalf("a complaint was lifted: %+v %v", r, err)
 	}
-	if r, err := core.LiftMarketingSuppression(ctx, "cat@example.com", catAt.Add(2*time.Second)); err != nil || !r.Lifted {
+	// A consent strictly after the withdrawal lifts it; the entry stays, marked lifted, as a change every reader sees.
+	before, _ := core.MarketingSuppressions(ctx, "", nilda.MaxSuppressionsRead)
+	time.Sleep(2 * time.Millisecond)
+	if r, err := core.LiftMarketingSuppression(ctx, "cat@example.com", time.Now()); err != nil || !r.Lifted {
 		t.Fatalf("a later consent did not lift: %+v %v", r, err)
 	}
-	if list.Reason("cat@example.com") != "" || len(list.Lifts()) != 1 {
-		t.Fatalf("the lift was not made or not kept: %q %v", list.Reason("cat@example.com"), list.Lifts())
+	if list.Reason("cat@example.com") != "" || list.LiftedBy("cat@example.com") != "plugin:ecommerce" || len(list.Lifts()) != 1 {
+		t.Fatalf("the lift was not made or not kept: %q %q %v", list.Reason("cat@example.com"), list.LiftedBy("cat@example.com"), list.Lifts())
+	}
+	after, _ := core.MarketingSuppressions(ctx, before.Next, 0)
+	if len(after.Suppressions) != 1 || !after.Suppressions[0].Lifted || after.Suppressions[0].Email != "cat@example.com" {
+		t.Fatalf("the lift is not a change in the list: %+v", after)
+	}
+	// Another plugin reads the lift with the lifting plugin's key hidden.
+	other, _, otherSrv := list.Core("brevo", nilda.CapMarketingSuppressions)
+	defer otherSrv.Close()
+	seen, _ := other.MarketingSuppressions(ctx, before.Next, 0)
+	if len(seen.Suppressions) != 1 || seen.Suppressions[0].Source != nilda.SuppressedByPlugin {
+		t.Fatalf("another plugin's key was shown: %+v", seen)
+	}
+	// The next withdrawal un-lifts it.
+	list.Unsubscribe("cat@example.com", time.Now())
+	if list.Reason("cat@example.com") != nilda.SuppressionUnsubscribe || list.LiftedBy("cat@example.com") != "" {
+		t.Fatal("a withdrawal after a lift did not withdraw again")
 	}
 	for _, e := range list.Events() {
 		if e.Cursor == "" || e.Reason == "" || e.Source == "" {
@@ -169,9 +197,9 @@ func TestTheSuppressionListAnswersAsCoreDoes(t *testing.T) {
 	}
 
 	// Without the grant Core refuses.
-	other, _, srv2 := list.Core("brevo")
+	ungranted, _, srv2 := list.Core("mailer")
 	defer srv2.Close()
-	_, err = other.MarketingSuppressions(ctx, "", 0)
+	_, err = ungranted.MarketingSuppressions(ctx, "", 0)
 	var apiErr *nilda.APIError
 	if !errors.As(err, &apiErr) || apiErr.Status != 403 {
 		t.Fatalf("a plugin without marketing_suppressions read the list: %v", err)
