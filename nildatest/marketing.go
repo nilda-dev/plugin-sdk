@@ -103,10 +103,10 @@ func (s *Suppressions) put(email, reason, source string, at time.Time) (changed 
 		return false, e.reason
 	}
 	if reason == nilda.SuppressionUnsubscribe {
-		e.unsubscribed = true
+		e.unsubscribed, e.withdrawn = true, at // only an unsubscribe moves the moment a lift is compared with
 	}
 	s.seq++
-	e.at, e.withdrawn, e.seq, e.liftedBy = at, at, s.seq, ""
+	e.at, e.seq, e.liftedBy = at, s.seq, ""
 	s.events = append(s.events, SuppressionEvent{Cursor: strconv.FormatInt(s.seq, 10), Reason: e.reason, Source: announced(e.source), At: at})
 	return true, e.reason
 }
