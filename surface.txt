@@ -3346,6 +3346,7 @@ field TrashItem.ExpiresAfter time.Duration
 field TrashItem.ID string
 field TrashItem.Kind string
 field TrashItem.Name string
+field TrashItem.RestoreEffect Effect
 field TrashRef.ID string json:id
 field TrashRef.Kind string json:kind
 field UndoInput.RecordID string json:record_id
@@ -3599,6 +3600,7 @@ func SupportsOf(PaymentMethod) ([]string)
 func SuppressionReasons() ([]string)
 func TestHintFor(map[string]string, string) (string)
 func TextBody(string) (json.RawMessage)
+func TrashRestoreEffects() ([]Effect)
 func UnderRoutePrefix(string, string) (bool)
 func UndoBy(string) (AbilityUndo)
 func UndoReasons() ([]UndoReason)

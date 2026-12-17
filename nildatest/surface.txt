@@ -127,6 +127,7 @@ field SuppressionEvent.Source string
 field TrashEntry.ExpiresAfter time.Duration
 field TrashEntry.Name string
 field TrashEntry.RequestID string
+field TrashEntry.RestoreEffect nilda.Effect
 field Visitor.Country string
 field Visitor.Key string
 field Visitor.Locale string

@@ -21,7 +21,8 @@ type binningPlugin struct {
 
 func (p *binningPlugin) delete(ctx context.Context, id string) error {
 	p.deleted[id] = true
-	return p.core.Trash(ctx, nilda.TrashItem{Kind: "discount", ID: id, Name: p.rows[id]})
+	// A discount prices what buyers pay: putting it back is money, so the assistant's restore asks every time.
+	return p.core.Trash(ctx, nilda.TrashItem{Kind: "discount", ID: id, Name: p.rows[id], RestoreEffect: nilda.EffectMoney})
 }
 
 func (p *binningPlugin) HandleHook(ctx context.Context, hook string, payload []byte) ([]byte, error) {
@@ -58,7 +59,8 @@ func TestTheBinRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	items := bin.Items("shop")
-	if len(items) != 2 || items[0].Name != "SUMMER10" || items[0].ExpiresAfter != nilda.TrashRetention {
+	if len(items) != 2 || items[0].Name != "SUMMER10" || items[0].ExpiresAfter != nilda.TrashRetention ||
+		items[0].RestoreEffect != nilda.EffectMoney {
 		t.Fatalf("the bin holds %+v", items)
 	}
 	if len(bin.Items("other")) != 0 {
@@ -108,8 +110,14 @@ func TestTheBinRefusesAPluginWithoutTheGrantAndAShortStay(t *testing.T) {
 	if err := core.Trash(ctx, nilda.TrashItem{Kind: "discount", ID: "d-1", Name: "x", ExpiresAfter: 2 * time.Hour}); err != nil {
 		t.Fatal(err)
 	}
-	if got := bin.Items("shop"); len(got) != 1 || got[0].ExpiresAfter != 2*time.Hour {
-		t.Errorf("the stay asked for was not kept: %+v", got)
+	if got := bin.Items("shop"); len(got) != 1 || got[0].ExpiresAfter != 2*time.Hour || got[0].RestoreEffect != "" {
+		t.Errorf("the stay asked for was not kept, or a restore effect appeared: %+v", got)
+	}
+	if err := core.Trash(ctx, nilda.TrashItem{Kind: "discount", ID: "d-1", Name: "x", RestoreEffect: nilda.EffectNone}); err != nil {
+		t.Fatal(err)
+	}
+	if got := bin.Items("shop"); len(got) != 1 || got[0].RestoreEffect != "" {
+		t.Errorf("none is kept as no effect: %+v", got)
 	}
 	if err := core.Untrash(ctx, "discount", "d-1"); err != nil {
 		t.Fatal(err)

@@ -44,6 +44,9 @@ type TrashEntry struct {
 	ExpiresAfter time.Duration
 	// RequestID is the hook call the plugin said it was handling (nilda.CallOf), "" outside one.
 	RequestID string
+	// RestoreEffect is what the plugin said putting it back does (nilda.TrashItem.RestoreEffect): nilda.EffectMoney for a
+	// priced record, "" for any other — what decides whether Core asks before the assistant's trash_restore.
+	RestoreEffect nilda.Effect
 }
 
 // HookFunc is a plugin's HandleHook — what Core calls.
@@ -137,9 +140,10 @@ func (b *Trash) routes(caller string, h *Host) http.Handler {
 		switch r.Method {
 		case http.MethodPut:
 			var in struct {
-				Name                string `json:"name"`
-				ExpiresAfterSeconds int64  `json:"expires_after_seconds"`
-				RequestID           string `json:"request_id"`
+				Name                string       `json:"name"`
+				ExpiresAfterSeconds int64        `json:"expires_after_seconds"`
+				RequestID           string       `json:"request_id"`
+				RestoreEffect       nilda.Effect `json:"restore_effect"`
 			}
 			body, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
 			if err := json.Unmarshal(body, &in); err != nil {
@@ -147,7 +151,7 @@ func (b *Trash) routes(caller string, h *Host) http.Handler {
 				return
 			}
 			item := nilda.TrashItem{Kind: ref.Kind, ID: ref.ID, Name: in.Name,
-				ExpiresAfter: time.Duration(in.ExpiresAfterSeconds) * time.Second}
+				ExpiresAfter: time.Duration(in.ExpiresAfterSeconds) * time.Second, RestoreEffect: in.RestoreEffect}
 			if err := item.Validate(); err != nil {
 				writeError(w, invalid("%s", err.Error()))
 				return
@@ -159,8 +163,12 @@ func (b *Trash) routes(caller string, h *Host) http.Handler {
 			if b.items[caller] == nil {
 				b.items[caller] = map[nilda.TrashRef]TrashEntry{}
 			}
+			effect := in.RestoreEffect
+			if effect == nilda.EffectNone {
+				effect = ""
+			}
 			b.items[caller][ref] = TrashEntry{TrashRef: ref, Name: strings.TrimSpace(in.Name), ExpiresAfter: stay,
-				RequestID: in.RequestID}
+				RequestID: in.RequestID, RestoreEffect: effect}
 			answer(w, http.StatusOK, map[string]any{"kind": ref.Kind, "id": ref.ID}, nil)
 		case http.MethodDelete:
 			if _, ok := b.items[caller][ref]; !ok {

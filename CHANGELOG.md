@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.91.0 — unreleased (a plugin's own words in files, `nilda.Words`; why a processor declined, `FailureReason`)
+## v0.91.0 — unreleased (a plugin's own words in files, `nilda.Words`; why a processor declined, `FailureReason`; a priced record's restore asks as money)
 
 ### Added
 
@@ -30,6 +30,15 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   Arabic-script letters — a translation hardcoded in Go. `_examples/gateway`'s payer page uses it, a whole sentence per
   payment status. The format differs from Core's own catalogues by design: Core keys by the English sentence, a plugin
   by name.
+- **`TrashItem.RestoreEffect`, what putting a binned record back does** (`trash.go`; PLUGIN_SDK.md, "The site's
+  recycle bin"). The owner's G15, 2026-12-17: a restore that brings back something priced asks as money. A plugin says
+  `nilda.EffectMoney` when it bins a record that prices something — a discount or its code, a product or variant with
+  its price, a fee, a tax rate, a shipping rate — and Core's assistant tool `trash_restore` then asks the person before
+  every such restore, as for a money ability, whatever the connection's level; any other record says nothing (or
+  `EffectNone`) and its restore asks at the connection's level, as before. Only those two
+  (`nilda.TrashRestoreEffects()`); `Validate` refuses any other. On the wire it is `restore_effect` on
+  `PUT /plugin-trash/{kind}/{id}`, left out for none, so an older Core reads the body as before.
+  `nildatest.TrashEntry.RestoreEffect` shows what the fake bin kept.
 - **`nilda.ShopTipOfferedBy`** (`"nilda_ecommerce.tip"`): the offer name of the tip the shop itself offers at its checkout
   — money, never goods — on a basket line, an order line and an event line, so a plugin counting goods leaves it out by
   the constant (ATTRIBUTES.md, SHOP_EVENTS.md, SHOP_OPTIONS.md).

@@ -3153,6 +3153,20 @@ if err != nil {
 back. Clear the mark on an error — or call `Trash` again before you answer; the same kind and id twice is one entry —
 and never tell anybody it was deleted.
 
+**Say what putting it back does (`RestoreEffect`, v0.91.0).** A record that prices something — a discount or its
+code, a product or a variant with its price, a fee, a tax rate, a shipping rate, a price group — changes what buyers
+pay the moment it is back. Say so, and the assistant's `trash_restore` asks the person before EVERY such restore, as
+it asks before a money ability, whatever the connection's level:
+
+```go
+err := core.Trash(ctx, nilda.TrashItem{Kind: "discount", ID: d.ID, Name: d.Code, RestoreEffect: nilda.EffectMoney})
+```
+
+Any other record leaves it empty (or `nilda.EffectNone`): its restore asks at the connection's level, as a write.
+`nilda.TrashRestoreEffects()` lists what it may be — money or none, for now. A person's own "Put back" on the bin is
+their decision and is never asked again. A Core older than the one that reads it keeps the entry and asks for it as
+for any other, so declare it whatever Core you run on.
+
 Core then calls you, never anybody else, about that item — subscribe both hooks (the grant is `trash`, not `hooks`):
 
 ```go
@@ -3192,8 +3206,9 @@ refreshes its entry rather than listing it twice. What the law requires deleted 
 erasure, a back-in-stock request withdrawn. If a record you binned leaves the bin by your own act (that erasure, or your
 own screen putting it back), call `core.Untrash(ctx, kind, id)` so the bin stops offering it; Untrash never deletes
 anything. On the wire, `Trash` is `PUT /api/rest/v1/plugin-trash/{kind}/{id}` with `{"name": "SUMMER10",
-"expires_after_seconds": 86400, "request_id": "…"}` — the request id is the hook call you are handling (`CallOf`), which
-Core uses to record who deleted it and whether the assistant asked — and `Untrash` is `DELETE` on the same path.
+"expires_after_seconds": 86400, "request_id": "…", "restore_effect": "money"}` — the request id is the hook call you are
+handling (`CallOf`), which Core uses to record who deleted it and whether the assistant asked; `restore_effect` is left
+out for none — and `Untrash` is `DELETE` on the same path.
 
 `nildatest.NewTrash()` is a fake of the bin's routes that answers as Core does (403 without the capability, 422 for an
 item Core would refuse) and drives your hooks the way Core does:

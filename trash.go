@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -90,7 +91,20 @@ type TrashItem struct {
 	// or zero for no stay of your own. The item stays for the earlier of this and the site's bin period, the person's
 	// setting, which may keep entries indefinitely: zero leaves it to that period alone.
 	ExpiresAfter time.Duration
+	// RestoreEffect is what putting it back does in the world, as an ability's Effect says what a call does (v0.91.0):
+	// EffectMoney for a record that prices something — a discount or its code, a product or a variant with its price, a
+	// fee, a tax rate, a shipping rate, a price group — so the assistant's trash_restore asks the person every time
+	// before it brings back what buyers pay, as a money ability does. Empty (or EffectNone) for any other record: the
+	// restore then asks at the connection's level, as a write. Only those two; a person's own "Put back" on the bin is
+	// theirs and is never asked again. A Core older than the one that reads it treats every entry as EffectNone.
+	RestoreEffect Effect
 }
+
+// trashRestoreEffects are the effects a bin entry may declare for its restore.
+var trashRestoreEffects = []Effect{EffectNone, EffectMoney}
+
+// TrashRestoreEffects are the effects TrashItem.RestoreEffect may name, besides empty: a fresh slice each call.
+func TrashRestoreEffects() []Effect { return append([]Effect(nil), trashRestoreEffects...) }
 
 // TrashRef names one of your items in the bin — what your two hooks receive.
 type TrashRef struct {
@@ -105,6 +119,8 @@ type trashPut struct {
 	Name                string `json:"name"`
 	ExpiresAfterSeconds int64  `json:"expires_after_seconds,omitempty"`
 	RequestID           string `json:"request_id,omitempty"`
+	// RestoreEffect is TrashItem.RestoreEffect; left out when it is none.
+	RestoreEffect Effect `json:"restore_effect,omitempty"`
 }
 
 // Validate reports the first thing Core would refuse about the item.
@@ -118,6 +134,9 @@ func (it TrashItem) Validate() error {
 	}
 	if it.ExpiresAfter != 0 && (it.ExpiresAfter < MinTrashRetention || it.ExpiresAfter > TrashRetention) {
 		return fmt.Errorf("nilda: a bin item's own stay is between an hour and 30 days (zero for none), got %s", it.ExpiresAfter)
+	}
+	if it.RestoreEffect != "" && !slices.Contains(trashRestoreEffects, it.RestoreEffect) {
+		return fmt.Errorf("nilda: a bin item's restore effect is %q or %q (or empty), got %q", EffectMoney, EffectNone, it.RestoreEffect)
 	}
 	return nil
 }
@@ -145,7 +164,8 @@ func trashPath(kind, id string) string {
 // error clear the mark (or keep it and call Trash again before you answer: reporting the same kind and id twice is one
 // entry). Never answer "deleted" on a Trash that failed.
 //
-// Reporting the same kind and id again refreshes its entry — its name, its stay — rather than listing it twice.
+// Reporting the same kind and id again refreshes its entry — its name, its stay, its restore effect — rather than
+// listing it twice.
 // A refusal is an *APIError: 403 for a manifest that does not declare `trash`, 422 for an item Validate refuses.
 func (c *Core) Trash(ctx context.Context, item TrashItem) error {
 	if err := item.Validate(); err != nil {
@@ -154,6 +174,9 @@ func (c *Core) Trash(ctx context.Context, item TrashItem) error {
 	body := trashPut{Name: strings.TrimSpace(item.Name), RequestID: CallOf(ctx).RequestID}
 	if item.ExpiresAfter > 0 {
 		body.ExpiresAfterSeconds = int64(item.ExpiresAfter / time.Second)
+	}
+	if item.RestoreEffect == EffectMoney {
+		body.RestoreEffect = EffectMoney
 	}
 	return c.API().JSON(ctx, http.MethodPut, trashPath(item.Kind, item.ID), body, nil)
 }

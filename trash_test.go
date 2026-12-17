@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -12,7 +15,7 @@ import (
 // trashWireExample is the bin's wire as docs/PLUGIN_SDK.md shows it and as Core reads it (core
 // internal/plugintrash's TestTheTrashWireIsTheSDKsDocumentedOne holds the same text until Core pins the tag that
 // carries this file): the body of PUT /plugin-trash/{kind}/{id}, and what the two hooks receive.
-const trashWireExample = `{"put":{"name":"SUMMER10","expires_after_seconds":86400,"request_id":"req-1"},"ref":{"kind":"discount","id":"d-1"}}`
+const trashWireExample = `{"put":{"name":"SUMMER10","expires_after_seconds":86400,"request_id":"req-1","restore_effect":"money"},"ref":{"kind":"discount","id":"d-1"}}`
 
 func TestTheTrashWireIsTheDocumentedOne(t *testing.T) {
 	var in struct {
@@ -55,6 +58,8 @@ func TestATrashItemCoreWouldRefuseIsRefusedHere(t *testing.T) {
 		"a long name":     {Kind: "discount", ID: "d-1", Name: strings.Repeat("n", MaxTrashName+1)},
 		"a minute's stay": {Kind: "discount", ID: "d-1", Name: "x", ExpiresAfter: time.Minute},
 		"a longer stay":   {Kind: "discount", ID: "d-1", Name: "x", ExpiresAfter: TrashRetention + time.Hour},
+		"a role's effect": {Kind: "discount", ID: "d-1", Name: "x", RestoreEffect: EffectRole},
+		"an unknown one":  {Kind: "discount", ID: "d-1", Name: "x", RestoreEffect: "prices"},
 	} {
 		if err := it.Validate(); err == nil {
 			t.Errorf("%s: accepted %+v", name, it)
@@ -62,6 +67,29 @@ func TestATrashItemCoreWouldRefuseIsRefusedHere(t *testing.T) {
 	}
 	if err := (TrashItem{Kind: "discount", ID: "d-1", Name: "x", ExpiresAfter: 7 * 24 * time.Hour}).Validate(); err != nil {
 		t.Errorf("a week's stay was refused: %v", err)
+	}
+	for _, e := range append(TrashRestoreEffects(), "") {
+		if err := (TrashItem{Kind: "discount", ID: "d-1", Name: "x", RestoreEffect: e}).Validate(); err != nil {
+			t.Errorf("the restore effect %q was refused: %v", e, err)
+		}
+	}
+}
+
+// What Trash sends: a priced record's restore effect, and none for any other — "none" is never sent, so a Core that
+// reads the field and one that does not see the same body for an unpriced record.
+func TestTrashSendsAPricedRecordsRestoreEffect(t *testing.T) {
+	for _, c := range []struct {
+		effect Effect
+		want   string
+	}{{EffectMoney, `"restore_effect":"money"`}, {EffectNone, ""}, {"", ""}} {
+		var got []byte
+		core := coreAnswering(t, func(body []byte) { got = body })
+		if err := core.Trash(context.Background(), TrashItem{Kind: "discount", ID: "d-1", Name: "SUMMER10", RestoreEffect: c.effect}); err != nil {
+			t.Fatal(err)
+		}
+		if c.want == "" && strings.Contains(string(got), "restore_effect") || !strings.Contains(string(got), c.want) {
+			t.Errorf("%q: sent %s", c.effect, got)
+		}
 	}
 }
 
@@ -94,4 +122,17 @@ func TestDispatchTrashRoutesBothHooksAndPassesARefusalOn(t *testing.T) {
 	if _, handled, err := DispatchTrash(ctx, TrashPurgeHook, []byte(`{}`), restore, nil); !handled || err == nil {
 		t.Error("a purge with no handler was answered as done")
 	}
+}
+
+// coreAnswering is a Core whose API is a server that hands each request's body to seen and answers 200.
+func coreAnswering(t *testing.T, seen func([]byte)) *Core {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		seen(body)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":{}}`))
+	}))
+	t.Cleanup(srv.Close)
+	return NewCoreForTest("shop", []string{"trash"}, nil, srv.URL, "nlda_test", []string{"manage:trash"})
 }
