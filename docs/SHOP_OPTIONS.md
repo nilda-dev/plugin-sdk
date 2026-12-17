@@ -33,10 +33,10 @@ shop, which stores them with the product and from then on draws, checks and pric
 | `key` | `^[a-z][a-z0-9_]{0,39}$`, unique among the caller's groups on the product; the shop keeps `<plugin key>.<key>` (the plugin key is Core's word, the caller that wrote, never the request's) |
 | `kind` | `choice` (pick among `choices`) or `text` (the buyer types: an engraving, a name on a cake) |
 | `label`, `help` | per language tag (`{"en": "Toppings", "de": "Beläge"}`), one plain line, at most 100 / 300 characters, at most 20 languages; `LabelIn` picks as in D2 |
-| `min`, `max` | a `choice` group's least and most distinct picks: `0 ≤ min ≤ max ≤ len(choices)`, `max ≥ 1`; `max = 1` is one-of (a radio), `min = 1` makes the group required. A `text` group: `min` 0 (optional) or 1 (required), `max` 1 |
-| `choices` | a `choice` group's, 1 to 50: `value` (`^[a-z0-9][a-z0-9_-]{0,39}$`, unique in the group), `label` per language, `price_minor` (≥ 0, at most `MaxOptionPriceMinor`), `default` (pre-ticked; at most `max` defaults) |
+| `min`, `max` | a `choice` group's least and most picked UNITS (a choice picked twice counts two): `0 ≤ min ≤ max ≤` the sum of its choices' `max_qty`, `max ≥ 1`; `max = 1` is one-of (a radio), `min = 1` makes the group required ("choose 3 sauces" with garlic twice is 3). A `text` group: `min` 0 (optional) or 1 (required), `max` 1 |
+| `choices` | a `choice` group's, 1 to 50: `value` (`^[a-z0-9][a-z0-9_-]{0,39}$`, unique in the group), `label` per language, `price_minor` (one unit's, ≥ 0, at most `MaxOptionPriceMinor`), `max_qty` (how many units of it one line takes, 1 to 10, 0 read as 1: "double cheese" is 2), `default` (pre-ticked; at most `max` defaults) |
 | `price_minor` | a `text` group's: what typing something costs (0: free); ignored for `choice` |
-| `min_length`, `max_length` | a `text` group's characters, `1 ≤ max_length ≤ 255` |
+| `min_length`, `max_length`, `long` | a `text` group's characters, `1 ≤ max_length ≤ 2000`; `long` draws it as several lines (a gift message) — the words stay one plain text |
 | `skus` | limits the group to these variants of the product (at most 100); empty is every variant |
 
 At most 20 groups per product per plugin. Prices are entered **the way the shop's own prices are entered** — with the tax
@@ -45,8 +45,9 @@ in the EU an ancillary supply shares the treatment of its principal one (CJEU C-
 that must carry its OWN tax class (gift wrapping sold beside food) is not an option: it is a line of its own (§6).
 
 Not in v1, on purpose: negative prices (a cheaper version is a variant), a percentage price (it would move with sales and
-member prices), a choice picked more than once in one group (ask for it: §8), a price per order line rather than per unit
-(it breaks a refund by line of part of a line), file uploads (§8).
+member prices), a price per order line rather than per unit (it breaks a refund by line of part of a line), file uploads
+(§8: a `text` group holding the plugin's own upload code, which the plugin checks at place order through D2's validate,
+§6).
 
 ## 2. The contract — `shop.options/v1` (the shop provides, an options plugin requires)
 
@@ -54,7 +55,7 @@ member prices), a choice picked more than once in one group (ask for it: §8), a
 |---|---|---|
 | `options.set` | write command; record `product_options`, undo `options.undo`, emits `ecommerce.product_options.set` | `OptionsSetRequest{sku, currency, groups}`: REPLACES the caller's groups on one product (`sku` is the product's or any of its variants'); `groups: []` takes them all off. Only the caller's groups move; another plugin's stay |
 | `options.undo` | undo, emits `ecommerce.product_options.undone` | the groups the set replaced return; only by the plugin that wrote it, once, never past a later set of the same product (`replaced`) |
-| `options.get` | read | `OptionsGetRequest{sku}` → `OptionsGetAnswer{found, product_sku, groups}`: the caller's own groups on the product as the shop keeps them, each with `price_minor` |
+| `options.get` | read | `OptionsGetRequest{sku}` → `OptionsGetAnswer{found, product_sku, currency, prices_include_tax, groups}`: the caller's own groups on the product as the shop keeps them, each with `price_minor`; `currency` and `prices_include_tax` are answered whenever the product is found, groups or not, so a plugin's screen says whether to type prices with VAT or without |
 
 Every write keeps `WRITE_COMMANDS.md`: a key derived from what the write is for (`"options-" + product SKU + "-" + the
 plugin's own revision of it`), one record per (caller, method, key) for as long as the shop keeps it, `already: true` on a
@@ -66,7 +67,7 @@ commit. A **refusal is the answer** (`OptionsWriteAnswer.Refused`), never an err
 | `no_product` | no product or variant has that SKU |
 | `wrong_currency` | `currency` is not the shop's |
 | `malformed` | a group breaks §1 (`OptionsWriteAnswer.Problem` says which rule, for the plugin's log, never shown to a buyer) |
-| `not_for_kind` | the product is a gift card (sold as money: nothing may be added to its price) or a bundle (priced by its pieces) |
+| `not_for_kind` | the product is a gift card (sold as money: nothing may be added to its price) or a bundle (priced by its pieces), or sold on a plan. A write of `groups: []` is never refused for the kind: a plugin winding down takes its groups off whatever the product became |
 | `unknown_write`, `undone_already`, `replaced` | the undo's, as D2 |
 
 A change of the groups does not move what a basket already holds silently: the next time the basket is priced each line's
@@ -87,8 +88,8 @@ What a buyer chose for one basket line, `BasketChoices`:
   "amount_minor": 1250 }
 ```
 
-- `options`: by `<plugin>.<group>`, an array of choice values for a `choice` group (one value for a one-of group), a string
-  for a `text` group. A group the buyer left alone is left out (its defaults are NOT assumed — the widget sends what it
+- `options`: by `<plugin>.<group>`, an array of choice values for a `choice` group (one value for a one-of group; a value
+  sent n times is n units of it, up to its `max_qty`), a string for a `text` group. A group the buyer left alone is left out (its defaults are NOT assumed — the widget sends what it
   drew as ticked).
 - `amount_minor`: the amount picked for a line whose amount is the buyer's (§4), in minor units; never sent for any
   other line.
@@ -156,14 +157,18 @@ what may be paid, a plugin only offers the line (§6).
 
 ## 5. The order keeps what was chosen
 
-Each order line copies `options` — a `PickedOption` per group: the group's key and label in the order's language, the
-choices' values, labels and `price_minor`, the words typed — and `options_unit_minor` (their sum), and, for a buyer-chosen
-line, `chosen_amount: true`. Its `unit_price_minor` already holds them, so:
+Each order line copies `options` — an `OrderLineOption` per group: the group's key, the plugin that wrote it and its
+label in the order's language, each choice's value, label, one unit's `price_minor` and `qty`, the words typed — and
+`options_unit_minor` (their sum), and, for a buyer-chosen line, `chosen_amount: true`. Its `unit_price_minor` already
+holds them, so:
 
-- **refund by line / return / exchange**: a line is refunded at its own unit price (with its options), never at the
-  variant's; part of a line is refunded per unit;
-- **edit_order**: a line the edited order keeps keeps its choices and its price as sold; a line added in the edit is priced
-  now, with the choices sent for it; changing a kept line's choices is "take it out, add a new line";
+- **refund by line / return**: a line is refunded at its own unit price (with its options), never at the variant's; part
+  of a line is refunded per unit. A tip or any line an offer added is refunded alone by line; a FULL refund of the order
+  refunds every line, the tip included (the owner refunds by line to keep it). The owner's line doors (`ship_order`,
+  `create_return`, `buy_shipping_label`) name such a line by its `line_id` when its SKU is on two lines;
+- **exchange and edit_order (v1)**: both REFUSE a line bought with choices, in words pointing to the refund by line — an
+  edit cannot ask the buyer what they would choose, and a replacement is placed by SKU; an edit cannot add an item that
+  needs a choice;
 - **invoice and credit note**: each option is printed under its line with its price; the line's net and tax are the
   line's;
 - **shop events** (`shop.events/v1`): a line's `net_minor` and `tax_minor` include its options; two lines of one SKU are two
@@ -185,10 +190,30 @@ line, `chosen_amount: true`. Its `unit_price_minor` already holds them, so:
   releases a hold whose order never appeared (`shop.orders/v1` `order.get` → `found: false` after its grace, say 30 minutes):
   a validate is followed by an order only when nothing after it refuses the checkout.
 
-**Status in the shop (2026-12-17, branch `claude/shop-choices-d3`):** `lines` and `order_id` are built
-(`checkoutlines.go`, `attributes.go`); the checkout draws a fixed-price item as an "Add … (+price)" button and a
-buyer-chosen one with its amount to type, until the basket holds it. The `listed` switch is NOT built yet: it waits for
-P10 to say it needs it (a tip product in the grids is cosmetic, not a missing door).
+**Added after the review by P07 and P10 (2026-12-17, round 2):**
+
+- `AttributeLineOffer.presets_percent` (≤ 3, 1–100, rising): the shop draws a button per preset, computed from its goods
+  figure — the basket's goods as the buyer sees them, after discounts, without delivery and without the lines a checkout
+  offer added — by `ChosenAmount.Percent` (half-up to the minor unit, then half-up to the nearest step; outside the
+  item's bounds not drawn); the amount box stays.
+- `AttributeValidateRequest.delivery` (`AttributeDelivery{kind: shipping|local_delivery|pickup|none, method_id, zone_id,
+  location_id, postcode}`): the delivery the checkout chose, the shop's own ids; nil while none is chosen.
+- `AttributeBasketLine` stays one entry per SKU (`id` = the SKU, as a line field is kept by it) and gains `chosen[]`
+  (`AttributeChosenLine{line_id, quantity, options}` — the options are the ASKED plugin's picks only) and `offered_by`
+  (`<plugin>.<key>` of the offer that added it). A plugin whose description `validates` is asked when a basket line holds
+  ITS picks, even without a D2 field — so a `text` group can carry the plugin's own code (an upload) that it checks.
+- `offered_by` is kept on the order line and carried by `ShopOrderLine` and `ShopEventLine`, so a tip plugin reports its
+  tips net of refunds without matching SKUs.
+- `CatalogVariant.unlisted`: the owner's product switch "listed in the shop" (default on); off, the item is sold where
+  something offers it and at its own address, never in a grid, a search, a collection, a related row, the feed or a
+  visitor agent's search.
+- `order_id`: each place-order attempt fixes its own id before the plugins are asked, so two validates of one basket may
+  carry two ids — hold under each, upsert by it, and release a hold whose order never appears. The order row is written
+  BEFORE any payment page opens, so `shop.orders/v1` `order.get` finds an order waiting on a hosted payment; `found:
+  false` after a grace (30 minutes) means it was never written and never will be.
+
+Not on this door (later, the owner decides): open times per day for a time select (`choices.list`), a buyer mail the
+shop sends on a plugin's template, a customised (mix-and-match) bundle in the shop.
 
 ## 7. Testing (`nildatest`)
 
@@ -209,15 +234,16 @@ same cases.
 5. P10: is `order_id` in `validate` enough for slot capacity, or do you need a `release` callback from the shop?
 6. Both: anything an order line must show that §5 leaves out.
 
-**Status 2026-12-17:** no answer yet. The shop's first version takes the proposals: no `max_each` (one pick per choice),
-no file kind, groups edited by the plugin and shown read-only in the shop's product form ("Options other plugins added"),
-tip percentages computed by the widget, no release callback. Two things the first version REFUSES in words instead of
-guessing: `edit_order` of an order holding a line bought with choices (and adding an item that needs one), and an
-exchange of such a line — each points to the refund by line. A buy-now link and a draft order refuse an item that
-needs a choice: the buyer chooses on its page; so do an agent's doors (`create_cart`, ACP, UCP), whose product answer
-says `buyer_chooses_amount` / `has_options` per variant. An item whose buyer chooses is not put on a plan or made a
-bundle, as options are refused on one. The owner's line doors (`ship_order`, `create_return`, `buy_shipping_label`) take a
-`line_id` beside the SKU and refuse a SKU the order holds on two lines bought with different options.
+**Status 2026-12-17 (answers arrived late, then folded in):** 1 — yes, per choice: `max_qty`, units counted (§1, §3).
+2 — no file kind; a `text` group carries the plugin's upload code, checked at place order through validate (§6).
+3 — the plugin edits, the shop's product form shows them read-only ("Options other plugins added"). 4 — percentage
+presets computed by the shop (§6). 5 — `order_id` is enough; its semantics in §6. 6 — an order line also says each
+pick's `qty`, the writing plugin and `offered_by`. Two things the first version REFUSES in words instead of guessing:
+`edit_order` of an order holding a line bought with choices (and adding an item that needs one), and an exchange of such
+a line — each points to the refund by line. A buy-now link and a draft order refuse an item that needs a choice (the
+buyer chooses on its page), and so do an agent's doors (`create_cart`, ACP, UCP), whose product answer says
+`buyer_chooses_amount` / `has_options` per variant. An item whose buyer chooses is not put on a plan or made a bundle, as
+options are refused on one. A buyer-chosen amount needs a shop whose prices include VAT (§4).
 
 ## 9. The market (read 2026-12-17)
 

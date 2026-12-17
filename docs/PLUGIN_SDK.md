@@ -4001,8 +4001,11 @@ widget draws an item's choices from `CommerceEndpoints.ItemOptions`: an `ItemOpt
 `ShownOptionChoice`s, read with `DecodeItemOptionsAnswer`, and a `ShownChosenAmount`. A variant whose amount is the
 buyer's carries a `ChosenAmount` (`DefaultChosenAmount`, `Check` → `*ChosenAmountError`); what a buyer typed is read with
 `ParseBuyerAmount`, which refuses rather than rounds. The order keeps each line's picks as `OrderLineOption`s of
-`OrderLineChoice`s on `ShopOrderLine.Options`. For checkout extras, D2's description offers items at checkout
-(`AttributeLineOffer`) and its validate request names the order it is for. `nildatest.OptionsShop` is the shop in memory;
+`OrderLineChoice`s on `ShopOrderLine.Options`; a choice may be picked several times up to its `MaxQty`, each unit
+counted and priced. For checkout extras, D2's description offers items at checkout (`AttributeLineOffer`, with
+`PresetsPercent` computed by `ChosenAmount.Percent`) and its validate request names the order it is for, the delivery
+chosen (`AttributeDelivery`), each item's lines bought with choices (`AttributeChosenLine`) and the offer an item came
+from (`OfferedBy`). `nildatest.OptionsShop` is the shop in memory;
 `nildatest.OptionsConformance` holds a shop's provider to the contract.
 
 ### Subscriptions sold and renewed by the shop (`shop.subscriptions/v1`, experimental)

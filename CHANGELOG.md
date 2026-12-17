@@ -35,8 +35,17 @@ Added:
 - Door D2 for checkout extras: `AttributeDescription.Lines` (`AttributeLineOffer`, at most `MaxAttributeLines`): items
   the shop offers at checkout for a plugin; `AttributeValidateRequest.OrderID`: the id the order will have, for a hold
   (a delivery slot) a plugin keeps until the order is paid or called off.
-- nildatest: `OptionsShop` (the shop's side in memory: `AddProduct`, `AddGiftCard`, `SetChosenAmount`, `PriceLine`,
-  `Events`) and `OptionsConformance`, the cases a shop's provider is held to (`OptionsShopUnderTest`).
+- After the review by the options and checkout-extras plugins (round 2): a choice may be picked several times
+  (`OptionChoice.MaxQty`, `MaxOptionChoiceQty`; a group's min and max count units; `PickedChoice.Qty`,
+  `OrderLineChoice.Qty`), a text group holds up to 2000 characters (`OptionGroup.Long` draws it as a textarea),
+  `OptionsGetAnswer.PricesIncludeTax`, `OrderLineOption.Plugin`; for D2, `AttributeLineOffer.PresetsPercent`
+  (`MaxAttributeLinePresets`) with `ChosenAmount.Percent`, `AttributeValidateRequest.Delivery` (`AttributeDelivery`,
+  `DeliveryShipping`, `DeliveryLocal`, `DeliveryPickup`, `DeliveryNone`), `AttributeBasketLine.Chosen`
+  (`AttributeChosenLine`) and `.OfferedBy`; `ShopOrderLine.OfferedBy`, `ShopEventLine.OfferedBy`;
+  `CatalogVariant.Unlisted`.
+- nildatest: `OptionsShop` (the shop's side in memory: `AddProduct`, `AddGiftCard`, `SetChosenAmount`,
+  `SetPricesIncludeTax`, `PriceLine`, `Events`) and `OptionsConformance`, the cases a shop's provider is held to
+  (`OptionsShopUnderTest`), quantities and the wind-down's `groups: []` included.
 
 Core: `CommerceEndpoints.ItemOptions` is ahead of Core (`aheadOfCore`); the contract file is relayed once Core builds
 against this version.

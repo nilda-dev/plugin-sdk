@@ -159,7 +159,8 @@ func TestPickPricesWhatWasChosenAndNothingElse(t *testing.T) {
 		{"not a choice", map[string]json.RawMessage{"pizza.crust": raw("stuffed")}, "pizza.crust", OptionPickNotChoice},
 		{"too many", map[string]json.RawMessage{"pizza.crust": raw("thin"), "pizza.toppings": raw([]string{"cheese", "olives", "basil", "ham"})}, "pizza.toppings", OptionPickTooMany},
 		{"two of a one-of", map[string]json.RawMessage{"pizza.crust": raw([]string{"thin", "thick"})}, "pizza.crust", OptionPickTooMany},
-		{"one value twice", map[string]json.RawMessage{"pizza.crust": raw("thin"), "pizza.toppings": raw([]string{"cheese", "cheese"})}, "pizza.toppings", OptionPickType},
+		// A value sent twice is two units; cheese takes one (its max_qty is 0, read as 1).
+		{"one value twice past its max_qty", map[string]json.RawMessage{"pizza.crust": raw("thin"), "pizza.toppings": raw([]string{"cheese", "cheese"})}, "pizza.toppings", OptionPickTooMany},
 		{"a number", map[string]json.RawMessage{"pizza.crust": raw(5)}, "pizza.crust", OptionPickType},
 		{"a price smuggled in", map[string]json.RawMessage{"pizza.crust": raw(map[string]any{"value": "thick", "price_minor": 0})}, "pizza.crust", OptionPickType},
 	}
@@ -238,7 +239,7 @@ func TestBasketChoicesAreBounded(t *testing.T) {
 	for name, c := range map[string]BasketChoices{
 		"no plugin":        {Options: map[string]json.RawMessage{"crust": raw("thin")}},
 		"not json":         {Options: map[string]json.RawMessage{"pizza.crust": json.RawMessage("thin")}},
-		"too large":        {Options: map[string]json.RawMessage{"pizza.crust": raw(strings.Repeat("x", 5000))}},
+		"too large":        {Options: map[string]json.RawMessage{"pizza.crust": raw(strings.Repeat("x", 12000))}},
 		"negative amount":  {AmountMinor: &neg},
 		"upper-case group": {Options: map[string]json.RawMessage{"pizza.Crust": raw("thin")}},
 	} {
@@ -451,5 +452,130 @@ func TestTheShopKeepsTheOptionsDoor(t *testing.T) {
 	held := siblingSource(t, "commerce", "productoptions_test.go")
 	if !strings.Contains(held, "nildatest.OptionsConformance(") {
 		t.Error("the shop's productoptions_test.go no longer runs nildatest.OptionsConformance on its provider")
+	}
+}
+
+// A CHOICE PICKED TWICE IS TWO UNITS (round 2, P07): each unit counts toward the group's min and max and adds its price;
+// past the choice's max_qty it is refused; two units are another line than one, and the kept choices pick the same again.
+func TestAChoicePickedTwiceIsTwoUnits(t *testing.T) {
+	g := ProductOptionGroup{Plugin: "menu", OptionGroup: OptionGroup{Key: "extras", Kind: OptionKindChoice,
+		Label: map[string]string{"en": "Extras"}, Min: 2, Max: 3,
+		Choices: []OptionChoice{{Value: "egg", Label: map[string]string{"en": "Egg"}, PriceMinor: 120, MaxQty: 2},
+			{Value: "ham", Label: map[string]string{"en": "Ham"}, PriceMinor: 300}}}}
+	if err := g.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	po := ProductOptions{g}
+	pick := func(raw string) (PickedOptions, error) {
+		return po.Pick("X", map[string]json.RawMessage{"menu.extras": json.RawMessage(raw)})
+	}
+	two, err := pick(`["egg","ham","egg"]`)
+	if err != nil || two.UnitMinor != 2*120+300 || two.Groups[0].Choices[0].Qty != 2 || two.Groups[0].Choices[1].Qty != 1 {
+		t.Fatalf("two eggs and ham: %+v %v", two, err)
+	}
+	one, err := pick(`["egg","ham"]`)
+	if err != nil || one.Key() == two.Key() {
+		t.Errorf("one egg and two eggs share a key: %v", err)
+	}
+	same, _ := pick(`["ham","egg","egg"]`)
+	if same.Key() != two.Key() {
+		t.Error("the same units sent in another order made another key")
+	}
+	again, err := po.Pick("X", two.Choices())
+	if err != nil || again.Key() != two.Key() || again.UnitMinor != two.UnitMinor {
+		t.Errorf("the kept choices do not pick the same again: %+v %v", again, err)
+	}
+	for raw, code := range map[string]string{`["egg","egg","egg"]`: OptionPickTooMany, `["egg","egg","ham","ham"]`: OptionPickTooMany,
+		`["ham"]`: OptionPickTooFew, `["ham","ham"]`: OptionPickTooMany} {
+		var pe *OptionPickError
+		if _, err := pick(raw); !errors.As(err, &pe) || pe.Code != code {
+			t.Errorf("%s: %v, want %s", raw, err, code)
+		}
+	}
+	// The group's bounds count units: max past the units its choices hold, or a max_qty past ten, is refused.
+	bad := g.OptionGroup
+	bad.Max = 4
+	if bad.Validate() == nil {
+		t.Error("a max of 4 units over choices holding 3 was let through")
+	}
+	bad = g.OptionGroup
+	bad.Choices = []OptionChoice{{Value: "egg", Label: map[string]string{"en": "Egg"}, MaxQty: MaxOptionChoiceQty + 1}}
+	bad.Min, bad.Max = 0, 1
+	if bad.Validate() == nil {
+		t.Error("a max_qty past the bound was let through")
+	}
+	bad = g.OptionGroup
+	bad.Long = true
+	if bad.Validate() == nil {
+		t.Error("long on a choice group was let through")
+	}
+	note := OptionGroup{Key: "note", Kind: OptionKindText, Label: map[string]string{"en": "Gift message"}, Max: 1,
+		MaxLength: MaxOptionText, Long: true}
+	if err := note.Validate(); err != nil {
+		t.Errorf("a long text of %d characters: %v", MaxOptionText, err)
+	}
+}
+
+// A TIP'S PERCENTAGE PRESET IS ONE RULE (round 2, P10): pct of the goods, half-up to the minor unit, then half-up to the
+// nearest step; outside the item's bounds it is not drawn.
+func TestAPercentPresetIsRoundedOneWay(t *testing.T) {
+	a := ChosenAmount{On: true, MinMinor: 100, MaxMinor: 10_000, StepMinor: 1}
+	for _, c := range []struct {
+		base int64
+		pct  int
+		want int64
+		ok   bool
+	}{{2345, 10, 235, true}, {2344, 10, 234, true}, {1999, 5, 100, true}, {1000, 5, 50, false}, {200_000, 10, 20_000, false}} {
+		got, ok := a.Percent(c.base, c.pct)
+		if got != c.want || ok != c.ok {
+			t.Errorf("%d%% of %d: %d %v, want %d %v", c.pct, c.base, got, ok, c.want, c.ok)
+		}
+	}
+	a.StepMinor = 50
+	if got, ok := a.Percent(2345, 10); got != 250 || !ok { // 234.5 → 235 → 250 (nearest 0.50)
+		t.Errorf("10%% of 23.45 in steps of 0.50: %d %v, want 250", got, ok)
+	}
+	if got, ok := a.Percent(2240, 10); got != 200 || !ok { // 224 → 200 (nearer than 250)
+		t.Errorf("10%% of 22.40 in steps of 0.50: %d %v, want 200", got, ok)
+	}
+	if _, ok := a.Percent(0, 10); ok {
+		t.Error("a percent of nothing was drawn")
+	}
+	desc := AttributeDescription{Lines: []AttributeLineOffer{{Key: "tip", SKU: "TIP", Label: map[string]string{"en": "Tip"},
+		PresetsPercent: []int{5, 10, 15}}}}
+	if err := desc.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range [][]int{{10, 5}, {0}, {101}, {5, 10, 15, 20}} {
+		desc.Lines[0].PresetsPercent = p
+		if desc.Validate() == nil {
+			t.Errorf("presets %v were let through", p)
+		}
+	}
+}
+
+// WHAT A VALIDATING PLUGIN READS OF THE BASKET (round 2): the chosen delivery, an item's chosen lines with the asked
+// plugin's picks, and the offer a line came from — each held to its bounds.
+func TestAValidateRequestCarriesDeliveryChosenLinesAndOffers(t *testing.T) {
+	req := AttributeValidateRequest{Currency: "EUR", Values: []AttributeValue{}, OrderID: "o-1",
+		Delivery: &AttributeDelivery{Kind: DeliveryPickup, LocationID: "loc-1", Postcode: "1010"},
+		Lines: []AttributeBasketLine{{ID: "PIZZA", SKU: "PIZZA", Quantity: 3, Chosen: []AttributeChosenLine{{LineID: "l-1", Quantity: 2}}},
+			{ID: "TIP", SKU: "TIP", Quantity: 1, OfferedBy: "extras.tip"}}}
+	if err := req.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for name, mutate := range map[string]func(r *AttributeValidateRequest){
+		"an unknown delivery kind":      func(r *AttributeValidateRequest) { r.Delivery = &AttributeDelivery{Kind: "drone"} },
+		"chosen lines past the units":   func(r *AttributeValidateRequest) { r.Lines[0].Chosen[0].Quantity = 4 },
+		"a chosen line without its id":  func(r *AttributeValidateRequest) { r.Lines[0].Chosen[0].LineID = "" },
+		"an offer that is no offer key": func(r *AttributeValidateRequest) { r.Lines[1].OfferedBy = "tip" },
+	} {
+		bad := req
+		bad.Lines = []AttributeBasketLine{req.Lines[0], req.Lines[1]}
+		bad.Lines[0].Chosen = []AttributeChosenLine{req.Lines[0].Chosen[0]}
+		mutate(&bad)
+		if bad.Validate() == nil {
+			t.Errorf("%s was let through", name)
+		}
 	}
 }

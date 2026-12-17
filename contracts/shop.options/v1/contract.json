@@ -74,6 +74,9 @@
                       },
                       "default": {
                         "type": "boolean"
+                      },
+                      "max_qty": {
+                        "type": "integer"
                       }
                     },
                     "required": [
@@ -91,6 +94,9 @@
                 },
                 "max_length": {
                   "type": "integer"
+                },
+                "long": {
+                  "type": "boolean"
                 },
                 "skus": {
                   "type": [
@@ -229,6 +235,9 @@
           "currency": {
             "type": "string"
           },
+          "prices_include_tax": {
+            "type": "boolean"
+          },
           "groups": {
             "type": [
               "null",
@@ -283,6 +292,9 @@
                       },
                       "default": {
                         "type": "boolean"
+                      },
+                      "max_qty": {
+                        "type": "integer"
                       }
                     },
                     "required": [
@@ -300,6 +312,9 @@
                 },
                 "max_length": {
                   "type": "integer"
+                },
+                "long": {
+                  "type": "boolean"
                 },
                 "skus": {
                   "type": [
@@ -326,6 +341,7 @@
         },
         "required": [
           "found",
+          "prices_include_tax",
           "groups"
         ]
       }

@@ -110,6 +110,9 @@
                           "group": {
                             "type": "string"
                           },
+                          "plugin": {
+                            "type": "string"
+                          },
                           "label": {
                             "type": "string"
                           },
@@ -132,12 +135,16 @@
                                 },
                                 "price_minor": {
                                   "type": "integer"
+                                },
+                                "qty": {
+                                  "type": "integer"
                                 }
                               },
                               "required": [
                                 "value",
                                 "label",
-                                "price_minor"
+                                "price_minor",
+                                "qty"
                               ]
                             }
                           },
@@ -150,6 +157,7 @@
                         },
                         "required": [
                           "group",
+                          "plugin",
                           "label",
                           "kind",
                           "price_minor"
@@ -158,6 +166,9 @@
                     },
                     "chosen_amount": {
                       "type": "boolean"
+                    },
+                    "offered_by": {
+                      "type": "string"
                     }
                   },
                   "required": [

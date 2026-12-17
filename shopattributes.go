@@ -235,7 +235,15 @@ type AttributeLineOffer struct {
 	SKU   string            `json:"sku"`
 	Label map[string]string `json:"label"`
 	Help  map[string]string `json:"help,omitempty"`
+	// PresetsPercent are buttons for an item whose amount the buyer chooses (a tip): at most MaxAttributeLinePresets
+	// percentages, 1 to 100, rising. The SHOP computes each from its own goods figure — the basket's goods as the buyer
+	// sees them, after discounts, without delivery and without the lines the checkout offered — with
+	// ChosenAmount.Percent, and draws none that falls outside the item's bounds; the amount box stays (v0.89.0).
+	PresetsPercent []int `json:"presets_percent,omitempty"`
 }
+
+// MaxAttributeLinePresets is how many percentage presets one checkout line draws.
+const MaxAttributeLinePresets = 3
 
 // MaxAttributeLines is how many items one plugin's checkout offers.
 const MaxAttributeLines = 5
@@ -253,11 +261,44 @@ type AttributeValue struct {
 	Value json.RawMessage `json:"value"`
 }
 
-// AttributeBasketLine is one line of the basket an order is placed from.
+// AttributeBasketLine is one item of the basket an order is placed from: one entry per SKU (ID is the SKU, as a line
+// field is kept by it), Quantity all its units.
 type AttributeBasketLine struct {
 	ID       string `json:"id"`
 	SKU      string `json:"sku"`
 	Quantity int64  `json:"quantity"`
+	// Chosen are the item's units bought WITH CHOICES (shop.options/v1), each its own basket line: its id, how many, and
+	// the option groups picked on it that the ASKED plugin wrote (another plugin's picks are not its business). The
+	// units no entry names are the item's plain line (v0.89.0).
+	Chosen []AttributeChosenLine `json:"chosen,omitempty"`
+	// OfferedBy names the checkout offer that added the item, <plugin>.<key> (AttributeLineOffer), "" for one the buyer
+	// added: a slot plugin does not count a tip toward an item capacity (v0.89.0).
+	OfferedBy string `json:"offered_by,omitempty"`
+}
+
+// AttributeChosenLine is one basket line of an item bought with choices.
+type AttributeChosenLine struct {
+	LineID   string         `json:"line_id"`
+	Quantity int64          `json:"quantity"`
+	Options  []PickedOption `json:"options,omitempty"`
+}
+
+// The kinds of delivery a checkout chose (AttributeDelivery.Kind).
+const (
+	DeliveryShipping = "shipping"       // a carrier or a flat rate to the address
+	DeliveryLocal    = "local_delivery" // the shop's own delivery to the address
+	DeliveryPickup   = "pickup"         // the buyer collects at a place of the shop
+	DeliveryNone     = "none"           // nothing ships (downloads, services)
+)
+
+// AttributeDelivery is the delivery the checkout chose, for a plugin whose answer depends on it (a slot per zone and
+// method): the shop's own ids, as its shipping and pickup screens name them (v0.89.0).
+type AttributeDelivery struct {
+	Kind       string `json:"kind"`
+	MethodID   string `json:"method_id,omitempty"`
+	ZoneID     string `json:"zone_id,omitempty"`
+	LocationID string `json:"location_id,omitempty"` // the pickup place
+	Postcode   string `json:"postcode,omitempty"`
 }
 
 // AttributeValidateRequest asks the plugin whether its values let this order be placed. Values are the plugin's own
@@ -269,6 +310,8 @@ type AttributeValidateRequest struct {
 	Locale   string                `json:"locale,omitempty"` // the buyer's language, for the messages
 	Lines    []AttributeBasketLine `json:"lines"`
 	Values   []AttributeValue      `json:"values"`
+	// Delivery is the delivery the checkout chose, nil when none is chosen yet (v0.89.0).
+	Delivery *AttributeDelivery `json:"delivery,omitempty"`
 	// OrderID is the id the order WILL have if it is placed (v0.89.0): a plugin that holds something for the order — a
 	// delivery slot's place — holds it under this id when it answers, confirms it on ecommerce.order.paid, gives it back
 	// on ecommerce.order.cancelled, and gives back a hold whose order never appeared (shop.orders/v1 order.get answers
@@ -391,6 +434,8 @@ var (
 	attributeKeyRe  = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
 	attributeDaysRe = regexp.MustCompile(`^P([0-9]{1,4})D$`)
 	attributePhone  = regexp.MustCompile(`^\+?[0-9 ()./-]+$`)
+	// offeredByRe names a checkout offer: <plugin key>.<line key>.
+	offeredByRe = regexp.MustCompile(`^[a-z0-9_]{1,64}\.[a-z][a-z0-9_]{0,39}$`)
 )
 
 // AttributeValueError is a value its declaration refuses: which field, and a code (AttributeRequired …) the shop says in
@@ -440,6 +485,14 @@ func (d AttributeDescription) Validate() error {
 		}
 		if err := attributeWords("label", l.Label, MaxAttributeLabel, true); err != nil {
 			return fmt.Errorf("nilda: checkout line %s: %w", l.Key, err)
+		}
+		if len(l.PresetsPercent) > MaxAttributeLinePresets {
+			return fmt.Errorf("nilda: checkout line %s: at most %d percentage presets", l.Key, MaxAttributeLinePresets)
+		}
+		for i, pct := range l.PresetsPercent {
+			if pct < 1 || pct > 100 || (i > 0 && pct <= l.PresetsPercent[i-1]) {
+				return fmt.Errorf("nilda: checkout line %s: presets_percent are 1 to 100, rising", l.Key)
+			}
 		}
 		if err := attributeWords("help", l.Help, MaxAttributeHelp, false); err != nil {
 			return fmt.Errorf("nilda: checkout line %s: %w", l.Key, err)
@@ -819,6 +872,35 @@ func (r AttributeValidateRequest) Validate() error {
 		}
 		if l.Quantity <= 0 {
 			return fmt.Errorf("nilda: line %s has quantity %d", l.ID, l.Quantity)
+		}
+		if l.OfferedBy != "" && !offeredByRe.MatchString(l.OfferedBy) {
+			return fmt.Errorf("nilda: line %s: offered_by is <plugin>.<key>, got %q", l.ID, l.OfferedBy)
+		}
+		if len(l.Chosen) > MaxAttributeValues {
+			return fmt.Errorf("nilda: line %s names at most %d chosen lines", l.ID, MaxAttributeValues)
+		}
+		var chosen int64
+		for _, c := range l.Chosen {
+			if err := attributeText("a chosen line's id", c.LineID, maxAttributeID, true); err != nil {
+				return err
+			}
+			if c.Quantity <= 0 || len(c.Options) > MaxOptionGroups {
+				return fmt.Errorf("nilda: chosen line %s has quantity %d and %d groups", c.LineID, c.Quantity, len(c.Options))
+			}
+			chosen += c.Quantity
+		}
+		if chosen > l.Quantity {
+			return fmt.Errorf("nilda: line %s: its chosen lines hold %d of its %d units", l.ID, chosen, l.Quantity)
+		}
+	}
+	if d := r.Delivery; d != nil {
+		if !slices.Contains([]string{DeliveryShipping, DeliveryLocal, DeliveryPickup, DeliveryNone}, d.Kind) {
+			return fmt.Errorf("nilda: delivery kind %q is not shipping, local_delivery, pickup or none", d.Kind)
+		}
+		for _, f := range [][2]string{{"method_id", d.MethodID}, {"zone_id", d.ZoneID}, {"location_id", d.LocationID}, {"postcode", d.Postcode}} {
+			if err := attributeText("the delivery's "+f[0], f[1], maxAttributeID, false); err != nil {
+				return err
+			}
 		}
 	}
 	return validValues(r.Values)

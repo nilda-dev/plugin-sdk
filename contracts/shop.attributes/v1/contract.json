@@ -159,6 +159,15 @@
                   "additionalProperties": {
                     "type": "string"
                   }
+                },
+                "presets_percent": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "integer"
+                  }
                 }
               },
               "required": [
@@ -214,6 +223,97 @@
                 },
                 "quantity": {
                   "type": "integer"
+                },
+                "chosen": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "line_id": {
+                        "type": "string"
+                      },
+                      "quantity": {
+                        "type": "integer"
+                      },
+                      "options": {
+                        "type": [
+                          "null",
+                          "array"
+                        ],
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "group": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string"
+                              }
+                            },
+                            "choices": {
+                              "type": [
+                                "null",
+                                "array"
+                              ],
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "value": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "price_minor": {
+                                    "type": "integer"
+                                  },
+                                  "qty": {
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "label",
+                                  "price_minor",
+                                  "qty"
+                                ]
+                              }
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "price_minor": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "group",
+                            "kind",
+                            "label",
+                            "price_minor"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "line_id",
+                      "quantity"
+                    ]
+                  }
+                },
+                "offered_by": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -250,6 +350,32 @@
                 "value"
               ]
             }
+          },
+          "delivery": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "method_id": {
+                "type": "string"
+              },
+              "zone_id": {
+                "type": "string"
+              },
+              "location_id": {
+                "type": "string"
+              },
+              "postcode": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ]
           },
           "order_id": {
             "type": "string"

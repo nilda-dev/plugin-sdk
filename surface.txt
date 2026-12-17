@@ -236,6 +236,10 @@ const DeliverableKey
 const DeliverableLink
 const DeliverablesDescribe
 const DeliverablesOrderItems
+const DeliveryLocal
+const DeliveryNone
+const DeliveryPickup
+const DeliveryShipping
 const DisputeChargeback
 const DisputeClosed
 const DisputeInquiry
@@ -446,6 +450,7 @@ const MaxAttributeFields
 const MaxAttributeHelp
 const MaxAttributeLabel
 const MaxAttributeLanguages
+const MaxAttributeLinePresets
 const MaxAttributeLines
 const MaxAttributeMessage
 const MaxAttributeSKUs
@@ -586,6 +591,7 @@ const MaxMediaUseNameBytes
 const MaxObligationKind
 const MaxObligationText
 const MaxObligations
+const MaxOptionChoiceQty
 const MaxOptionChoices
 const MaxOptionGroups
 const MaxOptionHelp
@@ -1156,11 +1162,21 @@ field AdminReportResult.Status *ReportStatus json:status
 field AdminReportResult.Summary map[string]any json:summary
 field Agent.Operator string json:operator
 field Agent.Tier AgentTier json:tier
+field AttributeBasketLine.Chosen []AttributeChosenLine json:chosen
 field AttributeBasketLine.ID string json:id
+field AttributeBasketLine.OfferedBy string json:offered_by
 field AttributeBasketLine.Quantity int64 json:quantity
 field AttributeBasketLine.SKU string json:sku
 field AttributeChoice.Label map[string]string json:label
 field AttributeChoice.Value string json:value
+field AttributeChosenLine.LineID string json:line_id
+field AttributeChosenLine.Options []PickedOption json:options
+field AttributeChosenLine.Quantity int64 json:quantity
+field AttributeDelivery.Kind string json:kind
+field AttributeDelivery.LocationID string json:location_id
+field AttributeDelivery.MethodID string json:method_id
+field AttributeDelivery.Postcode string json:postcode
+field AttributeDelivery.ZoneID string json:zone_id
 field AttributeDescription.AddressSuggestions bool json:address_suggestions
 field AttributeDescription.Fields []AttributeField json:fields
 field AttributeDescription.Lines []AttributeLineOffer json:lines
@@ -1190,6 +1206,7 @@ field AttributeFieldsAnswer.Provider string
 field AttributeLineOffer.Help map[string]string json:help
 field AttributeLineOffer.Key string json:key
 field AttributeLineOffer.Label map[string]string json:label
+field AttributeLineOffer.PresetsPercent []int json:presets_percent
 field AttributeLineOffer.SKU string json:sku
 field AttributeSetRequest.Field string json:field
 field AttributeSetRequest.Target AttributeTarget json:target
@@ -1201,6 +1218,7 @@ field AttributeValidateAnswer.Errors []AttributeError json:errors
 field AttributeValidateRequest.Country string json:country
 field AttributeValidateRequest.Currency string json:currency
 field AttributeValidateRequest.Customer string json:customer
+field AttributeValidateRequest.Delivery *AttributeDelivery json:delivery
 field AttributeValidateRequest.Lines []AttributeBasketLine json:lines
 field AttributeValidateRequest.Locale string json:locale
 field AttributeValidateRequest.OrderID string json:order_id
@@ -1359,6 +1377,7 @@ field CatalogVariant.ShownPriorPriceMinor *int64 json:shown_prior_price_minor
 field CatalogVariant.ShownSalePriceMinor *int64 json:shown_sale_price_minor
 field CatalogVariant.Title string json:title
 field CatalogVariant.UnitPricing *CatalogUnitPricing json:unit_pricing
+field CatalogVariant.Unlisted bool json:unlisted
 field CatalogVariant.WeightGrams *int64 json:weight_grams
 field ChosenAmount.Label map[string]string json:label
 field ChosenAmount.MaxMinor int64 json:max_minor
@@ -1971,6 +1990,7 @@ field ObligationsRequest.For string json:for
 field ObligationsRequest.Locale string json:locale
 field OptionChoice.Default bool json:default
 field OptionChoice.Label map[string]string json:label
+field OptionChoice.MaxQty int json:max_qty
 field OptionChoice.PriceMinor int64 json:price_minor
 field OptionChoice.Value string json:value
 field OptionGroup.Choices []OptionChoice json:choices
@@ -1978,6 +1998,7 @@ field OptionGroup.Help map[string]string json:help
 field OptionGroup.Key string json:key
 field OptionGroup.Kind string json:kind
 field OptionGroup.Label map[string]string json:label
+field OptionGroup.Long bool json:long
 field OptionGroup.Max int json:max
 field OptionGroup.MaxLength int json:max_length
 field OptionGroup.Min int json:min
@@ -1989,6 +2010,7 @@ field OptionPickError.Group string
 field OptionsGetAnswer.Currency string json:currency
 field OptionsGetAnswer.Found bool json:found
 field OptionsGetAnswer.Groups []OptionGroup json:groups
+field OptionsGetAnswer.PricesIncludeTax bool json:prices_include_tax
 field OptionsGetAnswer.ProductSKU string json:product_sku
 field OptionsGetAnswer.RecordID string json:record_id
 field OptionsGetRequest.SKU string json:sku
@@ -2000,11 +2022,13 @@ field OptionsWriteAnswer.ProductSKU string json:product_sku
 field OptionsWriteAnswer.Refused string json:refused
 field OrderLineChoice.Label string json:label
 field OrderLineChoice.PriceMinor int64 json:price_minor
+field OrderLineChoice.Qty int json:qty
 field OrderLineChoice.Value string json:value
 field OrderLineOption.Choices []OrderLineChoice json:choices
 field OrderLineOption.Group string json:group
 field OrderLineOption.Kind string json:kind
 field OrderLineOption.Label string json:label
+field OrderLineOption.Plugin string json:plugin
 field OrderLineOption.PriceMinor int64 json:price_minor
 field OrderLineOption.Text string json:text
 field PageForm.AlwaysAsk bool json:always_ask
@@ -2331,6 +2355,7 @@ field PickGroupBy.ContentColumn string json:content_column
 field PickGroupBy.Taxonomy string json:taxonomy
 field PickedChoice.Label map[string]string json:label
 field PickedChoice.PriceMinor int64 json:price_minor
+field PickedChoice.Qty int json:qty
 field PickedChoice.Value string json:value
 field PickedOption.Choices []PickedChoice json:choices
 field PickedOption.Group string json:group
@@ -2605,6 +2630,7 @@ field ShipAddress.PostalCode string json:postal_code
 field ShipAddress.Region string json:region
 field ShopEventLine.LineID string json:line_id
 field ShopEventLine.NetMinor int64 json:net_minor
+field ShopEventLine.OfferedBy string json:offered_by
 field ShopEventLine.ProductSKU string json:product_sku
 field ShopEventLine.Quantity int64 json:quantity
 field ShopEventLine.QuantityCancelled int64 json:quantity_cancelled
@@ -2908,6 +2934,7 @@ field ShopOrderEvent.Type string json:type
 field ShopOrderLine.ChosenAmount bool json:chosen_amount
 field ShopOrderLine.LineID string json:line_id
 field ShopOrderLine.OfferID string json:offer_id
+field ShopOrderLine.OfferedBy string json:offered_by
 field ShopOrderLine.Options []OrderLineOption json:options
 field ShopOrderLine.ProductSKU string json:product_sku
 field ShopOrderLine.Quantity int64 json:quantity
@@ -3771,6 +3798,7 @@ method (CatalogProductRequest) Validate() (error)
 method (CatalogProductResult) Validate() (error)
 method (CatalogVariant) Validate() (error)
 method (ChosenAmount) Check(int64) (error)
+method (ChosenAmount) Percent(int64, int) (int64, bool)
 method (ChosenAmount) Validate() (error)
 method (ChosenServicePoint) Validate() (error)
 method (ClientAction) GoString() (string)
@@ -3981,6 +4009,8 @@ type AgentTier
 type AssetProvider
 type AttributeBasketLine
 type AttributeChoice
+type AttributeChosenLine
+type AttributeDelivery
 type AttributeDescription
 type AttributeError
 type AttributeField

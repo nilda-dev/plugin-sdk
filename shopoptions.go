@@ -61,22 +61,24 @@ const (
 
 // The contract's bounds.
 const (
-	MaxOptionGroups   = 20  // groups one plugin puts on one product
-	MaxOptionChoices  = 50  // choices of one group
-	MaxOptionText     = 255 // characters a text group holds
-	MaxOptionSKUs     = 100 // variants a group is limited to
-	MaxOptionLabel    = 100 // characters of a label
-	MaxOptionHelp     = 300 // characters of a help text
-	MaxOptionProblem  = 300 // characters of a refusal's problem, for the plugin's log
-	maxOptionKey      = 40
-	maxOptionValue    = 40
-	maxOptionProducts = 64 // bytes of a SKU here, as a product's
+	MaxOptionGroups  = 20   // groups one plugin puts on one product
+	MaxOptionChoices = 50   // choices of one group
+	MaxOptionText    = 2000 // characters a text group holds (a gift message; Long draws it as a textarea)
+	// MaxOptionChoiceQty is the most units of one choice a buyer may pick ("double cheese" is 2) (OptionChoice.MaxQty).
+	MaxOptionChoiceQty = 10
+	MaxOptionSKUs      = 100 // variants a group is limited to
+	MaxOptionLabel     = 100 // characters of a label
+	MaxOptionHelp      = 300 // characters of a help text
+	MaxOptionProblem   = 300 // characters of a refusal's problem, for the plugin's log
+	maxOptionKey       = 40
+	maxOptionValue     = 40
+	maxOptionProducts  = 64 // bytes of a SKU here, as a product's
 	// MaxOptionPriceMinor bounds one choice's price, in minor units whatever the currency (1,000,000.00 in a two-decimal
 	// one): a price past it is a typing error, never a modifier.
 	MaxOptionPriceMinor = 1_000_000_00
 	// MaxBasketChoiceEntries bounds what one line's choices name.
 	MaxBasketChoiceEntries = 60
-	maxBasketChoiceBytes   = 4096 // one group's chosen value, as JSON
+	maxBasketChoiceBytes   = 10240 // one group's chosen value, as JSON (a 2000-character text in any script)
 )
 
 var (
@@ -96,7 +98,13 @@ type OptionChoice struct {
 	PriceMinor int64 `json:"price_minor"`
 	// Default: drawn ticked. A widget sends what it drew as ticked; the shop never assumes a default the request left out.
 	Default bool `json:"default,omitempty"`
+	// MaxQty is how many units of this choice one line may take, 1 to MaxOptionChoiceQty; 0 is 1. Two "extra cheese" are
+	// the value sent twice; each unit counts toward the group's min and max and adds its price (v0.89.0).
+	MaxQty int `json:"max_qty,omitempty"`
 }
+
+// maxQty is the choice's MaxQty, 0 read as 1.
+func (c OptionChoice) maxQty() int { return max(c.MaxQty, 1) }
 
 // OptionGroup is one group of options on a product, as a plugin writes it.
 type OptionGroup struct {
@@ -106,8 +114,9 @@ type OptionGroup struct {
 	Kind  string            `json:"kind"`
 	Label map[string]string `json:"label"`
 	Help  map[string]string `json:"help,omitempty"`
-	// Min and Max bound a choice group's distinct picks: 0 ≤ Min ≤ Max ≤ len(Choices), Max ≥ 1. Max 1 is one-of (a
-	// radio); Min ≥ 1 makes the group required. A text group: Min 0 (optional) or 1 (required), Max 1.
+	// Min and Max bound a choice group's picked UNITS (a choice picked twice counts two): 0 ≤ Min ≤ Max ≤ the sum of its
+	// choices' MaxQty, Max ≥ 1. Max 1 is one-of (a radio); Min ≥ 1 makes the group required. A text group: Min 0
+	// (optional) or 1 (required), Max 1.
 	Min int `json:"min"`
 	Max int `json:"max"`
 	// Choices are a choice group's, 1 to MaxOptionChoices.
@@ -117,6 +126,8 @@ type OptionGroup struct {
 	// MinLength and MaxLength bound a text group's characters: 0 ≤ MinLength ≤ MaxLength ≤ MaxOptionText, MaxLength ≥ 1.
 	MinLength int `json:"min_length,omitempty"`
 	MaxLength int `json:"max_length,omitempty"`
+	// Long draws a text group as several lines (a gift message); the words are still one plain text without line breaks.
+	Long bool `json:"long,omitempty"`
 	// SKUs limits the group to these variants of the product; empty is every variant.
 	SKUs []string `json:"skus,omitempty"`
 }
@@ -139,11 +150,18 @@ func (g OptionGroup) Validate() error {
 		if len(g.Choices) == 0 || len(g.Choices) > MaxOptionChoices {
 			return wrap(fmt.Errorf("a choice group lists 1 to %d choices", MaxOptionChoices))
 		}
-		if g.Max < 1 || g.Min < 0 || g.Min > g.Max || g.Max > len(g.Choices) {
-			return wrap(fmt.Errorf("min and max are 0 ≤ min ≤ max ≤ %d choices, max at least 1; got %d and %d", len(g.Choices), g.Min, g.Max))
+		units := 0
+		for _, c := range g.Choices {
+			if c.MaxQty < 0 || c.MaxQty > MaxOptionChoiceQty {
+				return wrap(fmt.Errorf("a choice's max_qty is 1 to %d (0 is 1); got %d for %q", MaxOptionChoiceQty, c.MaxQty, c.Value))
+			}
+			units += c.maxQty()
 		}
-		if g.PriceMinor != 0 || g.MinLength != 0 || g.MaxLength != 0 {
-			return wrap(errors.New("price_minor, min_length and max_length are a text group's; a choice group prices its choices"))
+		if g.Max < 1 || g.Min < 0 || g.Min > g.Max || g.Max > units {
+			return wrap(fmt.Errorf("min and max are 0 ≤ min ≤ max ≤ %d units, max at least 1; got %d and %d", units, g.Min, g.Max))
+		}
+		if g.PriceMinor != 0 || g.MinLength != 0 || g.MaxLength != 0 || g.Long {
+			return wrap(errors.New("price_minor, min_length, max_length and long are a text group's; a choice group prices its choices"))
 		}
 		seen, defaults := map[string]bool{}, 0
 		for _, c := range g.Choices {
@@ -255,9 +273,12 @@ type OptionsGetRequest struct {
 type OptionsGetAnswer struct {
 	Found bool `json:"found"`
 	// ProductSKU is the product's own SKU; Currency the shop's.
-	ProductSKU string        `json:"product_sku,omitempty"`
-	Currency   string        `json:"currency,omitempty"`
-	Groups     []OptionGroup `json:"groups"`
+	ProductSKU string `json:"product_sku,omitempty"`
+	Currency   string `json:"currency,omitempty"`
+	// PricesIncludeTax says how the shop's prices — and so the choices' prices a plugin writes — are entered: with VAT
+	// in them (the EU default) or without. Answered whenever Found, groups or not (v0.89.0).
+	PricesIncludeTax bool          `json:"prices_include_tax"`
+	Groups           []OptionGroup `json:"groups"`
 	// RecordID is the write that set the groups as they stand, "" when the caller never set any.
 	RecordID string `json:"record_id,omitempty"`
 }
@@ -381,12 +402,12 @@ type ProductOptions []ProductOptionGroup
 const (
 	OptionPickRequired  = "required"     // a required group (min ≥ 1) has no pick
 	OptionPickTooFew    = "too_few"      // fewer picks than the group's min
-	OptionPickTooMany   = "too_many"     // more picks than the group's max
+	OptionPickTooMany   = "too_many"     // more units than the group's max, or one choice more times than its max_qty
 	OptionPickNotChoice = "not_a_choice" // a value that is not one of the group's choices
 	OptionPickNotOffer  = "not_offered"  // a group the product does not have, or one limited to other variants
 	OptionPickTooShort  = "too_short"    // a text below min_length
 	OptionPickTooLong   = "too_long"     // a text past max_length
-	OptionPickType      = "type"         // not a list of values for a choice group, not a string for a text group, a value twice
+	OptionPickType      = "type"         // not a list of values for a choice group, not a string for a text group
 )
 
 // OptionPickError is one pick refused: the group (its name, <plugin>.<key>) and why.
@@ -397,11 +418,12 @@ type OptionPickError struct {
 
 func (e *OptionPickError) Error() string { return fmt.Sprintf("nilda: option %s: %s", e.Group, e.Code) }
 
-// PickedChoice is one choice the buyer picked, as the order keeps it.
+// PickedChoice is one choice the buyer picked, as the order keeps it: PriceMinor is ONE unit's, Qty how many units.
 type PickedChoice struct {
 	Value      string            `json:"value"`
 	Label      map[string]string `json:"label"`
 	PriceMinor int64             `json:"price_minor"`
+	Qty        int               `json:"qty"`
 }
 
 // PickedOption is one group the buyer chose in: its name and words, the choices picked or the words typed, and what
@@ -412,7 +434,7 @@ type PickedOption struct {
 	Label   map[string]string `json:"label"`
 	Choices []PickedChoice    `json:"choices,omitempty"`
 	Text    string            `json:"text,omitempty"`
-	// PriceMinor is what this group adds to one unit: its choices' prices, or a text group's price.
+	// PriceMinor is what this group adds to one unit of the line: each choice's price times its Qty, or a text group's price.
 	PriceMinor int64 `json:"price_minor"`
 }
 
@@ -438,7 +460,9 @@ func (p PickedOptions) Key() string {
 	for _, g := range p.Groups {
 		pt := part{G: g.Group, T: g.Text}
 		for _, c := range g.Choices {
-			pt.V = append(pt.V, c.Value)
+			for range max(c.Qty, 1) {
+				pt.V = append(pt.V, c.Value)
+			}
 		}
 		sort.Strings(pt.V)
 		parts = append(parts, pt)
@@ -463,7 +487,9 @@ func (p PickedOptions) Choices() map[string]json.RawMessage {
 		} else {
 			vals := make([]string, 0, len(g.Choices))
 			for _, c := range g.Choices {
-				vals = append(vals, c.Value)
+				for range max(c.Qty, 1) {
+					vals = append(vals, c.Value)
+				}
 			}
 			raw, _ = json.Marshal(vals)
 		}
@@ -474,7 +500,8 @@ func (p PickedOptions) Choices() map[string]json.RawMessage {
 
 // Pick is THE ONE RULE for a buyer's options on one line of the variant sku — the shop runs it at every door that adds a
 // line and again whenever it prices the basket, a kit runs the same: each chosen group must be one the product has for
-// that variant; a choice group's picks are distinct values of its choices, between its min and its max; a text
+// that variant; a choice group's picks are values of its choices, each at most its max_qty times, between the group's min
+// and max units; a text
 // group's words are one plain line within its lengths ("" is no pick); every required group of the variant is chosen.
 // It answers the picks in the product's order with their prices and labels, or the first *OptionPickError.
 func (po ProductOptions) Pick(sku string, chosen map[string]json.RawMessage) (PickedOptions, error) {
@@ -551,12 +578,10 @@ func (g ProductOptionGroup) pick(raw json.RawMessage, given bool) (PickedOption,
 	if len(values) == 0 {
 		return PickedOption{}, false, nil
 	}
-	seen := map[string]bool{}
+	// A value sent n times is n units of that choice (the units count toward min and max).
+	seen := map[string]int{}
 	for _, v := range values {
-		if seen[v] {
-			return refuse(OptionPickType)
-		}
-		seen[v] = true
+		seen[v]++
 	}
 	switch {
 	case len(values) > g.Max:
@@ -566,11 +591,16 @@ func (g ProductOptionGroup) pick(raw json.RawMessage, given bool) (PickedOption,
 	}
 	// In the group's own order, so the order line reads as the plugin wrote the group.
 	for _, c := range g.Choices {
-		if seen[c.Value] {
-			p.Choices = append(p.Choices, PickedChoice{Value: c.Value, Label: c.Label, PriceMinor: c.PriceMinor})
-			p.PriceMinor += c.PriceMinor
-			delete(seen, c.Value)
+		n, ok := seen[c.Value]
+		if !ok {
+			continue
 		}
+		if n > c.maxQty() {
+			return refuse(OptionPickTooMany)
+		}
+		p.Choices = append(p.Choices, PickedChoice{Value: c.Value, Label: c.Label, PriceMinor: c.PriceMinor, Qty: n})
+		p.PriceMinor += c.PriceMinor * int64(n)
+		delete(seen, c.Value)
 	}
 	if len(seen) > 0 {
 		return refuse(OptionPickNotChoice)
@@ -612,6 +642,19 @@ type ChosenAmount struct {
 // currency), any cent, no suggestion and no presets.
 func DefaultChosenAmount() ChosenAmount {
 	return ChosenAmount{MinMinor: 100, MaxMinor: 100_000, StepMinor: 1}
+}
+
+// Percent is pct % of base (the basket's goods, in minor units) as an amount this setting takes: half-up to the minor
+// unit, then half-up to the nearest whole step; ok is false when it falls outside the bounds (a picker does not draw it).
+// The one rule a shop and a plugin's tests share for a tip's percentage presets (AttributeLineOffer.PresetsPercent).
+func (a ChosenAmount) Percent(baseMinor int64, pct int) (int64, bool) {
+	if baseMinor <= 0 || pct < 1 || pct > 100 || baseMinor > MaxChosenAmountMinor*100 {
+		return 0, false
+	}
+	raw := (baseMinor*int64(pct) + 50) / 100
+	step := max(a.StepMinor, 1)
+	amount := (raw + step/2) / step * step
+	return amount, amount >= 1 && amount >= a.MinMinor && amount <= a.MaxMinor
 }
 
 // Validate refuses a setting no picker could honour.

@@ -252,6 +252,9 @@
                       },
                       "has_options": {
                         "type": "boolean"
+                      },
+                      "unlisted": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -466,6 +469,9 @@
                       "type": "boolean"
                     },
                     "has_options": {
+                      "type": "boolean"
+                    },
+                    "unlisted": {
                       "type": "boolean"
                     }
                   },

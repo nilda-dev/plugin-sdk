@@ -38,6 +38,8 @@ type OptionsShop struct {
 	mu       sync.Mutex
 	srv      interface{ Close() }
 	currency string
+	// net: the shop's prices are entered without VAT (SetPricesIncludeTax(false)); the default includes it.
+	net      bool
 	products map[string]*optProduct // by product SKU, upper case
 	owner    map[string]string      // variant SKU (upper) → product SKU (upper)
 	writes   map[string]nilda.OptionsWriteAnswer
@@ -71,6 +73,13 @@ func NewOptionsShop(desk *Services, currency string) *OptionsShop {
 		writes: map[string]nilda.OptionsWriteAnswer{}, records: map[string]*optRecord{}}
 	desk.Provider(AttributeShopKey, s)
 	return s
+}
+
+// SetPricesIncludeTax says how the shop's prices are entered, as options.get answers it (default: with VAT in them).
+func (s *OptionsShop) SetPricesIncludeTax(include bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.net = !include
 }
 
 // Close stops the shop's connection to the desk.
@@ -166,7 +175,8 @@ func (s *OptionsShop) SetOptions(ctx context.Context, req nilda.OptionsSetReques
 		return refuseOptions(nilda.OptionsNoProduct, "")
 	case !strings.EqualFold(req.Currency, s.currency):
 		return refuseOptions(nilda.OptionsWrongCurrency, "the shop sells in "+s.currency)
-	case p.kind == "gift_card":
+	case p.kind == "gift_card" && len(req.Groups) > 0:
+		// [] is never refused for the product's kind: a plugin winding down takes its groups off whatever it became.
 		return refuseOptions(nilda.OptionsNotForKind, "a gift card is sold as money")
 	}
 	for _, g := range req.Groups {
@@ -241,7 +251,8 @@ func (s *OptionsShop) ProductOptionsOf(ctx context.Context, req nilda.OptionsGet
 	if groups == nil {
 		groups = []nilda.OptionGroup{}
 	}
-	return nilda.OptionsGetAnswer{Found: true, ProductSKU: p.sku, Currency: s.currency, Groups: groups, RecordID: p.standing[who]}, nil
+	return nilda.OptionsGetAnswer{Found: true, ProductSKU: p.sku, Currency: s.currency, PricesIncludeTax: !s.net, Groups: groups,
+		RecordID: p.standing[who]}, nil
 }
 
 // OptionsLine is one basket line as the shop priced it: its variant, what was picked, and its unit price.
@@ -377,6 +388,11 @@ func OptionsConformance(t *testing.T, shop OptionsShopUnderTest) {
 			Groups: []nilda.OptionGroup{cheese}}); err != nil || a.Refused != nilda.OptionsNotForKind {
 			t.Errorf("options on a gift card: %+v %v", a, err)
 		}
+		// [] is never refused for the kind: a plugin winding down takes its groups off whatever the product became.
+		if a, err := call("pizza", "gift-off", nilda.OptionsSet, nilda.OptionsSetRequest{SKU: shop.GiftCard, Currency: shop.Currency,
+			Groups: []nilda.OptionGroup{}}); err != nil || a.Refused != "" {
+			t.Errorf("taking groups off a gift card: %+v %v, want no refusal", a, err)
+		}
 	}
 	// One write per key, for as long as the record lives.
 	first, err := call("pizza", "options-1", nilda.OptionsSet, set)
@@ -419,6 +435,31 @@ func OptionsConformance(t *testing.T, shop OptionsShopUnderTest) {
 			if _, err := shop.PriceLine(ctx, shop.Variants[0], nilda.BasketChoices{Options: opts}); err == nil {
 				t.Errorf("%s was priced", name)
 			}
+		}
+	}
+	// A choice picked twice is two units: each counts toward the group's max and adds its price; past its max_qty it is
+	// refused, and two units are another line than one.
+	if shop.PriceLine != nil {
+		ctx := context.Background()
+		eggs := nilda.OptionGroup{Key: "extras", Kind: nilda.OptionKindChoice, Label: map[string]string{"en": "Extras"}, Max: 3,
+			Choices: []nilda.OptionChoice{{Value: "egg", Label: map[string]string{"en": "Egg"}, PriceMinor: 120, MaxQty: 2},
+				{Value: "ham", Label: map[string]string{"en": "Ham"}, PriceMinor: 300}}}
+		if a, err := call("dough", "eggs-1", nilda.OptionsSet, nilda.OptionsSetRequest{SKU: shop.Product, Currency: shop.Currency,
+			Groups: []nilda.OptionGroup{eggs}}); err != nil || a.RecordID == "" {
+			t.Fatalf("a group with a choice of two units: %+v %v", a, err)
+		}
+		twice := nilda.BasketChoices{Options: map[string]json.RawMessage{"dough.extras": json.RawMessage(`["egg","ham","egg"]`)}}
+		if unit, err := shop.PriceLine(ctx, shop.Variants[0], twice); err != nil || unit != shop.BasePriceMinor+2*120+300 {
+			t.Errorf("two eggs and ham: %d %v, want %d", unit, err, shop.BasePriceMinor+540)
+		}
+		for name, raw := range map[string]string{"three eggs (max_qty 2)": `["egg","egg","egg"]`, "four units (max 3)": `["egg","egg","ham","ham"]`} {
+			if _, err := shop.PriceLine(ctx, shop.Variants[0], nilda.BasketChoices{Options: map[string]json.RawMessage{"dough.extras": json.RawMessage(raw)}}); err == nil {
+				t.Errorf("%s was priced", name)
+			}
+		}
+		if a, err := call("dough", "eggs-off", nilda.OptionsSet, nilda.OptionsSetRequest{SKU: shop.Product, Currency: shop.Currency,
+			Groups: []nilda.OptionGroup{}}); err != nil || a.RecordID == "" {
+			t.Fatalf("taking the extras off: %+v %v", a, err)
 		}
 	}
 	// A later set replaces the caller's groups; its undo brings them back, once; the earlier one cannot jump the queue.

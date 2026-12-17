@@ -112,6 +112,9 @@
                       },
                       "line_id": {
                         "type": "string"
+                      },
+                      "offered_by": {
+                        "type": "string"
                       }
                     },
                     "required": [
