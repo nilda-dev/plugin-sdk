@@ -97,12 +97,14 @@ With the `marketing_suppressions` capability, which the owner grants:
   Core's clock. The entry stays on the list, marked `lifted`, as a change every reader sees: a plugin that had not read
   the withdrawal yet still sees it, then the lift. A lift lets the site's marketing lane mail the address again; a
   plugin keeps mailing it only if its OWN consent says so. Core keeps who lifted it in its audit log, in the lift's own
-  transaction, and a plugin lifts at most 100 addresses a day (429, `lift_limit`). An administrator still cannot lift a
+  transaction, and a plugin lifts at most `MaxLiftsPerDay` (100) addresses in any 24 hours (429,
+  `SuppressionLiftLimitCode` `lift_limit`: nothing was lifted, lift again later). An administrator still cannot lift a
   person's own unsubscribe, and unblocking a bounce or a complaint laid over a person's unsubscribe brings the
   unsubscribe back rather than deleting it.
 - Core emits `email.suppressed` (`EventEmailSuppressed`) for every change: a `CoreEventData` whose `entity_id` is the
-  change's cursor, with `reason`, `source` and `lifted` — never the address. Read the list after your cursor to learn
-  which.
+  change's cursor, with `reason`, `source` and `lifted` — never the address. The event's `source` is the same for every
+  plugin: `plugin` for any plugin's change, your own included (only the list names your own key). Read the list after
+  your cursor to learn which.
 
 ## 6. What a marketing plugin does
 

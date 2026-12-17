@@ -511,6 +511,7 @@ const MaxImportInputBytes
 const MaxImportPlanned
 const MaxImportReason
 const MaxItemOptionsBody
+const MaxLiftsPerDay
 const MaxListFilters
 const MaxLookQuoteBody
 const MaxLookQuoteDiscounts
@@ -993,6 +994,7 @@ const SuppressedByProvider
 const SuppressedByWithdrawal
 const SuppressionComplaint
 const SuppressionHardBounce
+const SuppressionLiftLimitCode
 const SuppressionUnsubscribe
 const TaxRowImportRegime
 const TaxRowNotice

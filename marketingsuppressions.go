@@ -63,6 +63,13 @@ const (
 	DefaultSuppressionsRead = 100
 )
 
+// MaxLiftsPerDay is how many unsubscribes one plugin may lift in any 24 hours; past it LiftMarketingSuppression is
+// refused with HTTP 429 and the code SuppressionLiftLimitCode. Lift again later: the refusal lifted nothing.
+const MaxLiftsPerDay = 100
+
+// SuppressionLiftLimitCode is the error code of a lift refused at MaxLiftsPerDay.
+const SuppressionLiftLimitCode = "lift_limit"
+
 // MarketingSuppression is one address on the list, as it is since its latest change.
 type MarketingSuppression struct {
 	Email  string `json:"email"`

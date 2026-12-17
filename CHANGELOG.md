@@ -26,7 +26,9 @@ Added:
   `Core.SuppressMarketing`, `Core.LiftMarketingSuppression` over Core's `/plugin-suppressions`; Core's event
   `email.suppressed` (`EventEmailSuppressed`), which never carries the address. Needs a Core with the door. A plugin's
   report only stops marketing mail; every withdrawal is a change; a lift keeps the entry, marked `Lifted`
-  (`MarketingSuppression.Lifted`, `CoreEventData.Lifted`); sources `SuppressedByWithdrawal` and `SuppressedByPlugin`.
+  (`MarketingSuppression.Lifted`, `CoreEventData.Lifted`); sources `SuppressedByWithdrawal` and `SuppressedByPlugin`
+  (the event names no plugin's key, the reader's own included; the list names the reader's own); a plugin lifts at most
+  `MaxLiftsPerDay` in any 24 hours (HTTP 429, `SuppressionLiftLimitCode`).
 - `AdIdentifiersAnswer` (`shop.events/v1`'s `ad_identifiers.get`) carries, on an allowed answer only, the browser the
   order was placed from: `client_user_agent`, `client_ip_address`, `event_source_url`, and `fbp`, `fbc`, `ttp`, `ttclid`,
   `epik` where `ad_storage` was granted too (`SHOP_EVENTS.md` §7); `ValidateAdBrowser`, `AdBrowserKept`. Past the hash's 48-hour window an

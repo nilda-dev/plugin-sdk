@@ -3,6 +3,8 @@ package nildatest
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -194,6 +196,33 @@ func TestTheSuppressionListAnswersAsCoreDoes(t *testing.T) {
 		if e.Cursor == "" || e.Reason == "" || e.Source == "" {
 			t.Fatalf("an event without its cursor, reason or source: %+v", e)
 		}
+		// Core announces a change to every plugin alike: no plugin's key, the changing plugin's own included.
+		if strings.HasPrefix(e.Source, nilda.SuppressedByPluginPrefix) {
+			t.Fatalf("an event named a plugin's key: %+v", e)
+		}
+	}
+
+	// A plugin lifts at most MaxLiftsPerDay in any 24 hours; past it Core refuses 429 lift_limit and lifts nothing.
+	capped := NewSuppressions()
+	withdrawn := time.Now().Add(-time.Hour)
+	for i := 0; i <= nilda.MaxLiftsPerDay; i++ {
+		capped.Unsubscribe(fmt.Sprintf("p%d@example.com", i), withdrawn)
+	}
+	lifter, _, srv3 := capped.Core("mailer", nilda.CapMarketingSuppressions)
+	defer srv3.Close()
+	for i := 0; i < nilda.MaxLiftsPerDay; i++ {
+		if r, err := lifter.LiftMarketingSuppression(ctx, fmt.Sprintf("p%d@example.com", i), time.Now()); err != nil || !r.Lifted {
+			t.Fatalf("lift %d within the allowance: %+v %v", i, r, err)
+		}
+	}
+	last := fmt.Sprintf("p%d@example.com", nilda.MaxLiftsPerDay)
+	_, err = lifter.LiftMarketingSuppression(ctx, last, time.Now())
+	var limited *nilda.APIError
+	if !errors.As(err, &limited) || limited.Status != 429 || limited.Code != nilda.SuppressionLiftLimitCode {
+		t.Fatalf("a lift past the allowance: %v", err)
+	}
+	if capped.LiftedBy(last) != "" {
+		t.Fatal("a refused lift lifted")
 	}
 
 	// Without the grant Core refuses.

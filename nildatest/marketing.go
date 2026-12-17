@@ -35,6 +35,8 @@ type Suppressions struct {
 	entries map[string]*suppressed
 	events  []SuppressionEvent
 	lifts   []string
+	// liftedAt is each plugin's lifts' moments, for Core's allowance (nilda.MaxLiftsPerDay in any 24 hours).
+	liftedAt map[string][]time.Time
 }
 
 type suppressed struct {
@@ -48,7 +50,8 @@ type suppressed struct {
 }
 
 // SuppressionEvent is one EventEmailSuppressed Core would deliver: the change's cursor, its reason and source, and
-// whether it is a lift.
+// whether it is a lift. Its source is as Core announces it to every plugin alike: a plugin's key, the reader's own
+// included, is "plugin" (read the list for your own key in full).
 type SuppressionEvent struct {
 	Cursor, Reason, Source string
 	At                     time.Time
@@ -56,7 +59,17 @@ type SuppressionEvent struct {
 }
 
 // NewSuppressions builds an empty list.
-func NewSuppressions() *Suppressions { return &Suppressions{entries: map[string]*suppressed{}} }
+func NewSuppressions() *Suppressions {
+	return &Suppressions{entries: map[string]*suppressed{}, liftedAt: map[string][]time.Time{}}
+}
+
+// announced is a source as Core's event carries it, to every plugin alike: no plugin's key.
+func announced(source string) string {
+	if strings.HasPrefix(source, nilda.SuppressedByPluginPrefix) {
+		return nilda.SuppressedByPlugin
+	}
+	return source
+}
 
 // strength orders the reasons: an unsubscribe may be replaced by a stronger reason, never the reverse.
 func strength(reason string) int {
@@ -94,7 +107,7 @@ func (s *Suppressions) put(email, reason, source string, at time.Time) (changed 
 	}
 	s.seq++
 	e.at, e.withdrawn, e.seq, e.liftedBy = at, at, s.seq, ""
-	s.events = append(s.events, SuppressionEvent{Cursor: strconv.FormatInt(s.seq, 10), Reason: e.reason, Source: e.source, At: at})
+	s.events = append(s.events, SuppressionEvent{Cursor: strconv.FormatInt(s.seq, 10), Reason: e.reason, Source: announced(e.source), At: at})
 	return true, e.reason
 }
 
@@ -287,6 +300,7 @@ func (s *Suppressions) lift(w http.ResponseWriter, r *http.Request, caller strin
 		return
 	}
 	at, err := time.Parse(time.RFC3339Nano, in.ConsentedAt)
+	at = at.UTC().Truncate(time.Microsecond) // Core keeps moments to the microsecond, so a tie stays a withdrawal
 	if err != nil || at.After(time.Now()) {
 		writeError(w, invalid("consented_at is a moment, not later than Core's clock"))
 		return
@@ -301,15 +315,35 @@ func (s *Suppressions) lift(w http.ResponseWriter, r *http.Request, caller strin
 	case e.reason != nilda.SuppressionUnsubscribe || e.liftedBy != "" || !e.withdrawn.Before(at):
 		// A bounce or a complaint, a lift already made, or a withdrawal not older than the consent: it stays.
 		answer(w, http.StatusOK, nilda.LiftResult{Reason: e.reason}, nil)
+	case !s.takeLift(caller):
+		writeError(w, &apiError{http.StatusTooManyRequests, nilda.SuppressionLiftLimitCode,
+			fmt.Sprintf("a plugin lifts at most %d unsubscribes in any 24 hours", nilda.MaxLiftsPerDay)})
 	default:
 		// The entry stays, marked lifted, as a change of its own every reader sees.
 		s.seq++
 		e.liftedBy, e.seq, e.at = nilda.SuppressedByPluginPrefix+caller, s.seq, time.Now().UTC()
-		s.events = append(s.events, SuppressionEvent{Cursor: strconv.FormatInt(s.seq, 10), Reason: e.reason, Source: e.source,
+		s.events = append(s.events, SuppressionEvent{Cursor: strconv.FormatInt(s.seq, 10), Reason: e.reason, Source: announced(e.source),
 			At: e.at, Lifted: true})
 		s.lifts = append(s.lifts, caller+": "+email)
 		answer(w, http.StatusOK, nilda.LiftResult{Lifted: true}, nil)
 	}
+}
+
+// takeLift counts one lift against the caller's allowance, or answers false when it is spent (Core's 429).
+func (s *Suppressions) takeLift(caller string) bool {
+	since := time.Now().Add(-24 * time.Hour)
+	kept := s.liftedAt[caller][:0]
+	for _, t := range s.liftedAt[caller] {
+		if t.After(since) {
+			kept = append(kept, t)
+		}
+	}
+	if len(kept) >= nilda.MaxLiftsPerDay {
+		s.liftedAt[caller] = kept
+		return false
+	}
+	s.liftedAt[caller] = append(kept, time.Now())
+	return true
 }
 
 // ShopMarketing is a fake shop for a plugin that uses shop.marketing/v1 (SHOP_MARKETING.md): it keeps consents as the
