@@ -89,6 +89,7 @@ type MarketingSuppression struct {
 // MarketingSuppressionsPage is a page of the list, oldest change first. Next is the cursor to read after; More says
 // another page follows now. More false says nothing further is settled yet, not that the list ends: Core never hands
 // out a change while one before it is still committing, so a page may stop short. Keep Next and read again later.
+// A Core that can only read (a standby) refuses the read with HTTP 503 rather than answer wrongly.
 type MarketingSuppressionsPage struct {
 	Suppressions []MarketingSuppression `json:"suppressions"`
 	Next         string                 `json:"next"`

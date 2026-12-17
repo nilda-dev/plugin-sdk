@@ -88,7 +88,8 @@ With the `marketing_suppressions` capability, which the owner grants:
   key>` for your own, `plugin` for another plugin's), `at` (Core's own moment of the change), its `cursor`, and
   `lifted` when the change lifted the address's unsubscribe. `more: false` says nothing further is SETTLED yet, not that
   the list ends: a change still committing is never handed out before one that committed earlier, so a page may stop
-  short of it. Keep `next` and read again later (a schedule does).
+  short of it. Keep `next` and read again later (a schedule does). A server that can only read (a standby) refuses the
+  read with HTTP 503 rather than answer wrongly: nothing was read, read again later.
 - `Core.SuppressMarketing(ctx, email, reason, at)` adds a withdrawal the plugin recorded. A plugin's report only ever
   stops MARKETING mail: a `complaint` from a plugin is kept as an `unsubscribe` (the answer's `reason` says what is
   kept), so no plugin can stop an address's password resets or receipts. Every withdrawal is a change of its own: it

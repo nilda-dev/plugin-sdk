@@ -31,7 +31,7 @@ Added:
   `MaxLiftsPerDay` in any 24 hours (HTTP 429, `SuppressionLiftLimitCode`); a lift of an address already lifted answers
   `Lifted` true and changes nothing, so a retry whose answer was lost reads as done; only an unsubscribe moves the
   moment a lift is compared with (a bounce or a complaint does not); a page's `More` false says nothing further is
-  settled yet, never that the list ends.
+  settled yet, never that the list ends; a Core that can only read refuses the read with HTTP 503.
 - `AdIdentifiersAnswer` (`shop.events/v1`'s `ad_identifiers.get`) carries, on an allowed answer only, the browser the
   order was placed from: `client_user_agent`, `client_ip_address`, `event_source_url`, and `fbp`, `fbc`, `ttp`, `ttclid`,
   `epik` where `ad_storage` was granted too (`SHOP_EVENTS.md` §7); `ValidateAdBrowser`, `AdBrowserKept`. Past the hash's 48-hour window an
