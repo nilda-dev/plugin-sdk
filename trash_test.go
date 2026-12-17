@@ -75,20 +75,20 @@ func TestATrashItemCoreWouldRefuseIsRefusedHere(t *testing.T) {
 	}
 }
 
-// What Trash sends: a priced record's restore effect, and none for any other — "none" is never sent, so a Core that
-// reads the field and one that does not see the same body for an unpriced record.
+// What Trash sends: a priced record's restore effect, and "none" for any other — always said, because Core reads a
+// report that says nothing (an older SDK's) as one that cannot tell, and asks as money.
 func TestTrashSendsAPricedRecordsRestoreEffect(t *testing.T) {
 	for _, c := range []struct {
 		effect Effect
 		want   string
-	}{{EffectMoney, `"restore_effect":"money"`}, {EffectNone, ""}, {"", ""}} {
+	}{{EffectMoney, `"restore_effect":"money"`}, {EffectNone, `"restore_effect":"none"`}, {"", `"restore_effect":"none"`}} {
 		var got []byte
 		core := coreAnswering(t, func(body []byte) { got = body })
 		if err := core.Trash(context.Background(), TrashItem{Kind: "discount", ID: "d-1", Name: "SUMMER10", RestoreEffect: c.effect}); err != nil {
 			t.Fatal(err)
 		}
-		if c.want == "" && strings.Contains(string(got), "restore_effect") || !strings.Contains(string(got), c.want) {
-			t.Errorf("%q: sent %s", c.effect, got)
+		if !strings.Contains(string(got), c.want) {
+			t.Errorf("%q: sent %s, want %s in it", c.effect, got, c.want)
 		}
 	}
 }

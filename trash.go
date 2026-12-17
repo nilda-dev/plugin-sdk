@@ -97,7 +97,9 @@ type TrashItem struct {
 	// to, the box a carrier's rate is quoted for), so the assistant's trash_restore asks the person every time
 	// before it brings back what buyers pay, as a money ability does. Empty (or EffectNone) for any other record: the
 	// restore then asks at the connection's level, as a write. Only those two; a person's own "Put back" on the bin is
-	// theirs and is never asked again. A Core older than the one that reads it treats every entry as EffectNone.
+	// theirs and is never asked again. Trash always sends it ("none" for none): Core reads an entry that does not say —
+	// one a plugin built on an older SDK reports — as money. A Core older than the one that reads it treats every entry
+	// as EffectNone.
 	RestoreEffect Effect
 }
 
@@ -120,8 +122,9 @@ type trashPut struct {
 	Name                string `json:"name"`
 	ExpiresAfterSeconds int64  `json:"expires_after_seconds,omitempty"`
 	RequestID           string `json:"request_id,omitempty"`
-	// RestoreEffect is TrashItem.RestoreEffect; left out when it is none.
-	RestoreEffect Effect `json:"restore_effect,omitempty"`
+	// RestoreEffect is TrashItem.RestoreEffect, "none" when it is empty: always sent, because Core reads a body without
+	// it — a plugin built on an older SDK — as one that cannot say, and asks as money.
+	RestoreEffect Effect `json:"restore_effect"`
 }
 
 // Validate reports the first thing Core would refuse about the item.
@@ -176,6 +179,7 @@ func (c *Core) Trash(ctx context.Context, item TrashItem) error {
 	if item.ExpiresAfter > 0 {
 		body.ExpiresAfterSeconds = int64(item.ExpiresAfter / time.Second)
 	}
+	body.RestoreEffect = EffectNone
 	if item.RestoreEffect == EffectMoney {
 		body.RestoreEffect = EffectMoney
 	}

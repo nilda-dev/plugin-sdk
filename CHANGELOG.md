@@ -42,7 +42,8 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   every such restore, as for a money ability, whatever the connection's level; any other record says nothing (or
   `EffectNone`) and its restore asks at the connection's level, as before. Only those two
   (`nilda.TrashRestoreEffects()`); `Validate` refuses any other. On the wire it is `restore_effect` on
-  `PUT /plugin-trash/{kind}/{id}`, left out for none, so an older Core reads the body as before.
+  `PUT /plugin-trash/{kind}/{id}`, always sent (`"none"` for none): the Core that reads it reads a body without it — a
+  plugin built on an older SDK — as money, what cannot say asks; an older Core ignores it.
   `nildatest.TrashEntry.RestoreEffect` shows what the fake bin kept.
 - **`nilda.ShopTipOfferedBy`** (`"nilda_ecommerce.tip"`): the offer name of the tip the shop itself offers at its checkout
   — money, never goods — on a basket line, an order line and an event line, so a plugin counting goods leaves it out by

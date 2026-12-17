@@ -3166,8 +3166,9 @@ err := core.Trash(ctx, nilda.TrashItem{Kind: "discount", ID: d.ID, Name: d.Code,
 Any other record leaves it empty (or `nilda.EffectNone`): its restore asks at the connection's level, as a write.
 `nilda.TrashRestoreEffects()` lists what it may be — money or none, for now. A person's own "Put back" on the bin is
 their decision and is never asked again. A Core older than the one that reads it keeps the entry and asks for it as
-for any other, so declare it whatever Core you run on; the Core that reads it asks as money for every entry binned
-before it could, and a later report that leaves the field out never takes money away.
+for any other, so declare it whatever Core you run on. The Core that reads it asks as money for every entry that
+cannot say: one binned before it could, and one a plugin built on an older SDK reports (`Trash` always sends the
+field, `"none"` for none). A later report never takes money away.
 
 Core then calls you, never anybody else, about that item — subscribe both hooks (the grant is `trash`, not `hooks`):
 
@@ -3209,8 +3210,8 @@ erasure, a back-in-stock request withdrawn. If a record you binned leaves the bi
 own screen putting it back), call `core.Untrash(ctx, kind, id)` so the bin stops offering it; Untrash never deletes
 anything. On the wire, `Trash` is `PUT /api/rest/v1/plugin-trash/{kind}/{id}` with `{"name": "SUMMER10",
 "expires_after_seconds": 86400, "request_id": "…", "restore_effect": "money"}` — the request id is the hook call you are
-handling (`CallOf`), which Core uses to record who deleted it and whether the assistant asked; `restore_effect` is left
-out for none — and `Untrash` is `DELETE` on the same path.
+handling (`CallOf`), which Core uses to record who deleted it and whether the assistant asked; `restore_effect` is
+`"none"` for none, and a body without it is read as money — and `Untrash` is `DELETE` on the same path.
 
 `nildatest.NewTrash()` is a fake of the bin's routes that answers as Core does (403 without the capability, 422 for an
 item Core would refuse) and drives your hooks the way Core does:

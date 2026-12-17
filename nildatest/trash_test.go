@@ -3,6 +3,8 @@ package nildatest_test
 import (
 	"context"
 	"errors"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -127,5 +129,23 @@ func TestTheBinRefusesAPluginWithoutTheGrantAndAShortStay(t *testing.T) {
 	}
 	if len(bin.Items("shop")) != 0 {
 		t.Error("Untrash left the entry")
+	}
+}
+
+// A report that does not say what putting it back does — a plugin built on an SDK before v0.91.0 — is read as Core
+// reads it: it cannot tell, so it is money.
+func TestTheBinReadsAReportThatSaysNothingAsMoney(t *testing.T) {
+	bin := nildatest.NewTrash()
+	_, _, srv := bin.Core("shop", "trash")
+	defer srv.Close()
+	req, _ := http.NewRequest(http.MethodPut, srv.URL+"/plugin-trash/discount/d-9", strings.NewReader(`{"name":"OLD10"}`))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if got := bin.Items("shop"); res.StatusCode != http.StatusOK || len(got) != 1 || got[0].RestoreEffect != nilda.EffectMoney {
+		t.Errorf("a report that says nothing: %d %+v, want one entry that is money", res.StatusCode, got)
 	}
 }
