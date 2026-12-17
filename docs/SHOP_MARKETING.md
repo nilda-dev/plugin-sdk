@@ -92,7 +92,8 @@ With the `marketing_suppressions` capability, which the owner grants:
   provider, remove `unsubscribed`, ignore `pending`.
 - Read Core's list from your cursor; stop the provider mailing every address on it; for an `unsubscribe` or a
   `complaint` call `consent.withdraw` with `site_unsubscribe` (the shop reads the list too and answers `changed: false`
-  when it was first).
+  when it was first). Skip the entries whose `source` is `plugin:<your key>`: they are your own `SuppressMarketing`
+  read back. An entry's `at` is Core's own moment of the change (when Core wrote it), never the `at` a plugin sent.
 - Report every unsubscribe and complaint the provider tells you with `consent.withdraw` and a key derived from the
   provider's own event, and put the address on Core's list with `SuppressMarketing`.
 - Declare `personal_data` and erase what you hold, there and at the provider, when Core asks (`privacy.erase`).
