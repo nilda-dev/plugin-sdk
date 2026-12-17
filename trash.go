@@ -98,10 +98,10 @@ type TrashItem struct {
 	// EffectRedirect for one that says where money, mail or data goes (a webhook); EffectPublish for one the public
 	// sees again (a store policy); the effect of the ability that made it, in general. The assistant's trash_restore
 	// then asks as that effect does — money, redirect, role, mail, policy, bulk and uninstall before every restore,
-	// publish at the connection's level with its preview. Empty (or EffectNone) for any other record: the restore asks
-	// at the connection's level, as a write. TrashRestoreEffects lists what it may be: not a person's own act
-	// (a credential, a sign-in, a delete for good), not a card's, not a build's (spend, outward). A person's own "Put
-	// back" on the bin is theirs and is never asked again. Trash always sends it ("none" for none): Core reads an entry
+	// publish as a publish call (refused above the connection's level, never a build's step). Empty (or EffectNone)
+	// for any other record: the restore asks at the connection's level, as a write. TrashRestoreEffects lists what it
+	// may be: not a person's own act (a credential, a sign-in, a delete for good), not a card's, not a build's (spend,
+	// outward). A person's own "Put back" on the bin is theirs and is never asked again. Trash always sends it ("none" for none): Core reads an entry
 	// that does not say — one a plugin built on an older SDK reports — as money. A Core older than the one that reads
 	// it treats every entry as EffectNone.
 	RestoreEffect Effect

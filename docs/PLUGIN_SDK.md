@@ -3165,7 +3165,8 @@ err := core.Trash(ctx, nilda.TrashItem{Kind: "discount", ID: d.ID, Name: d.Code,
 
 It is the abilities' own vocabulary (one list): say of a record what the ability that made it says. A webhook says
 where data goes, `nilda.EffectRedirect`, and its restore asks every time as `register_webhook` does; a store policy the
-public reads again says `nilda.EffectPublish`, and its restore asks at the connection's level with its preview. Any
+public reads again says `nilda.EffectPublish`, and its restore is a publish call, as `set_store_policy` is: refused
+above the connection's level and never a build's step. Any
 other record leaves it empty (or `nilda.EffectNone`): its restore asks at the connection's level, as a write.
 `nilda.TrashRestoreEffects()` lists what it may be: none, publish, and every effect that asks before each call and that
 the assistant carries out itself — never a person's own act (a credential, a sign-in, a delete for good), never a
