@@ -21,7 +21,7 @@ func TestCoreEventNamesAreCoresOwn(t *testing.T) {
 	}
 	ours := []string{EventContentCreated, EventContentUpdated, EventContentPublished, EventContentUnpublished,
 		EventContentTrashed, EventContentRestored, EventContentDeleted, EventContentImported, EventFormSubmitted,
-		EventFormSubscribe, EventUserEmailVerified, EventUserErased}
+		EventFormSubscribe, EventUserEmailVerified, EventUserErased, EventEmailSuppressed}
 	sort.Strings(core)
 	sort.Strings(ours)
 	if len(core) == 0 || len(core) != len(ours) {

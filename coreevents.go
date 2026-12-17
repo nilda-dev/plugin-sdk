@@ -20,6 +20,11 @@ const (
 	// request, or the person deleting their own account). Its subject is the account id. A plugin keeping something
 	// per account takes it out here instead of asking Core about every account on a schedule.
 	EventUserErased = "user.erased"
+	// EventEmailSuppressed: an address is newly on the site's email suppression list, or its reason got stronger (from
+	// v0.90.0, marketingsuppressions.go). Its data is a CoreEventData — entity_kind "email_suppression", entity_id the
+	// change's cursor, Reason and Source — and NEVER the address: read the list after your cursor
+	// (Core.MarketingSuppressions, `marketing_suppressions`) to learn which.
+	EventEmailSuppressed = "email.suppressed"
 )
 
 // CoreEventData is the data of one of Core's own events, as a plugin is handed it in HandleEvent: the entity it is
@@ -36,4 +41,8 @@ type CoreEventData struct {
 	Type string `json:"type,omitempty"`
 	// Slug is a content event's address slug; "" for other events.
 	Slug string `json:"slug,omitempty"`
+	// Reason and Source are EventEmailSuppressed's: why the address is on the list (SuppressionReasons) and where it
+	// came from (SuppressedByLink, SuppressedByProvider, SuppressedByErasure, "plugin:<key>"); "" for other events.
+	Reason string `json:"reason,omitempty"`
+	Source string `json:"source,omitempty"`
 }

@@ -38,6 +38,7 @@ Core publishes these (`nilda.Event…` constants; data decodes into `nilda.CoreE
 | `content.created`, `content.updated`, `content.published`, `content.unpublished`, `content.trashed`, `content.restored`, `content.deleted`, `content.imported` | a content item | `type` (its content type), `slug` |
 | `form.submitted`, `form.subscribe` | a form | the form's fields as Core records them |
 | `user.email_verified` | an account whose address is confirmed | none: read the address through the API |
+| `email.suppressed` | an address newly on the site's email suppression list, or its reason stronger (from v0.90.0) | `reason` (`unsubscribe`, `hard_bounce`, `complaint`), `source`; `entity_kind` `email_suppression`, `entity_id` the change's cursor — never the address: read the list with `Core.MarketingSuppressions` (`marketing_suppressions`, SHOP_MARKETING.md §5) |
 | `user.erased` | an account erased (a right-to-be-forgotten request, or the person deleting it) | none |
 
 ## 3. What your handler must do
