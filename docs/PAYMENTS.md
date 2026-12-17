@@ -183,7 +183,8 @@ gateway reporting one is refused:
 
 **FailureReason** (v0.91.0), a closed set beside `declined` only: WHY the processor said no, when it said and the payer
 may be told. A consumer words it for the payer from its own translation files; `failure_message` stays the processor's
-own words, a diagnostic for the site's owner, never a sentence for the payer.
+own words, a diagnostic for the site's owner (one older exception: a kept method's charge declined after the expiry it
+was kept with carries Core's note to the payer first, and the reason `card_expired` when the gateway gave none).
 
 | reason | means |
 |---|---|
@@ -199,8 +200,11 @@ own words, a diagnostic for the site's owner, never a sentence for the payer.
 A gateway sends none when the processor did not explain, and **never for a fraud verdict** — a card reported lost or
 stolen, a suspected fraud, a merchant block: telling the person holding the card which check failed helps the wrong
 person, which is why processors ask merchants to show a generic decline for them. A reason beside any other code, or
-outside the set, is refused like an unknown code (`PaymentRejection.Validate`, a start answer). A Core before v0.91.0
-ignores the field, so send it regardless; read it as optional. `PaymentFailureReasons()` lists the set.
+outside the set, is refused by the SDK on the gateway's side (`PaymentRejection.Validate`, a start answer), so an
+author's mistake fails in their own tests. Core never refuses a report for its reason: a reason it does not know — one a
+later SDK adds — is dropped and logged, and the decline kept; a Core that pins an SDK before v0.91.0 ignores the field.
+So send it regardless; read it as optional. A reason counts on a session only: a refund's rejection keeps none.
+`PaymentFailureReasons()` lists the set.
 
 **A person can settle a pending payment.** The site owner, in the admin, may resolve or reject a payment that
 is `pending` — one held for `amount_mismatch`, or one a processor has sat on. Resolve moves it to `resolved`

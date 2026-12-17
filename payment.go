@@ -270,7 +270,9 @@ type PaymentSession struct {
 	// FailureReason is why the processor declined, when it said and the payer may be told (paymentreason.go, v0.91.0):
 	// only beside FailureCode declined. Word it for the payer from your own translation files; "" says nothing more.
 	FailureReason string `json:"failure_reason,omitempty"`
-	// FailureMessage is the processor's own words: a diagnostic for the site's owner, never a sentence for the payer.
+	// FailureMessage is the processor's own words: a diagnostic for the site's owner. Word the payer's sentence from
+	// FailureCode and FailureReason. (A kept method's charge declined after the expiry it was kept with carries Core's
+	// note to the payer first, in their language.)
 	FailureMessage string `json:"failure_message,omitempty"`
 	// Email and Locale are the payer's, when the consumer knows them: most processors send their receipt to
 	// the first and draw their page in the second.
@@ -611,7 +613,8 @@ type PaymentRejection struct {
 	// expired, and authentication_required (a kept method's charge, v0.30.0).
 	FailureCode string `json:"failure_code"`
 	// FailureReason is why the processor declined (paymentreason.go, v0.91.0): one of PaymentFailureReasons, only
-	// beside FailureCode declined, and none for a fraud verdict or a decline the processor did not explain.
+	// beside FailureCode declined, and none for a fraud verdict or a decline the processor did not explain. It counts on
+	// a session only: a refund's rejection keeps none.
 	FailureReason string `json:"failure_reason,omitempty"`
 	// FailureMessage, at most 500 characters, is the processor's reason as a person can read it. It reaches
 	// the site owner and the consumer; say "card declined", never a card number. It is a diagnostic for the owner:

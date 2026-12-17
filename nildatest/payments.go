@@ -1172,6 +1172,9 @@ func (p *Payments) report(ctx context.Context, caller, id, verb string, body []b
 			if err := json.Unmarshal(body, &r); err != nil {
 				return nil, invalid("the body is not a rejection: %v", err)
 			}
+			// Core never refuses a report for its reason (v0.91.0): one it does not keep — a later SDK's, or one beside
+			// another code — is dropped and the failure kept.
+			r.FailureReason = keptFailureReason(r.FailureCode, r.FailureReason)
 			if err := r.Validate(); err != nil {
 				return nil, invalid("%v", err)
 			}
@@ -1833,4 +1836,18 @@ func (g *StubGateway) RefundPayment(context.Context, nilda.PaymentRefund, nilda.
 		return nilda.PaymentRefundResult{Status: nilda.RefundPending}, nil
 	}
 	return g.Refund, nil
+}
+
+// keptFailureReason is the reason Core keeps from a gateway's report: the reported one when it is one of the SDK's,
+// beside declined; else none (Core's keptFailureReason, internal/payments/service.go).
+func keptFailureReason(code, reason string) string {
+	if code != nilda.PaymentFailDeclined {
+		return ""
+	}
+	for _, r := range nilda.PaymentFailureReasons() {
+		if r == reason {
+			return reason
+		}
+	}
+	return ""
 }

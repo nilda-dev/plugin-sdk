@@ -10,8 +10,10 @@ import (
 // PaymentFailDeclined says the processor said no. A payer can act on more than that — top the account up, use a card
 // that has not expired, type the security code again — and the processor usually says which. FailureReason carries it
 // beside the code, as a closed set like the code itself, so a consumer can word it in the payer's language from its own
-// translation files. FailureMessage stays what it was: the processor's own words, a diagnostic for the site's owner,
-// never a sentence for the payer.
+// translation files. FailureMessage stays what it was: the processor's own words, a diagnostic for the site's owner —
+// what the payer reads comes from the code and the reason. (One older exception: when a kept method's charge is
+// declined after the expiry it was kept with, Core puts its own note to the payer before the processor's words, and
+// sets the reason card_expired when the gateway gave none.)
 //
 // A gateway sends a reason only with PaymentFailDeclined, and only one of the reasons below; it sends none when the
 // processor did not say, or said something the payer must not be told. A processor's fraud verdicts (a card reported
@@ -19,8 +21,12 @@ import (
 // card which check failed helps the wrong person, which is why processors ask merchants to show a generic decline for
 // them. Report those as declined with no reason.
 //
-// A Core older than v0.91.0 ignores the field — it decodes leniently — so a gateway sends it unconditionally; a
-// consumer reads it as optional, and words the code alone when it is empty.
+// A Core that pins a plugin-sdk before v0.91.0 ignores the field — it decodes leniently — and a Core that keeps it drops
+// a reason it does not know and keeps the decline, never refusing the report: so a gateway sends it unconditionally,
+// and a reason a later SDK adds is safe beside an older Core. A consumer reads it as optional, and words the code alone
+// when it is empty. The SDK itself is strict: PaymentRejection.Validate and a start answer refuse a reason outside the
+// set or beside another code, so an author's mistake fails in their own tests. A reason counts on a session only: a
+// refund's rejection (RejectRefund, ReverseRefund) keeps none.
 
 // The FailureReason: why the processor declined, when it said and the payer may be told. Closed; a gateway reporting
 // any other is refused.

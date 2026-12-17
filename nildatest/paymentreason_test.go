@@ -33,9 +33,10 @@ func TestTheFakeCarriesAFailureReasonToTheConsumer(t *testing.T) {
 	if err != nil || s.Status != nilda.PaymentRedirected {
 		t.Fatalf("sanity: %+v %v", s, err)
 	}
+	// The SDK refuses a reason beside another code on the gateway's side, before it is sent.
 	if _, err := w.gwAPI.Reject(ctx, s.ID, nilda.PaymentRejection{FailureCode: nilda.PaymentFailCancelled,
 		FailureReason: nilda.PaymentReasonCardExpired}); err == nil {
-		t.Fatal("a reason beside cancelled was taken")
+		t.Fatal("a reason beside cancelled was sent")
 	}
 	got, err := w.gwAPI.Reject(ctx, s.ID, nilda.PaymentRejection{FailureCode: nilda.PaymentFailDeclined,
 		FailureReason: nilda.PaymentReasonCardExpired})
@@ -44,5 +45,21 @@ func TestTheFakeCarriesAFailureReasonToTheConsumer(t *testing.T) {
 	}
 	if read, err := w.shopAPI.GetSession(ctx, s.ID); err != nil || read.FailureReason != nilda.PaymentReasonCardExpired {
 		t.Fatalf("the consumer reads %+v %v", read, err)
+	}
+}
+
+// What the fake keeps from a report it is sent, as Core: a reason only beside declined and only from the SDK's set —
+// a later SDK's reason, sent by a gateway past this kit, is dropped and the decline kept.
+func TestTheFakeKeepsOnlyAReasonCoreKeeps(t *testing.T) {
+	for _, r := range nilda.PaymentFailureReasons() {
+		if got := keptFailureReason(nilda.PaymentFailDeclined, r); got != r {
+			t.Errorf("declined with %q keeps %q", r, got)
+		}
+		if got := keptFailureReason(nilda.PaymentFailExpired, r); got != "" {
+			t.Errorf("expired keeps reason %q", got)
+		}
+	}
+	if got := keptFailureReason(nilda.PaymentFailDeclined, "a_reason_from_a_later_sdk"); got != "" {
+		t.Errorf("an unknown reason is kept: %q", got)
 	}
 }
