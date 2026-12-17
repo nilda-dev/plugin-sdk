@@ -487,6 +487,12 @@ type CommerceEndpoints struct {
 	// LookQuote's saving is the checkout's. Answer with Cache-Control: no-store, never cached shared. Empty, a widget
 	// cannot read the basket and shows no look saving.
 	Basket string `json:"basket,omitempty"`
+	// ItemOptions is a GET answering one item's options as JSON — `?sku=<the product's or a variant's SKU>`, an ItemOptionsAnswer
+	// (v0.89.0, EXPERIMENTAL, shopoptions.go, docs/SHOP_OPTIONS.md): its option groups with each price as this viewer
+	// pays it, and its buyer-chosen amount when it has one — same-origin from the visitor's browser, in the visitor's
+	// language, Cache-Control: no-store. A widget that lets a buyer choose draws from it and posts the picks with
+	// AddToCart (AddToCartRequest.Choices), so the price it shows is the price charged. Empty, no widget draws choices.
+	ItemOptions string `json:"item_options,omitempty"`
 }
 
 // Commerce is the interface a shop plugin implements.

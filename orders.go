@@ -124,6 +124,36 @@ type ShopOrderLine struct {
 	OfferID string `json:"offer_id,omitempty"`
 	// QuoteID is the shop's wholesale quote whose price the line was bought at, "" for none.
 	QuoteID string `json:"quote_id,omitempty"`
+	// LineID is the order line's own id: two lines of one SKU (bought with different options) are two lines (v0.89.0).
+	LineID string `json:"line_id,omitempty"`
+	// Options are the option groups the buyer chose in for this line, as the order keeps them (docs/SHOP_OPTIONS.md §5):
+	// UnitPriceMinor already holds their price (v0.89.0, EXPERIMENTAL).
+	Options []OrderLineOption `json:"options,omitempty"`
+	// ChosenAmount: UnitPriceMinor is the amount the buyer chose (pay what you want, a donation, a tip) (v0.89.0).
+	ChosenAmount bool `json:"chosen_amount,omitempty"`
+	// OfferedBy names the checkout offer the line came from, <plugin>.<key> (AttributeLineOffer), "" for a line the
+	// buyer added themselves (v0.89.0).
+	OfferedBy string `json:"offered_by,omitempty"`
+}
+
+// OrderLineOption is one option group an order line was bought with, as the order keeps it: the words in the order's
+// language at the moment it was placed, the choices picked or the words typed, and what the group added to one unit.
+type OrderLineOption struct {
+	Group      string            `json:"group"`  // <plugin>.<key>
+	Plugin     string            `json:"plugin"` // the plugin that wrote the group
+	Label      string            `json:"label"`
+	Kind       string            `json:"kind"` // OptionKindChoice or OptionKindText
+	Choices    []OrderLineChoice `json:"choices,omitempty"`
+	Text       string            `json:"text,omitempty"`
+	PriceMinor int64             `json:"price_minor"`
+}
+
+// OrderLineChoice is one choice picked, as the order keeps it: PriceMinor is ONE unit's, Qty how many ("double cheese").
+type OrderLineChoice struct {
+	Value      string `json:"value"`
+	Label      string `json:"label"`
+	PriceMinor int64  `json:"price_minor"`
+	Qty        int    `json:"qty"`
 }
 
 // ---- the shop's side ---------------------------------------------------------------------------------------

@@ -3987,6 +3987,27 @@ and `issued.get` (`RewardIssuedRequest` → `RewardIssuedAnswer` with a `RewardI
 `Services.IssueStoreCredit`, `Services.IssueRewardDiscount` and `Services.UndoReward`, always with a key derived from what
 the reward is for. `ShopOrder.CustomerUserID` names the buyer's account.
 
+### Priced options and buyer-chosen amounts (`shop.options/v1`, experimental, v0.89.0)
+
+`docs/SHOP_OPTIONS.md` is the whole of it (`shopoptions.go`). An options plugin writes `OptionGroup`s (a `choice` group of
+`OptionChoice`s with a price per unit and a least and most number of picks, or a `text` group) onto a product with
+`Services.SetProductOptions` (an `OptionsSetRequest`), takes one back with `Services.UndoProductOptions` and reads its own
+with `Services.ProductOptionsOf` (an `OptionsGetRequest` → `OptionsGetAnswer`); every write answers an
+`OptionsWriteAnswer`, the record or `refused` with one of `OptionsRefusals()`. The shop implements `OptionsProvider`;
+`OptionsMethods` answers it. The buyer's picks travel as `BasketChoices` (`AddToCartRequest.Choices`) and are read by the
+one rule both sides run, `ProductOptions.Pick` over the product's `ProductOptionGroup`s, answering `PickedOptions` (each a
+`PickedOption` of `PickedChoice`s) or an `*OptionPickError`; a refused add is answered with `CommerceChoiceRefusal`. A
+widget draws an item's choices from `CommerceEndpoints.ItemOptions`: an `ItemOptionsAnswer` of `ShownOptionGroup`s and
+`ShownOptionChoice`s, read with `DecodeItemOptionsAnswer`, and a `ShownChosenAmount`. A variant whose amount is the
+buyer's carries a `ChosenAmount` (`DefaultChosenAmount`, `Check` → `*ChosenAmountError`); what a buyer typed is read with
+`ParseBuyerAmount`, which refuses rather than rounds. The order keeps each line's picks as `OrderLineOption`s of
+`OrderLineChoice`s on `ShopOrderLine.Options`; a choice may be picked several times up to its `MaxQty`, each unit
+counted and priced. For checkout extras, D2's description offers items at checkout (`AttributeLineOffer`, with
+`PresetsPercent` computed by `ChosenAmount.Percent`) and its validate request names the order it is for, the delivery
+chosen (`AttributeDelivery`), each item's lines bought with choices (`AttributeChosenLine`) and the offer an item came
+from (`OfferedBy`). `nildatest.OptionsShop` is the shop in memory;
+`nildatest.OptionsConformance` holds a shop's provider to the contract.
+
 ### Subscriptions sold and renewed by the shop (`shop.subscriptions/v1`, experimental)
 
 `docs/SHOP_SUBSCRIPTIONS.md` is the whole of it (`shopsubscriptions.go`), doors D3 and D9. The shop implements

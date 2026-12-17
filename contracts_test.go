@@ -235,7 +235,39 @@ const deliverablesAgentReason = "what was delivered is shown to its buyer; the o
 // contractDefs is every contract this module defines.
 var contractDefs = []contractDef{paymentsV1, shippingCarrierV1, shopCatalogV1, shopOrdersV1,
 	shopDeliverablesV1, siteReaderV1, shopAttributesV1, shopAttributeValuesV1, shopEventsV1, shopRewardsV1, shopSubscriptionsV1,
-	shopAccountSectionsV1, shopImportV1}
+	shopAccountSectionsV1, shopImportV1, shopOptionsV1}
+
+// shopOptionsV1 is door D3's option prices (SHOP_OPTIONS.md): an options plugin writes its groups onto the shop's products,
+// the shop stores, draws, checks and prices them. One shop answers, so a failure blocks; every write is a write command.
+// Experimental until its first plugin ships.
+var shopOptionsV1 = contractDef{
+	name:   ContractShopOptions,
+	status: ContractExperimental,
+	description: "Priced options on the shop's products (SHOP_OPTIONS.md): an options plugin writes its option groups — choices " +
+		"with a price per unit and a least and most number of picks, or words the buyer types — onto a product; the shop " +
+		"stores them, draws and checks the buyer's picks, prices them inside its own pipeline as part of the line's unit " +
+		"price and copies them onto the order line. The browser never sends a price and the plugin never prices a basket.",
+	methods: []methodDef{
+		{ContractMethod{Name: OptionsSet, AnsweredBy: "provider", RetryClass: "answer", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: shopOptionsAgentReason,
+			Write:       &ContractWrite{Record: ProductOptionsRecord, Undo: OptionsUndo, Emits: EventProductOptionsSet},
+			Description: "EXPERIMENTAL. Replace the calling plugin's option groups on one product (named by its own or a variant's SKU), in the shop's currency; [] takes them off. The same idempotency key answers the first write with already: true. A refusal is the answer's refused code."},
+			OptionsSetRequest{}, OptionsWriteAnswer{}},
+		{ContractMethod{Name: OptionsUndo, AnsweredBy: "provider", RetryClass: "answer", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: shopOptionsAgentReason,
+			Write:       &ContractWrite{Record: ProductOptionsRecord, Emits: EventProductOptionsUndone},
+			Description: "EXPERIMENTAL. Take back one options.set of this plugin: the groups it replaced return. Refused replaced once a later set of the same product stands."},
+			UndoInput{}, OptionsWriteAnswer{}},
+		{ContractMethod{Name: OptionsGet, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: shopOptionsAgentReason,
+			Description: "EXPERIMENTAL. The calling plugin's option groups on one product as the shop keeps them, with the write that set them."},
+			OptionsGetRequest{}, OptionsGetAnswer{}},
+	},
+}
+
+// shopOptionsAgentReason: the owner edits options through the options plugin's own abilities and reads them on the shop's.
+const shopOptionsAgentReason = "the owner builds option groups through the options plugin's own screens and abilities, and " +
+	"reads them on the shop's product abilities (get_product); this is how that plugin writes them into the shop"
 
 // shopImportV1 is door D10 (SHOP_IMPORT.md): an import plugin writes an old shop into this one, in the shop's neutral
 // records. One shop answers, so a failure blocks; records.put and the act (publish.apply, publish.undo) are import calls.

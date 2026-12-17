@@ -24,6 +24,10 @@ type AddToCartRequest struct {
 	Variations map[string]string `json:"variations,omitempty"`
 	// Attribution is the visit's first touch, sent only while the visitor allows analytics; nil otherwise.
 	Attribution *FirstTouch `json:"attribution,omitempty"`
+	// Choices are what the buyer chose for the line — option picks and, for an item whose amount is the buyer's, the
+	// amount (BasketChoices, docs/SHOP_OPTIONS.md; v0.89.0, EXPERIMENTAL). Never a price. nil for a plain add: an item
+	// that needs a choice is then refused with CommerceChoicesNeededCode.
+	Choices *BasketChoices `json:"choices,omitempty"`
 }
 
 // FirstTouch is where a visit first came from, as Core's page records it once per browser session: the referring
@@ -42,6 +46,32 @@ type FirstTouch struct {
 // CommerceOutOfStockCode is the code of a sold-out refusal: an add-to-cart answered 409 with it opens the row's
 // back-in-stock form (CommerceSettings.StockAlert), when the page has one.
 const CommerceOutOfStockCode = "out_of_stock"
+
+// The codes of an add refused for what was (not) chosen (v0.89.0, EXPERIMENTAL; docs/SHOP_OPTIONS.md §3): each answered 409
+// with JSON {"code", "message", "field"} by CommerceChoiceRefusal.
+const (
+	// CommerceChoicesNeededCode: the item has a required option group, or its amount is the buyer's, and nothing was
+	// chosen — a widget that draws no choices (Core's own button) sends the buyer to the item's choices.
+	CommerceChoicesNeededCode = "choices_needed"
+	// CommerceChoiceRefusedCode: a pick broke its group's rule; field names the group (<plugin>.<key>).
+	CommerceChoiceRefusedCode = "choice_refused"
+	// CommerceAmountRefusedCode: the amount is outside the item's bounds or off its step; message says them in the
+	// buyer's money.
+	CommerceAmountRefusedCode = "amount_refused"
+)
+
+// CommerceChoiceRefusal answers an add-to-cart refused for its choices: 409, JSON {"code": code, "message": message,
+// "field": field} — field the group's name, "" when the refusal is not one group's.
+func CommerceChoiceRefusal(w http.ResponseWriter, code, field, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusConflict)
+	body := map[string]string{"code": code, "message": message}
+	if field != "" {
+		body["field"] = field
+	}
+	_ = json.NewEncoder(w).Encode(body)
+}
 
 // CommerceOutOfStock answers an add-to-cart for a choice that is sold out: 409, JSON {"code":"out_of_stock",
 // "message": message}. Any other 409 (a basket in another currency) is a refusal like any other.

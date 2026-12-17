@@ -231,6 +231,16 @@ type CatalogVariant struct {
 	RequiresShipping bool `json:"requires_shipping"`
 	// ImageURL is the variant's own picture, absolute; "" uses the product's.
 	ImageURL string `json:"image_url,omitempty"`
+	// BuyerChoosesAmount: the buyer chooses what to pay for it (pay what you want, a donation, a tip; ChosenAmount) —
+	// PriceMinor is not what is charged, so a channel that lists a fixed price leaves the variant out (v0.89.0).
+	BuyerChoosesAmount bool `json:"buyer_chooses_amount,omitempty"`
+	// HasOptions: priced options may be added to it on the product page (docs/SHOP_OPTIONS.md); PriceMinor is the price
+	// without them (v0.89.0).
+	HasOptions bool `json:"has_options,omitempty"`
+	// Unlisted: the owner keeps it out of the shop's lists (a tip, gift wrap, a donation a checkout offers): it is sold
+	// where something offers it and at its own address, never in a grid, a search, a related row or a feed. A channel
+	// lists it only if its owner says so (v0.89.0).
+	Unlisted bool `json:"unlisted,omitempty"`
 }
 
 // CatalogUnitPricing is a variant's measure: Quantity of Measure in one item (250 g), the unit price stated per Base

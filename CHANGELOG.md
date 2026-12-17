@@ -8,6 +8,48 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.89.0 — 2026-12-17 (door D3: priced options and buyer-chosen amounts, EXPERIMENTAL)
+
+Additive. The shop's door D3 (`docs/SHOP_OPTIONS.md`): an options plugin writes priced option groups onto the shop's
+products, the shop prices them inside its own pipeline and keeps them on the order line; and a variant's amount can be
+the buyer's (pay what you want, a donation, a tip). The browser never sends a price.
+
+Added:
+
+- Contract `shop.options/v1` (`ContractShopOptions`, experimental): `options.set` / `options.undo` (write commands,
+  record `product_options`, events `ecommerce.product_options.set` / `.undone`) and `options.get`. Types `OptionGroup`,
+  `OptionChoice`, `OptionsSetRequest`, `OptionsGetRequest`, `OptionsGetAnswer`, `OptionsWriteAnswer`, refusals
+  `OptionsRefusals()`; `OptionsProvider` / `OptionsMethods` (Serve finds the provider by itself); the plugin's
+  `Services.SetProductOptions`, `UndoProductOptions`, `ProductOptionsOf`.
+- The one rule for a buyer's picks: `ProductOptions.Pick` → `PickedOptions` (with `Key()` naming a line by its picks and
+  `Choices()` to pick the same again) or an `*OptionPickError` (`required`, `too_few`, `too_many`, `not_a_choice`,
+  `not_offered`, `too_short`, `too_long`, `type`).
+- `BasketChoices` (option picks and `amount_minor`), carried by `AddToCartRequest.Choices`; the add refusals
+  `CommerceChoicesNeededCode`, `CommerceChoiceRefusedCode`, `CommerceAmountRefusedCode` and `CommerceChoiceRefusal`.
+- `CommerceEndpoints.ItemOptions` and its answer `ItemOptionsAnswer` (`ShownOptionGroup`, `ShownOptionChoice`,
+  `ShownChosenAmount`, `DecodeItemOptionsAnswer`): what a widget draws, each price as the viewer pays it.
+- `ChosenAmount` (`DefaultChosenAmount`, `Validate`, `Check` → `*ChosenAmountError`) and `ParseBuyerAmount`, which
+  refuses rather than rounds.
+- `ShopOrderLine.LineID`, `.Options` (`OrderLineOption`, `OrderLineChoice`), `.ChosenAmount`; `ShopEventLine.LineID`;
+  `CatalogVariant.BuyerChoosesAmount` and `.HasOptions`.
+- Door D2 for checkout extras: `AttributeDescription.Lines` (`AttributeLineOffer`, at most `MaxAttributeLines`): items
+  the shop offers at checkout for a plugin; `AttributeValidateRequest.OrderID`: the id the order will have, for a hold
+  (a delivery slot) a plugin keeps until the order is paid or called off.
+- After the review by the options and checkout-extras plugins (round 2): a choice may be picked several times
+  (`OptionChoice.MaxQty`, `MaxOptionChoiceQty`; a group's min and max count units; `PickedChoice.Qty`,
+  `OrderLineChoice.Qty`), a text group holds up to 2000 characters (`OptionGroup.Long` draws it as a textarea),
+  `OptionsGetAnswer.PricesIncludeTax`, `OrderLineOption.Plugin`; for D2, `AttributeLineOffer.PresetsPercent`
+  (`MaxAttributeLinePresets`) with `ChosenAmount.Percent`, `AttributeValidateRequest.Delivery` (`AttributeDelivery`,
+  `DeliveryShipping`, `DeliveryLocal`, `DeliveryPickup`, `DeliveryNone`), `AttributeBasketLine.Chosen`
+  (`AttributeChosenLine`) and `.OfferedBy`; `ShopOrderLine.OfferedBy`, `ShopEventLine.OfferedBy`;
+  `CatalogVariant.Unlisted`.
+- nildatest: `OptionsShop` (the shop's side in memory: `AddProduct`, `AddGiftCard`, `SetChosenAmount`,
+  `SetPricesIncludeTax`, `PriceLine`, `Events`) and `OptionsConformance`, the cases a shop's provider is held to
+  (`OptionsShopUnderTest`), quantities and the wind-down's `groups: []` included.
+
+Core: `CommerceEndpoints.ItemOptions` is ahead of Core (`aheadOfCore`); the contract file is relayed once Core builds
+against this version.
+
 ## v0.88.0 — 2026-12-14 (the typed shapes carry every field Core sends)
 
 Additive. The typed structs of Core's resources carried only the fields someone had copied, so a field Core added was

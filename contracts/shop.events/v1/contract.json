@@ -109,6 +109,12 @@
                       },
                       "tax_minor": {
                         "type": "integer"
+                      },
+                      "line_id": {
+                        "type": "string"
+                      },
+                      "offered_by": {
+                        "type": "string"
                       }
                     },
                     "required": [

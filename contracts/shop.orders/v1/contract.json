@@ -95,6 +95,80 @@
                     },
                     "quote_id": {
                       "type": "string"
+                    },
+                    "line_id": {
+                      "type": "string"
+                    },
+                    "options": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "group": {
+                            "type": "string"
+                          },
+                          "plugin": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "choices": {
+                            "type": [
+                              "null",
+                              "array"
+                            ],
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "price_minor": {
+                                  "type": "integer"
+                                },
+                                "qty": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "value",
+                                "label",
+                                "price_minor",
+                                "qty"
+                              ]
+                            }
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "price_minor": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "group",
+                          "plugin",
+                          "label",
+                          "kind",
+                          "price_minor"
+                        ]
+                      }
+                    },
+                    "chosen_amount": {
+                      "type": "boolean"
+                    },
+                    "offered_by": {
+                      "type": "string"
                     }
                   },
                   "required": [
