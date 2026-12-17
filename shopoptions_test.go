@@ -435,9 +435,17 @@ func TestTheShopKeepsTheOptionsDoor(t *testing.T) {
 	src := siblingSource(t, "commerce", "productoptions.go")
 	for _, want := range []string{"SetOptions(ctx context.Context, req nilda.OptionsSetRequest) (nilda.OptionsWriteAnswer, error)",
 		"UndoOptions(ctx context.Context, req nilda.UndoInput) (nilda.OptionsWriteAnswer, error)",
-		"ProductOptionsOf(ctx context.Context, req nilda.OptionsGetRequest) (nilda.OptionsGetAnswer, error)", ".Pick("} {
+		"ProductOptionsOf(ctx context.Context, req nilda.OptionsGetRequest) (nilda.OptionsGetAnswer, error)"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the shop's productoptions.go no longer says %s", want)
+		}
+	}
+	// The shop prices a basket line's picks with the one rule (ProductOptions.Pick) and its amount with ChosenAmount.Check,
+	// where it prices a line bought with choices (linechoices.go) — never a second rule of its own.
+	priced := siblingSource(t, "commerce", "linechoices.go")
+	for _, want := range []string{".Pick(", ".Check("} {
+		if !strings.Contains(priced, want) {
+			t.Errorf("the shop's linechoices.go no longer prices with the SDK's %s", want)
 		}
 	}
 	held := siblingSource(t, "commerce", "productoptions_test.go")

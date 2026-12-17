@@ -110,15 +110,15 @@ The refusals of an add, as JSON 409 `{"code", "message"}` beside the existing `o
 | `choice_refused` | a pick broke a rule; `message` is the sentence, `field` the group |
 | `amount_refused` | §4's bounds; `message` says them in the buyer's money |
 
-**Drawing the choices — `CommerceEndpoints.Choices`** (GET `?sku=<product or variant SKU>`, same-origin from the
-visitor's browser, `Cache-Control: no-store`): `ChoicesAnswer{sku, currency, groups[], amount}` — each group as §1 with
+**Drawing the choices — `CommerceEndpoints.ItemOptions`** (GET `?sku=<product or variant SKU>`, same-origin from the
+visitor's browser, `Cache-Control: no-store`): `ItemOptionsAnswer{sku, currency, groups[], amount}` — each group as §1 with
 each price **as this viewer pays it** (`shown_price_minor`: with the shop's tax when its prices are entered without it),
 labels in the visitor's language, and the item's buyer-chosen amount (§4) when it has one. A widget draws from this, never
 from its own copy, so the price it shows is the price charged. A widget posts the picks with `AddToCart`; the basket line
 the shop answers says the line's price.
 
 Today Core's product widget draws no options (its `CommerceProduct` has no place for them), so an options plugin ships its
-own product-page widget that draws `Choices` and posts `AddToCart`; Core's own button meets `choices_needed`. Core may draw
+own product-page widget that draws `ItemOptions` and posts `AddToCart`; Core's own button meets `choices_needed`. Core may draw
 them later from the same endpoint; nothing in the contract changes then.
 
 ## 4. The buyer-chosen amount — a product setting of the shop
@@ -140,15 +140,18 @@ what may be paid, a plugin only offers the line (§6).
 - The variant's price is not charged; the buyer's amount is the line's unit price, read the way the shop's prices are
   read (with tax when they include it) and taxed at the variant's tax class — a donation and a tip get their own tax class
   in the owner's tax table, the merchant's choice and responsibility (no tax figure in code).
-- `ChosenAmount.Check(amount)` is the one rule (codes `too_small`, `too_large`, `off_step`); `ParseAmount(text, currency)`
+- `ChosenAmount.Check(amount)` is the one rule (codes `too_small`, `too_large`, `off_step`); `ParseBuyerAmount(text, currency)`
   reads what a buyer typed ("12,50", "12.50") and REFUSES more decimals than the currency has — never rounded.
 - The same item chosen at two amounts is two lines (rule 5). A quantity above 1 is allowed (two tickets at 15.00 each).
 - **No discount takes money off it** — no code, no automatic discount, no member price, no offer, no plan (as a gift card):
   the buyer chose what to pay. It counts in the goods for a minimum order and a free-delivery threshold like any line.
 - Not in v1: recurring buyer-chosen amounts (a subscription line is refused), a percentage of the basket as a preset (a
   widget may compute "10 %" from the basket and send it as an amount; the shop checks only the bounds).
-- `shop.catalog/v1`'s `CatalogVariant` gains `chosen_amount` so a channel that cannot list a price the buyer sets (Google
-  Merchant) leaves the variant out.
+- `shop.catalog/v1`'s `CatalogVariant` gains `buyer_chooses_amount` (and `has_options`) so a channel that cannot list a
+  price the buyer sets (Google Merchant) leaves the variant out, and one that lists a price says it is a "from" price.
+- The amount is a price like every other in the shop: in a shop whose prices include VAT (the EU default) the buyer pays
+  what they typed; in one whose prices are entered without it, VAT is added as on every line. A tip or donation not
+  subject to VAT takes a tax class or status with no rate.
 
 ## 5. The order keeps what was chosen
 
@@ -181,6 +184,11 @@ line, `chosen_amount: true`. Its `unit_price_minor` already holds them, so:
   releases a hold whose order never appeared (`shop.orders/v1` `order.get` → `found: false` after its grace, say 30 minutes):
   a validate is followed by an order only when nothing after it refuses the checkout.
 
+**Status in the shop (2026-12-17, branch `claude/shop-choices-d3`):** `lines` and `order_id` are built
+(`checkoutlines.go`, `attributes.go`); the checkout draws a fixed-price item as an "Add … (+price)" button and a
+buyer-chosen one with its amount to type, until the basket holds it. The `listed` switch is NOT built yet: it waits for
+P10 to say it needs it (a tip product in the grids is cosmetic, not a missing door).
+
 ## 7. Testing (`nildatest`)
 
 `nildatest.OptionsShop` is the shop as an options plugin meets it: `options.set` / `undo` / `get` held to §2 (keys,
@@ -199,6 +207,13 @@ same cases.
 4. P10: tip presets as percentages of the basket — enough that your widget sends the computed amount?
 5. P10: is `order_id` in `validate` enough for slot capacity, or do you need a `release` callback from the shop?
 6. Both: anything an order line must show that §5 leaves out.
+
+**Status 2026-12-17:** no answer yet. The shop's first version takes the proposals: no `max_each` (one pick per choice),
+no file kind, groups edited by the plugin and shown read-only in the shop's product form ("Options other plugins added"),
+tip percentages computed by the widget, no release callback. Two things the first version REFUSES in words instead of
+guessing: `edit_order` of an order holding a line bought with choices (and adding an item that needs one), and an
+exchange of such a line — each points to the refund by line. A buy-now link and a draft order refuse an item that
+needs a choice: the buyer chooses on its page.
 
 ## 9. The market (read 2026-12-17)
 
