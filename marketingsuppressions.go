@@ -158,7 +158,7 @@ func (c *Core) SuppressMarketing(ctx context.Context, email, reason string, at t
 	}
 	body := map[string]string{"email": email, "reason": reason}
 	if !at.IsZero() {
-		body["at"] = at.UTC().Format(time.RFC3339)
+		body["at"] = at.UTC().Format(time.RFC3339Nano)
 	}
 	var env struct {
 		Data SuppressResult `json:"data"`

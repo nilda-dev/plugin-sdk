@@ -29,21 +29,17 @@ func TestAMarketingPluginMeetsTheShopsConsentThroughTheDesk(t *testing.T) {
 	defer srv.Close()
 	svc := core.API().Services()
 
+	// Ann is subscribed; Ben's tick waits for its click and Cat withdrew before this plugin ever had her: neither is
+	// handed over, and the cursor moves past both.
 	page, err := svc.MarketingContacts(ctx, nilda.MarketingContactsRequest{Limit: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(page.Contacts) != 2 || !page.More || page.Contacts[0].Email != "ann@example.com" ||
-		page.Contacts[1].State != nilda.MarketingPending {
+	if len(page.Contacts) != 1 || page.More || page.Contacts[0].Email != "ann@example.com" || page.Next != "4" {
 		t.Fatalf("first page: %+v", page)
 	}
-	rest, err := svc.MarketingContacts(ctx, nilda.MarketingContactsRequest{After: page.Next})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rest.Contacts) != 1 || rest.More || rest.Contacts[0].Email != "cat@example.com" ||
-		rest.Contacts[0].State != nilda.MarketingUnsubscribed || rest.Contacts[0].WithdrawnAt == nil {
-		t.Fatalf("second page: %+v", rest)
+	if rest, err := svc.MarketingContacts(ctx, nilda.MarketingContactsRequest{After: page.Next}); err != nil || len(rest.Contacts) != 0 {
+		t.Fatalf("nothing changed since: %+v %v", rest, err)
 	}
 	if got := shop.Recipients("ann@example.com"); len(got) != 1 || got[0] != "brevo" {
 		t.Fatalf("the shop did not note who it handed the address to: %v", got)

@@ -265,7 +265,8 @@ func (s *Suppressions) lift(w http.ResponseWriter, r *http.Request, caller strin
 }
 
 // ShopMarketing is a fake shop for a plugin that uses shop.marketing/v1 (SHOP_MARKETING.md): it keeps consents as the
-// shop keeps them — each change the next sequence, pending never subscribed, the later act winning and a tie going to
+// shop keeps them — each change the next sequence, a pending tick never handed over, a withdrawal only to a plugin that had the
+// address, the later act winning and a tie going to
 // the withdrawal, a withdrawal kept once per idempotency key with the plugin that made it — and answers the four
 // methods, checked by the SDK. Register it on a Services desk: desk.Provider("ecommerce", shop).
 type ShopMarketing struct {
@@ -396,6 +397,10 @@ func (m *ShopMarketing) MarketingContacts(ctx context.Context, req nilda.Marketi
 	slices.SortFunc(all, func(a, b nilda.MarketingContact) int { return int(a.Sequence - b.Sequence) })
 	out := nilda.MarketingContactsAnswer{Contacts: []nilda.MarketingContact{}, Next: req.After}
 	for _, c := range all {
+		if !m.handOut(ctx, c) {
+			out.Next = nilda.MarketingCursor(c.Sequence) // the cursor moves past it all the same
+			continue
+		}
 		if len(out.Contacts) == limit {
 			out.More = true
 			break
@@ -407,12 +412,28 @@ func (m *ShopMarketing) MarketingContacts(ctx context.Context, req nilda.Marketi
 	return out, nil
 }
 
+// handOut is the shop's rule: a subscribed contact to anybody, a withdrawal only to a plugin that had the address, a
+// pending tick to nobody.
+func (m *ShopMarketing) handOut(ctx context.Context, c nilda.MarketingContact) bool {
+	switch c.State {
+	case nilda.MarketingSubscribed:
+		return true
+	case nilda.MarketingUnsubscribed:
+		return slices.Contains(m.given[c.Email], nilda.CallOf(ctx).Caller)
+	default:
+		return false
+	}
+}
+
 // ResolveMarketingContact answers contact.resolve.
 func (m *ShopMarketing) ResolveMarketingContact(ctx context.Context, req nilda.MarketingResolveRequest) (nilda.MarketingResolveAnswer, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, c := range m.contacts {
 		if ContactRef(c.Email) == req.Contact {
+			if !m.handOut(ctx, *c) {
+				return nilda.MarketingResolveAnswer{}, nil
+			}
 			m.note(ctx, c.Email)
 			at := c.ChangedAt
 			return nilda.MarketingResolveAnswer{Found: true, Email: c.Email, State: c.State, ChangedAt: &at, Sequence: c.Sequence,

@@ -17,21 +17,29 @@ contract is that door. Its rules are the shop's to apply, not a plugin's to prom
 ## 2. The rules
 
 1. **Only a person with a recorded consent is handed to a plugin as subscribed.** A tick waiting for its confirming click
-   is `pending` — never mail it, never sync it to a provider as subscribed. Every contact carries `consented_at` (and
-   `confirmed_at` after a double opt-in click) and the `source` of its last change.
+   is `pending` — the shop never hands its address to a plugin (the click is what proves the address is the person's),
+   and a plugin never mails or syncs it as subscribed. A withdrawal is handed only to a plugin that was handed the
+   address before (it must stop mailing it; a plugin that never had it learns nothing). Every contact carries
+   `consented_at` (and `confirmed_at` after a double opt-in click) and the `source` of its last change. The cursor moves
+   past what is not handed over, so one contact never stops the list.
+   The shop answers the door only while the owner has granted it Core's suppression list (`marketing_suppressions`):
+   without it an unsubscribe by the site's link could not reach the consent, so the shop hands nobody over and answers
+   an error saying why.
 2. **An unsubscribe ANYWHERE withdraws marketing consent EVERYWHERE** (the site owner's decision of 2026-12-17):
    - the site's own unsubscribe link (Core's suppression list, §5) withdraws the shop's consent — the shop reads the list
      itself, so a site without any marketing plugin is consistent;
    - a withdrawal on the shop's own doors (My Account, the owner's `set_marketing_consent`) puts the address on Core's
      suppression list;
    - a provider's unsubscribe or spam complaint written back by a plugin with `consent.withdraw` does both.
-3. **The later act wins; a tie goes to the withdrawal.** A withdrawal reported with an `at` older than a consent the person
+3. **The later act wins; a tie goes to the withdrawal.** Moments are compared to the microsecond, and a reported `at`
+   ahead of the shop's clock counts as now. A withdrawal reported with an `at` older than a consent the person
    gave afterwards changes nothing (`changed: false`, `state: subscribed`); one at the very same moment withdraws. A
    person who consents again by their own act after an unsubscribe on Core's list has that unsubscribe lifted
    (`Core.LiftMarketingSuppression`, §5) — never a bounce or a complaint, and never for a consent somebody else wrote
    down for them.
 4. **No plugin can give a consent.** There is no subscribe method, and `consent.withdraw` is a FINAL write
-   (`ContractWrite.Final`, `WRITE_COMMANDS.md` §2 rule 4): it has no undo. Only the person consents again.
+   (`ContractWrite.Final`, `WRITE_COMMANDS.md` §2 rule 4): it has no undo. Only the person consents again: after a
+   person's own withdrawal the owner's note of a yes is a request the person's own click must confirm.
 5. **The shop notes every plugin it handed an address to** — by `contacts.list`, `contact.resolve` or `order.contact` —
    and names them in the person's access request (GDPR Art. 15(1)(c): the recipients).
 6. **A privacy erasure reaches every plugin that received the address.** Core's privacy erasure (`privacy.erase`,
@@ -53,8 +61,9 @@ contract is that door. Its rules are the shop's to apply, not a plugin's to prom
 
 A `MarketingContact` is `email`, `state` (`subscribed`, `pending`, `unsubscribed`), `changed_at`, `sequence` (the shop's
 counter of consent changes: it rises with every change, may skip, never goes back), `consented_at`, `confirmed_at`,
-`withdrawn_at`, `source` (`checkout`, `account`, `owner`, `site_unsubscribe`, or `plugin:<key>` for a plugin's
-withdrawal), `text_version`, `locale` and `customer_user_id`. No name and no postal address: a provider needs the address.
+`withdrawn_at`, `source` (`checkout`, `account`, `owner`, `site_unsubscribe`, `site_complaint`, `plugin:<key>` for a
+plugin's withdrawal, or `lapsed` for a consent that ended without anybody's act), `text_version`, `locale` and
+`customer_user_id`. No name and no postal address: a provider needs the address.
 
 All four are kept from the assistant (`agent: none`): the owner reads and changes consent through the shop's own
 abilities (`list_customers`, `set_marketing_consent`).
