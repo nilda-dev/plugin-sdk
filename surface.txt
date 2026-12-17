@@ -166,6 +166,12 @@ const CatalogDescribe
 const CatalogPageMax
 const CatalogProductGet
 const CatalogProductsPage
+const ChosenAmountMalformed
+const ChosenAmountMissing
+const ChosenAmountNotOn
+const ChosenAmountOffStep
+const ChosenAmountTooLarge
+const ChosenAmountTooSmall
 const ClassAccess
 const ClassAdditive
 const ClassAnalyze
@@ -185,6 +191,9 @@ const ColumnMoney
 const ColumnNumber
 const ColumnPercent
 const ColumnText
+const CommerceAmountRefusedCode
+const CommerceChoiceRefusedCode
+const CommerceChoicesNeededCode
 const CommerceFacetBrand
 const CommerceFacetCategory
 const CommerceFacetInStock
@@ -210,6 +219,7 @@ const ContractShopCatalog
 const ContractShopDeliverables
 const ContractShopEvents
 const ContractShopImport
+const ContractShopOptions
 const ContractShopOrders
 const ContractShopRewards
 const ContractShopSubscriptions
@@ -276,6 +286,8 @@ const EventContentUnpublished
 const EventContentUpdated
 const EventFormSubmitted
 const EventFormSubscribe
+const EventProductOptionsSet
+const EventProductOptionsUndone
 const EventRenewalFailed
 const EventRenewalPaid
 const EventRenewalPlaced
@@ -434,17 +446,21 @@ const MaxAttributeFields
 const MaxAttributeHelp
 const MaxAttributeLabel
 const MaxAttributeLanguages
+const MaxAttributeLines
 const MaxAttributeMessage
 const MaxAttributeSKUs
 const MaxAttributeText
 const MaxAttributeTextarea
 const MaxAttributeValues
 const MaxBasketBody
+const MaxBasketChoiceEntries
 const MaxBasketLineQty
 const MaxBasketLines
 const MaxBulkActionFields
 const MaxBulkBatch
 const MaxBulkSelection
+const MaxChosenAmountMinor
+const MaxChosenAmountPresets
 const MaxCommerceAICapability
 const MaxCommerceAIModel
 const MaxCommerceChoices
@@ -468,6 +484,7 @@ const MaxImportCallID
 const MaxImportInputBytes
 const MaxImportPlanned
 const MaxImportReason
+const MaxItemOptionsBody
 const MaxListFilters
 const MaxLookQuoteBody
 const MaxLookQuoteDiscounts
@@ -569,6 +586,14 @@ const MaxMediaUseNameBytes
 const MaxObligationKind
 const MaxObligationText
 const MaxObligations
+const MaxOptionChoices
+const MaxOptionGroups
+const MaxOptionHelp
+const MaxOptionLabel
+const MaxOptionPriceMinor
+const MaxOptionProblem
+const MaxOptionSKUs
+const MaxOptionText
 const MaxPageBulkActions
 const MaxPaymentAgreement
 const MaxPaymentCycle
@@ -639,6 +664,26 @@ const ObligationsListHook
 const ObligationsWindDownHook
 const OffSessionRecurring
 const OffSessionUnscheduled
+const OptionKindChoice
+const OptionKindText
+const OptionPickNotChoice
+const OptionPickNotOffer
+const OptionPickRequired
+const OptionPickTooFew
+const OptionPickTooLong
+const OptionPickTooMany
+const OptionPickTooShort
+const OptionPickType
+const OptionsGet
+const OptionsNoProduct
+const OptionsNoVariant
+const OptionsNotForKind
+const OptionsReplaced
+const OptionsSet
+const OptionsUndo
+const OptionsUndoneAlready
+const OptionsUnknownWrite
+const OptionsWrongCurrency
 const OrderGet
 const OrderStatusCancelled
 const OrderStatusCompleted
@@ -695,6 +740,7 @@ const PluginSetName
 const PrivacyBasisLegalClaims
 const PrivacyBasisLegalObligation
 const PrivacyHookBudget
+const ProductOptionsRecord
 const ProtocolVersion
 const RatesInvalid
 const RatesNoService
@@ -1013,6 +1059,7 @@ field AdIdentifiersAnswer.HashedEmail string json:hashed_email
 field AdIdentifiersRequest.OrderID string json:order_id
 field AdIdentifiersRequest.Scheme string json:scheme
 field AddToCartRequest.Attribution *FirstTouch json:attribution
+field AddToCartRequest.Choices *BasketChoices json:choices
 field AddToCartRequest.Product string json:product
 field AddToCartRequest.Quantity int64 json:quantity
 field AddToCartRequest.Variations map[string]string json:variations
@@ -1116,6 +1163,7 @@ field AttributeChoice.Label map[string]string json:label
 field AttributeChoice.Value string json:value
 field AttributeDescription.AddressSuggestions bool json:address_suggestions
 field AttributeDescription.Fields []AttributeField json:fields
+field AttributeDescription.Lines []AttributeLineOffer json:lines
 field AttributeDescription.Validates bool json:validates
 field AttributeDescription.WhenUnanswered string json:when_unanswered
 field AttributeError.Field string json:field
@@ -1139,6 +1187,10 @@ field AttributeField.Type string json:type
 field AttributeFieldsAnswer.Cached bool
 field AttributeFieldsAnswer.Description AttributeDescription
 field AttributeFieldsAnswer.Provider string
+field AttributeLineOffer.Help map[string]string json:help
+field AttributeLineOffer.Key string json:key
+field AttributeLineOffer.Label map[string]string json:label
+field AttributeLineOffer.SKU string json:sku
 field AttributeSetRequest.Field string json:field
 field AttributeSetRequest.Target AttributeTarget json:target
 field AttributeSetRequest.Value json.RawMessage json:value
@@ -1151,6 +1203,7 @@ field AttributeValidateRequest.Currency string json:currency
 field AttributeValidateRequest.Customer string json:customer
 field AttributeValidateRequest.Lines []AttributeBasketLine json:lines
 field AttributeValidateRequest.Locale string json:locale
+field AttributeValidateRequest.OrderID string json:order_id
 field AttributeValidateRequest.Values []AttributeValue json:values
 field AttributeValue.Field string json:field
 field AttributeValue.Kind string json:kind
@@ -1186,6 +1239,8 @@ field AuthStartRequest.Provider string json:provider
 field AuthStartRequest.RedirectURI string json:redirect_uri
 field AuthStartRequest.State string json:state
 field BasketAnswer.Lines []BasketLine json:lines
+field BasketChoices.AmountMinor *int64 json:amount_minor
+field BasketChoices.Options map[string]json.RawMessage json:options
 field BasketLine.Qty int64 json:qty
 field BasketLine.SKU string json:sku
 field BindResult.Bound bool json:bound
@@ -1285,8 +1340,10 @@ field CatalogUnitPricing.Quantity float64 json:quantity
 field CatalogUnitPricing.ShownUnitPriceMinor int64 json:shown_unit_price_minor
 field CatalogVariant.Availability string json:availability
 field CatalogVariant.AvailabilityDate *time.Time json:availability_date
+field CatalogVariant.BuyerChoosesAmount bool json:buyer_chooses_amount
 field CatalogVariant.Currency string json:currency
 field CatalogVariant.GTIN string json:gtin
+field CatalogVariant.HasOptions bool json:has_options
 field CatalogVariant.ImageURL string json:image_url
 field CatalogVariant.MPN string json:mpn
 field CatalogVariant.Options map[string]string json:options
@@ -1303,6 +1360,14 @@ field CatalogVariant.ShownSalePriceMinor *int64 json:shown_sale_price_minor
 field CatalogVariant.Title string json:title
 field CatalogVariant.UnitPricing *CatalogUnitPricing json:unit_pricing
 field CatalogVariant.WeightGrams *int64 json:weight_grams
+field ChosenAmount.Label map[string]string json:label
+field ChosenAmount.MaxMinor int64 json:max_minor
+field ChosenAmount.MinMinor int64 json:min_minor
+field ChosenAmount.On bool json:on
+field ChosenAmount.PresetsMinor []int64 json:presets_minor
+field ChosenAmount.StepMinor int64 json:step_minor
+field ChosenAmount.SuggestedMinor int64 json:suggested_minor
+field ChosenAmountError.Code string
 field ChosenServicePoint.ID string json:id
 field ChosenServicePoint.PostNumber string json:post_number
 field CommerceAIRecord.At time.Time json:at
@@ -1329,6 +1394,7 @@ field CommerceEndpoints.Basket string json:basket
 field CommerceEndpoints.Cart string json:cart
 field CommerceEndpoints.Checkout string json:checkout
 field CommerceEndpoints.Express string json:express
+field CommerceEndpoints.ItemOptions string json:item_options
 field CommerceEndpoints.LookQuote string json:look_quote
 field CommerceEndpoints.PaymentMarks []string json:payment_marks
 field CommerceEndpoints.Reviews string json:reviews
@@ -1706,6 +1772,10 @@ field InitResult.Hooks []string
 field InitResult.RouteAddr string
 field InitResult.Schedules []Schedule
 field InitResult.VisitorTools []VisitorTool
+field ItemOptionsAnswer.Amount *ShownChosenAmount json:amount
+field ItemOptionsAnswer.Currency string json:currency
+field ItemOptionsAnswer.Groups []ShownOptionGroup json:groups
+field ItemOptionsAnswer.SKU string json:sku
 field LabelRequest.Customs *Customs json:customs
 field LabelRequest.Destination ShipAddress json:destination
 field LabelRequest.Key string json:key
@@ -1899,6 +1969,44 @@ field Obligation.WindDown string json:wind_down
 field ObligationsAnswer.Obligations []Obligation json:obligations
 field ObligationsRequest.For string json:for
 field ObligationsRequest.Locale string json:locale
+field OptionChoice.Default bool json:default
+field OptionChoice.Label map[string]string json:label
+field OptionChoice.PriceMinor int64 json:price_minor
+field OptionChoice.Value string json:value
+field OptionGroup.Choices []OptionChoice json:choices
+field OptionGroup.Help map[string]string json:help
+field OptionGroup.Key string json:key
+field OptionGroup.Kind string json:kind
+field OptionGroup.Label map[string]string json:label
+field OptionGroup.Max int json:max
+field OptionGroup.MaxLength int json:max_length
+field OptionGroup.Min int json:min
+field OptionGroup.MinLength int json:min_length
+field OptionGroup.PriceMinor int64 json:price_minor
+field OptionGroup.SKUs []string json:skus
+field OptionPickError.Code string
+field OptionPickError.Group string
+field OptionsGetAnswer.Currency string json:currency
+field OptionsGetAnswer.Found bool json:found
+field OptionsGetAnswer.Groups []OptionGroup json:groups
+field OptionsGetAnswer.ProductSKU string json:product_sku
+field OptionsGetAnswer.RecordID string json:record_id
+field OptionsGetRequest.SKU string json:sku
+field OptionsSetRequest.Currency string json:currency
+field OptionsSetRequest.Groups []OptionGroup json:groups
+field OptionsSetRequest.SKU string json:sku
+field OptionsWriteAnswer.Problem string json:problem
+field OptionsWriteAnswer.ProductSKU string json:product_sku
+field OptionsWriteAnswer.Refused string json:refused
+field OrderLineChoice.Label string json:label
+field OrderLineChoice.PriceMinor int64 json:price_minor
+field OrderLineChoice.Value string json:value
+field OrderLineOption.Choices []OrderLineChoice json:choices
+field OrderLineOption.Group string json:group
+field OrderLineOption.Kind string json:kind
+field OrderLineOption.Label string json:label
+field OrderLineOption.PriceMinor int64 json:price_minor
+field OrderLineOption.Text string json:text
 field PageForm.AlwaysAsk bool json:always_ask
 field PageForm.Ask string json:ask
 field PageForm.Confirm string json:confirm
@@ -2221,6 +2329,17 @@ field PickAction.Tone string json:tone
 field PickGroupBy.Column string json:column
 field PickGroupBy.ContentColumn string json:content_column
 field PickGroupBy.Taxonomy string json:taxonomy
+field PickedChoice.Label map[string]string json:label
+field PickedChoice.PriceMinor int64 json:price_minor
+field PickedChoice.Value string json:value
+field PickedOption.Choices []PickedChoice json:choices
+field PickedOption.Group string json:group
+field PickedOption.Kind string json:kind
+field PickedOption.Label map[string]string json:label
+field PickedOption.PriceMinor int64 json:price_minor
+field PickedOption.Text string json:text
+field PickedOptions.Groups []PickedOption json:groups
+field PickedOptions.UnitMinor int64 json:unit_minor
 field PluginAccount.Host string json:host
 field PluginAccount.Name string json:name
 field PluginClient.Broker *plugin.GRPCBroker
@@ -2251,6 +2370,7 @@ field PrivacyRecord.Phone string json:phone
 field PrivacyRequest.Emails []string json:emails
 field PrivacyRequest.Phones []string json:phones
 field PrivacyRequest.RequestID string json:request_id
+field ProductOptionGroup.Plugin string json:plugin
 field ProvidedAccountSection.Provider string
 field PublishResult.BecameFrontPage bool json:became_front_page
 field PublishResult.Status string json:status
@@ -2483,6 +2603,7 @@ field ShipAddress.Name string json:name
 field ShipAddress.Phone string json:phone
 field ShipAddress.PostalCode string json:postal_code
 field ShipAddress.Region string json:region
+field ShopEventLine.LineID string json:line_id
 field ShopEventLine.NetMinor int64 json:net_minor
 field ShopEventLine.ProductSKU string json:product_sku
 field ShopEventLine.Quantity int64 json:quantity
@@ -2784,7 +2905,10 @@ field ShopOrderEvent.ShippingMinor int64 json:shipping_minor
 field ShopOrderEvent.TaxMinor int64 json:tax_minor
 field ShopOrderEvent.TotalMinor int64 json:total_minor
 field ShopOrderEvent.Type string json:type
+field ShopOrderLine.ChosenAmount bool json:chosen_amount
+field ShopOrderLine.LineID string json:line_id
 field ShopOrderLine.OfferID string json:offer_id
+field ShopOrderLine.Options []OrderLineOption json:options
 field ShopOrderLine.ProductSKU string json:product_sku
 field ShopOrderLine.Quantity int64 json:quantity
 field ShopOrderLine.QuantityRefunded int64 json:quantity_refunded
@@ -2795,6 +2919,26 @@ field ShopOrderLine.UnitPriceMinor int64 json:unit_price_minor
 field ShopOrderRequest.OrderID string json:order_id
 field ShopOrderResult.Found bool json:found
 field ShopOrderResult.Order *ShopOrder json:order
+field ShownChosenAmount.Label string json:label
+field ShownChosenAmount.MaxMinor int64 json:max_minor
+field ShownChosenAmount.MinMinor int64 json:min_minor
+field ShownChosenAmount.PresetsMinor []int64 json:presets_minor
+field ShownChosenAmount.StepMinor int64 json:step_minor
+field ShownChosenAmount.SuggestedMinor int64 json:suggested_minor
+field ShownOptionChoice.Default bool json:default
+field ShownOptionChoice.Label string json:label
+field ShownOptionChoice.ShownPriceMinor int64 json:shown_price_minor
+field ShownOptionChoice.Value string json:value
+field ShownOptionGroup.Choices []ShownOptionChoice json:choices
+field ShownOptionGroup.Group string json:group
+field ShownOptionGroup.Help string json:help
+field ShownOptionGroup.Kind string json:kind
+field ShownOptionGroup.Label string json:label
+field ShownOptionGroup.Max int json:max
+field ShownOptionGroup.MaxLength int json:max_length
+field ShownOptionGroup.Min int json:min
+field ShownOptionGroup.MinLength int json:min_length
+field ShownOptionGroup.ShownPriceMinor int64 json:shown_price_minor
 field Site.BaseURL string json:base_url
 field Site.Description string json:description
 field Site.Locale string json:locale
@@ -3179,6 +3323,7 @@ func CarrierMethods(Carrier) ([]ServiceMethod)
 func CatalogMethods(CatalogProvider) ([]ServiceMethod)
 func CheckBody(json.RawMessage) (error)
 func ColumnTypes() ([]string)
+func CommerceChoiceRefusal(http.ResponseWriter, string, string, string)
 func CommerceFacetKey(string, string) (string)
 func CommerceLocaleOf(context.Context) (string, bool)
 func CommerceOutOfStock(http.ResponseWriter, string)
@@ -3190,8 +3335,10 @@ func Contracts() ([]ServiceContract, error)
 func CurrentUser(*http.Request) (Viewer, bool)
 func DecodeBasketAnswer(io.Reader) (BasketAnswer, error)
 func DecodeExpressRequest(io.Reader) (ExpressRequest, error)
+func DecodeItemOptionsAnswer(io.Reader) (ItemOptionsAnswer, error)
 func DecodeLookQuoteRequest(io.Reader) (LookQuoteRequest, error)
 func DecodeShopOrderEvent(string, []byte) (ShopOrderEvent, error)
+func DefaultChosenAmount() (ChosenAmount)
 func DeliverablesMethods(DeliverablesProvider) ([]ServiceMethod)
 func DispatchAccount(context.Context, string, []byte, AccountHandler) ([]byte, bool, error)
 func DispatchAdminAction(context.Context, string, []byte, func(context.Context, AdminAction) (AdminActionResult, error)) ([]byte, bool, error)
@@ -3248,7 +3395,10 @@ func NormalizePrivacyPhone(string) (string)
 func NotToldConsent(time.Time) (ConsentSnapshot)
 func ObjectSchema(map[string]any, ...string) (json.RawMessage)
 func OffSessionOf(PaymentMandate, string) (string)
+func OptionsMethods(OptionsProvider) ([]ServiceMethod)
+func OptionsRefusals() ([]string)
 func OrdersMethods(OrdersProvider) ([]ServiceMethod)
+func ParseBuyerAmount(string, string) (int64, error)
 func ParseContract([]byte) (ServiceContract, error)
 func ParseMinor(string, string) (int64, error)
 func PaymentCanMove(string, string) (bool)
@@ -3354,6 +3504,9 @@ imethod Handler.Init(context.Context, *Core) (InitResult, error)
 imethod LinkTargetProvider.LinkTargets(context.Context, LinkTargetsRequest) ([]LinkTarget, error)
 imethod ObligationsHolder.Obligations(context.Context, ObligationsRequest) ([]Obligation, error)
 imethod ObligationsHolder.WindDown(context.Context, WindDownRequest) (WindDownResult, error)
+imethod OptionsProvider.ProductOptionsOf(context.Context, OptionsGetRequest) (OptionsGetAnswer, error)
+imethod OptionsProvider.SetOptions(context.Context, OptionsSetRequest) (OptionsWriteAnswer, error)
+imethod OptionsProvider.UndoOptions(context.Context, UndoInput) (OptionsWriteAnswer, error)
 imethod OrdersProvider.ShopOrder(context.Context, ShopOrderRequest) (ShopOrderResult, error)
 imethod PaymentCapturer.CapturePayment(context.Context, PaymentCaptureRequest) (PaymentCaptureResult, error)
 imethod PaymentCapturer.VoidPayment(context.Context, PaymentVoidRequest) (PaymentVoidResult, error)
@@ -3463,6 +3616,7 @@ method (*APIError) Retryable() (bool)
 method (*AbilityUndo) UnmarshalJSON([]byte) (error)
 method (*AddressSuggestLimiter) Allow(string, time.Time) (bool)
 method (*AttributeValueError) Error() (string)
+method (*ChosenAmountError) Error() (string)
 method (*Core) API() (*API)
 method (*Core) Emit(context.Context, string, any) (error)
 method (*Core) HasAPI() (bool)
@@ -3501,6 +3655,7 @@ method (*OIDCClient) GoString() (string)
 method (*OIDCClient) LogValue() (slog.Value)
 method (*OIDCClient) Ready(context.Context) (bool, string)
 method (*OIDCClient) String() (string)
+method (*OptionPickError) Error() (string)
 method (*Payments) Authorize(context.Context, string, PaymentAuthorization) (PaymentSession, error)
 method (*Payments) Capture(context.Context, string, string, int64) (PaymentSession, error)
 method (*Payments) ChargeSaved(context.Context, string, PaymentChargeParams) (PaymentSession, error)
@@ -3554,10 +3709,12 @@ method (*Services) MethodUpdateLink(context.Context, SubscriptionMethodLinkReque
 method (*Services) OrderDeliverables(context.Context, DeliverablesRequest) ([]DeliveredItem, int, error)
 method (*Services) PlaceRenewal(context.Context, string, SubscriptionRenewalRequest) (SubscriptionRenewalAnswer, error)
 method (*Services) PlanShopImport(context.Context, string, ShopImportActRequest) (ShopImportPlan, error)
+method (*Services) ProductOptionsOf(context.Context, string) (OptionsGetAnswer, error)
 method (*Services) PutShopImportRecords(context.Context, string, ShopImportBatch) (ShopImportAnswer, error)
 method (*Services) RenewalPayLink(context.Context, SubscriptionPayLinkRequest) (SubscriptionLinkAnswer, error)
 method (*Services) ResolveAddress(context.Context, string, AddressResolveRequest) (AddressResolveAnswer, error)
 method (*Services) SetAttribute(context.Context, string, AttributeSetRequest) (AttributeWriteAnswer, error)
+method (*Services) SetProductOptions(context.Context, string, OptionsSetRequest) (OptionsWriteAnswer, error)
 method (*Services) ShippingDocuments(context.Context, string, DocumentsRequest) (DocumentsResult, error)
 method (*Services) ShippingRates(context.Context, RatesRequest, ServiceCallOptions) ([]CarrierRatesAnswer, []ServiceMiss, error)
 method (*Services) ShippingServicePoints(context.Context, string, ServicePointsRequest) (ServicePointsResult, error)
@@ -3569,6 +3726,7 @@ method (*Services) ShopOrder(context.Context, string) (ShopOrderResult, error)
 method (*Services) SuggestAddresses(context.Context, string, AddressSuggestRequest) (AddressSuggestAnswer, error)
 method (*Services) TrackShipment(context.Context, string, TrackRequest) (TrackResult, error)
 method (*Services) UndoAttribute(context.Context, string, string) (AttributeWriteAnswer, error)
+method (*Services) UndoProductOptions(context.Context, string, string) (OptionsWriteAnswer, error)
 method (*Services) UndoReward(context.Context, string, string, string) (RewardWriteAnswer, error)
 method (*Services) UndoShopImport(context.Context, string, ShopImportUndoRequest) (ShopImportActPage, error)
 method (*Services) ValidateAttributes(context.Context, string, AttributeDescription, AttributeValidateRequest) (AttributeValidateAnswer, error)
@@ -3602,6 +3760,8 @@ method (AttributeValidateRequest) Validate() (error)
 method (AttributeWriteAnswer) Validate() (error)
 method (BasketAnswer) HoldsOnly(LookQuoteRequest) (bool)
 method (BasketAnswer) Validate() (error)
+method (BasketChoices) Empty() (bool)
+method (BasketChoices) Validate() (error)
 method (CarrierDescription) Validate() (error)
 method (CatalogDescription) Validate() (error)
 method (CatalogPage) Validate() (error)
@@ -3610,6 +3770,8 @@ method (CatalogProduct) Validate() (error)
 method (CatalogProductRequest) Validate() (error)
 method (CatalogProductResult) Validate() (error)
 method (CatalogVariant) Validate() (error)
+method (ChosenAmount) Check(int64) (error)
+method (ChosenAmount) Validate() (error)
 method (ChosenServicePoint) Validate() (error)
 method (ClientAction) GoString() (string)
 method (ClientAction) String() (string)
@@ -3647,6 +3809,7 @@ method (FormField) MarshalJSON() ([]byte, error)
 method (FormUndo) MarshalJSON() ([]byte, error)
 method (HTMLBodyLeft) Any() (bool)
 method (ImportCall) Validate() (error)
+method (ItemOptionsAnswer) Validate() (error)
 method (LabelRequest) Validate() (error)
 method (LabelResult) Validate() (error)
 method (LabelResult) ValidateFor(LabelRequest) (error)
@@ -3660,6 +3823,12 @@ method (LookQuoteRefusal) Validate() (error)
 method (LookQuoteRequest) Validate() (error)
 method (Obligation) Validate() (error)
 method (ObligationsAnswer) Validate() (error)
+method (OptionGroup) ForSKU(string) (bool)
+method (OptionGroup) Required() (bool)
+method (OptionGroup) Validate() (error)
+method (OptionsGetAnswer) Validate() (error)
+method (OptionsSetRequest) Validate() (error)
+method (OptionsWriteAnswer) Validate() (error)
 method (PageForm) MarshalJSON() ([]byte, error)
 method (PageForm) Validate() (error)
 method (Parcel) Validate() (error)
@@ -3691,10 +3860,14 @@ method (PaymentSaved) Validate() (error)
 method (PaymentSavedToken) GoString() (string)
 method (PaymentSavedToken) String() (string)
 method (PaymentSessionParams) Validate() (error)
+method (PickedOptions) Choices() (map[string]json.RawMessage)
+method (PickedOptions) Key() (string)
 method (PrivacyErasure) Validate() (error)
 method (PrivacyExport) Validate(PrivacyRequest) (error)
 method (PrivacyRequest) Asked(string) (bool)
 method (PrivacyRequest) AskedPhone(string) (bool)
+method (ProductOptionGroup) Name() (string)
+method (ProductOptions) Pick(string, map[string]json.RawMessage) (PickedOptions, error)
 method (ProvidedAccountSection) ID() (string)
 method (RatesRequest) Validate() (error)
 method (RatesResult) Validate() (error)
@@ -3812,6 +3985,7 @@ type AttributeDescription
 type AttributeError
 type AttributeField
 type AttributeFieldsAnswer
+type AttributeLineOffer
 type AttributeProvider
 type AttributeSetRequest
 type AttributeTarget
@@ -3830,6 +4004,7 @@ type AuthProvider
 type AuthProviderStatus
 type AuthStartRequest
 type BasketAnswer
+type BasketChoices
 type BasketLine
 type BindResult
 type BulkAction
@@ -3855,6 +4030,8 @@ type CatalogProductResult
 type CatalogProvider
 type CatalogUnitPricing
 type CatalogVariant
+type ChosenAmount
+type ChosenAmountError
 type ChosenServicePoint
 type Class
 type ClientAction
@@ -3944,6 +4121,7 @@ type ImportRedirectRemoval
 type ImportRedirectResult
 type ImportSafetyCopy
 type InitResult
+type ItemOptionsAnswer
 type LabelRequest
 type LabelResult
 type LayoutNode
@@ -3982,6 +4160,16 @@ type Obligation
 type ObligationsAnswer
 type ObligationsHolder
 type ObligationsRequest
+type OptionChoice
+type OptionGroup
+type OptionPickError
+type OptionsGetAnswer
+type OptionsGetRequest
+type OptionsProvider
+type OptionsSetRequest
+type OptionsWriteAnswer
+type OrderLineChoice
+type OrderLineOption
 type OrdersProvider
 type PageForm
 type PageMobile
@@ -4049,6 +4237,9 @@ type PermissionDecl
 type PersonalDataHolder
 type PickAction
 type PickGroupBy
+type PickedChoice
+type PickedOption
+type PickedOptions
 type PluginAccount
 type PluginClient
 type PluginMobile
@@ -4059,6 +4250,8 @@ type PrivacyKept
 type PrivacyPolicy
 type PrivacyRecord
 type PrivacyRequest
+type ProductOptionGroup
+type ProductOptions
 type ProvidedAccountSection
 type PublishResult
 type PublishedPage
@@ -4167,6 +4360,9 @@ type ShopOrderEvent
 type ShopOrderLine
 type ShopOrderRequest
 type ShopOrderResult
+type ShownChosenAmount
+type ShownOptionChoice
+type ShownOptionGroup
 type Site
 type SiteAuditFinding
 type SiteAuditPage

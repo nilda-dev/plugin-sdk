@@ -109,6 +109,9 @@
                       },
                       "tax_minor": {
                         "type": "integer"
+                      },
+                      "line_id": {
+                        "type": "string"
                       }
                     },
                     "required": [

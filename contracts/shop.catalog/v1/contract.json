@@ -246,6 +246,12 @@
                       },
                       "image_url": {
                         "type": "string"
+                      },
+                      "buyer_chooses_amount": {
+                        "type": "boolean"
+                      },
+                      "has_options": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -455,6 +461,12 @@
                     },
                     "image_url": {
                       "type": "string"
+                    },
+                    "buyer_chooses_amount": {
+                      "type": "boolean"
+                    },
+                    "has_options": {
+                      "type": "boolean"
                     }
                   },
                   "required": [

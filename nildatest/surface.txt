@@ -55,6 +55,18 @@ field ImportRule.From string
 field ImportRule.ID string
 field ImportRule.To string
 field KeyGivenTwice.At string
+field OptionsLine.ChosenAmount bool
+field OptionsLine.Picked nilda.PickedOptions
+field OptionsLine.SKU string
+field OptionsLine.UnitMinor int64
+field OptionsShopUnderTest.BasePriceMinor int64
+field OptionsShopUnderTest.Currency string
+field OptionsShopUnderTest.GiftCard string
+field OptionsShopUnderTest.Other string
+field OptionsShopUnderTest.PriceLine func(ctx context.Context, sku string, choices nilda.BasketChoices) (int64, error)
+field OptionsShopUnderTest.Product string
+field OptionsShopUnderTest.Provider nilda.OptionsProvider
+field OptionsShopUnderTest.Variants [2]string
 field Payments.Now func() time.Time
 field Payments.Site *Site
 field Payments.SiteURL string
@@ -135,6 +147,7 @@ func New(string, ...string) (*nilda.Core, *Host)
 func NewAttributeShop(*Services) (*AttributeShop)
 func NewImports() (*Imports)
 func NewLicence() (*Licence)
+func NewOptionsShop(*Services, string) (*OptionsShop)
 func NewPayments() (*Payments)
 func NewReference() (*Reference)
 func NewSecrets() (*Secrets)
@@ -145,6 +158,7 @@ func NewStorefront(nilda.Commerce) (*Storefront)
 func NewStubCarrier(string, ...nilda.CarrierRate) (*StubCarrier)
 func NewTrash() (*Trash)
 func NewWithAPI(string, http.Handler, ...string) (*nilda.Core, *Host, *httptest.Server)
+func OptionsConformance(*testing.T, OptionsShopUnderTest)
 func SetSettings(*nilda.Core, map[string]any)
 func StubService(string, string, func(in json.RawMessage) (any, error)) (nilda.ServiceProvider)
 func Webhook(http.Handler, string, []byte, http.Header) (*http.Response)
@@ -197,6 +211,16 @@ method (*Licence) Binds() (int)
 method (*Licence) Core(string, ...string) (*nilda.Core, *Host, *httptest.Server)
 method (*Licence) Licence() (nilda.Licence)
 method (*Licence) Set(nilda.Licence)
+method (*OptionsShop) AddGiftCard(string, int64)
+method (*OptionsShop) AddProduct(string, int64, ...string)
+method (*OptionsShop) Close()
+method (*OptionsShop) Events() ([]ShopEvent)
+method (*OptionsShop) PriceLine(string, nilda.BasketChoices) (OptionsLine, error)
+method (*OptionsShop) ProductOptionsOf(context.Context, nilda.OptionsGetRequest) (nilda.OptionsGetAnswer, error)
+method (*OptionsShop) ServiceMethods() ([]nilda.ServiceMethod)
+method (*OptionsShop) SetChosenAmount(string, nilda.ChosenAmount) (error)
+method (*OptionsShop) SetOptions(context.Context, nilda.OptionsSetRequest) (nilda.OptionsWriteAnswer, error)
+method (*OptionsShop) UndoOptions(context.Context, nilda.UndoInput) (nilda.OptionsWriteAnswer, error)
 method (*Payments) ChargeSaved(context.Context, string, nilda.PaymentChargeParams) (nilda.PaymentSession, error)
 method (*Payments) Consumer(string, nilda.PaymentConsumer)
 method (*Payments) Core(string, ...string) (*nilda.Core, *Host, *httptest.Server)
@@ -311,6 +335,9 @@ type ImportRule
 type Imports
 type KeyGivenTwice
 type Licence
+type OptionsLine
+type OptionsShop
+type OptionsShopUnderTest
 type Payments
 type Reference
 type Revocation
@@ -330,6 +357,7 @@ type Visitor
 var ErrAddressesNotOffered
 var ErrAttributeNeedsKey
 var ErrAttributeNotThroughCore
+var ErrChoicesNeeded
 var ErrImportNotGranted
 var ErrImportOff
 var ErrKeyGivenTwice

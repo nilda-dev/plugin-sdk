@@ -169,6 +169,8 @@ type ShopEventLine struct {
 	// NetMinor is the line's goods after its share of the discounts, tax excluded, for Quantity; TaxMinor its tax.
 	NetMinor int64 `json:"net_minor"`
 	TaxMinor int64 `json:"tax_minor"`
+	// LineID is the order line's own id: one SKU bought with different options is two lines, two entries (v0.89.0).
+	LineID string `json:"line_id,omitempty"`
 }
 
 // ShopOrderEvent is the data of every shop.events/v1 event.

@@ -133,6 +133,40 @@
           },
           "address_suggestions": {
             "type": "boolean"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "help": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "key",
+                "sku",
+                "label"
+              ]
+            }
           }
         },
         "required": [
@@ -216,6 +250,9 @@
                 "value"
               ]
             }
+          },
+          "order_id": {
+            "type": "string"
           }
         },
         "required": [

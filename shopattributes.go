@@ -220,7 +220,25 @@ type AttributeDescription struct {
 	WhenUnanswered string `json:"when_unanswered,omitempty"`
 	// AddressSuggestions says the plugin answers address.suggest and address.resolve.
 	AddressSuggestions bool `json:"address_suggestions,omitempty"`
+	// Lines are items the shop OFFERS at checkout for this plugin (v0.89.0, EXPERIMENTAL; docs/SHOP_OPTIONS.md §6):
+	// gift wrapping, a tip. Each names one of the merchant's own items by SKU; the shop draws a tick for an item of a
+	// fixed price or the amount picker of an item whose amount is the buyer's, and adds or takes out the line itself —
+	// priced, taxed, refunded and invoiced as any line. The plugin never prices it.
+	Lines []AttributeLineOffer `json:"lines,omitempty"`
 }
+
+// AttributeLineOffer is one item the checkout offers for a plugin.
+type AttributeLineOffer struct {
+	// Key is ^[a-z][a-z0-9_]{0,39}$, unique among the plugin's lines.
+	Key string `json:"key"`
+	// SKU names the merchant's item: a variant's SKU, or a product's with one variant.
+	SKU   string            `json:"sku"`
+	Label map[string]string `json:"label"`
+	Help  map[string]string `json:"help,omitempty"`
+}
+
+// MaxAttributeLines is how many items one plugin's checkout offers.
+const MaxAttributeLines = 5
 
 // AttributeValue is one value of a field.
 type AttributeValue struct {
@@ -251,6 +269,12 @@ type AttributeValidateRequest struct {
 	Locale   string                `json:"locale,omitempty"` // the buyer's language, for the messages
 	Lines    []AttributeBasketLine `json:"lines"`
 	Values   []AttributeValue      `json:"values"`
+	// OrderID is the id the order WILL have if it is placed (v0.89.0): a plugin that holds something for the order — a
+	// delivery slot's place — holds it under this id when it answers, confirms it on ecommerce.order.paid, gives it back
+	// on ecommerce.order.cancelled, and gives back a hold whose order never appeared (shop.orders/v1 order.get answers
+	// found: false after a grace of its choosing): a validate is followed by an order only when nothing after it refuses
+	// the checkout. "" from a shop built before it.
+	OrderID string `json:"order_id,omitempty"`
 }
 
 // AttributeError is one reason the order may not be placed: the field (and line) it is about, and the sentence the
@@ -399,8 +423,27 @@ var attributeTextMax = map[string]int{AttributeText: MaxAttributeText, Attribute
 
 // Validate refuses a description the shop could not draw or keep.
 func (d AttributeDescription) Validate() error {
-	if len(d.Fields) == 0 && !d.AddressSuggestions {
-		return errors.New("nilda: a description offers nothing — no field and no address suggestions")
+	if len(d.Fields) == 0 && !d.AddressSuggestions && len(d.Lines) == 0 {
+		return errors.New("nilda: a description offers nothing — no field, no line and no address suggestions")
+	}
+	if len(d.Lines) > MaxAttributeLines {
+		return fmt.Errorf("nilda: a plugin offers at most %d lines at checkout, got %d", MaxAttributeLines, len(d.Lines))
+	}
+	lineKeys := map[string]bool{}
+	for _, l := range d.Lines {
+		if !attributeKeyRe.MatchString(l.Key) || lineKeys[l.Key] {
+			return fmt.Errorf("nilda: a checkout line's key is lower-case letters, digits and _, at most %d, unique; got %q", maxAttributeKey, l.Key)
+		}
+		lineKeys[l.Key] = true
+		if err := attributeText("a checkout line's sku", l.SKU, maxAttributeID, true); err != nil {
+			return err
+		}
+		if err := attributeWords("label", l.Label, MaxAttributeLabel, true); err != nil {
+			return fmt.Errorf("nilda: checkout line %s: %w", l.Key, err)
+		}
+		if err := attributeWords("help", l.Help, MaxAttributeHelp, false); err != nil {
+			return fmt.Errorf("nilda: checkout line %s: %w", l.Key, err)
+		}
 	}
 	if len(d.Fields) > MaxAttributeFields {
 		return fmt.Errorf("nilda: a plugin declares at most %d fields, got %d", MaxAttributeFields, len(d.Fields))
@@ -759,6 +802,9 @@ func (r AttributeValidateRequest) Validate() error {
 		return fmt.Errorf("nilda: %q is not a language tag", r.Locale)
 	}
 	if err := attributeText("the customer", r.Customer, maxAttributeID, false); err != nil {
+		return err
+	}
+	if err := attributeText("the order's id", r.OrderID, maxAttributeID, false); err != nil {
 		return err
 	}
 	if len(r.Values) > MaxAttributeValues || len(r.Lines) > MaxAttributeValues {
