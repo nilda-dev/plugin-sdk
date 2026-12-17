@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.89.0 — unreleased (door D3: priced options and buyer-chosen amounts, EXPERIMENTAL)
+## v0.89.0 — 2026-12-17 (door D3: priced options and buyer-chosen amounts, EXPERIMENTAL)
 
 Additive. The shop's door D3 (`docs/SHOP_OPTIONS.md`): an options plugin writes priced option groups onto the shop's
 products, the shop prices them inside its own pipeline and keeps them on the order line; and a variant's amount can be
