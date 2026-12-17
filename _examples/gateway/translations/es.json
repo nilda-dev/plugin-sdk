@@ -1,0 +1,11 @@
+{
+  "checkout.already": "Este pago ya está {status}.",
+  "checkout.back": "Volver al sitio",
+  "checkout.decline": "Rechazar",
+  "checkout.link_invalid": "Este enlace de pago no es válido.",
+  "checkout.no_money": "No se mueve dinero: esta es una pasarela de prueba.",
+  "checkout.no_such_payment": "No existe ese pago.",
+  "checkout.not_recorded": "El sitio no pudo registrar el pago. Vuelve atrás e inténtalo de nuevo.",
+  "checkout.pay": "Pagar",
+  "checkout.title": "Pago de prueba"
+}

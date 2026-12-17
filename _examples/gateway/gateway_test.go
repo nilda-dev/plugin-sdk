@@ -287,3 +287,24 @@ func (r rig) paid(t *testing.T) nilda.PaymentSession {
 	}
 	return r.status(t, s.ID)
 }
+
+// The payer's words are whole in the six languages, named by key in Go, never written there (plugin-sdk v0.91.0) — the
+// check a real gateway copies with this directory.
+func TestThePayersWordsAreWhole(t *testing.T) {
+	nildatest.CheckWords(t, nildatest.WordsCheck{})
+}
+
+// The processor's page speaks the payer's language: the session's locale picks the words.
+func TestTheProcessorsPageSpeaksThePayersLanguage(t *testing.T) {
+	if got := words.T("de-AT", "checkout.pay", nil); got != "Bezahlen" {
+		t.Errorf("de-AT: %q", got)
+	}
+	if got := words.T("fa", "checkout.already", map[string]any{"status": "resolved"}); !strings.Contains(got, "resolved") {
+		t.Errorf("fa: %q", got)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/checkout", nil)
+	r.Header.Set("Accept-Language", "fr-CH,fr;q=0.9,en;q=0.8")
+	if got := words.T(browserLanguage(r), "checkout.link_invalid", nil); got != "Ce lien de paiement n’est pas valide." {
+		t.Errorf("a French browser: %q", got)
+	}
+}

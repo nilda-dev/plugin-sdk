@@ -1,0 +1,11 @@
+{
+  "checkout.already": "حالة هذا الدفع بالفعل {status}.",
+  "checkout.back": "العودة إلى الموقع",
+  "checkout.decline": "رفض",
+  "checkout.link_invalid": "رابط الدفع هذا غير صالح.",
+  "checkout.no_money": "لا تُنقل أي أموال: هذه بوابة تجريبية.",
+  "checkout.no_such_payment": "لا يوجد دفع كهذا.",
+  "checkout.not_recorded": "تعذّر على الموقع تسجيل الدفع. ارجع وحاول مرة أخرى.",
+  "checkout.pay": "ادفع",
+  "checkout.title": "دفع تجريبي"
+}

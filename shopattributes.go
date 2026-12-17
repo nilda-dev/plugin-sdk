@@ -276,6 +276,13 @@ type AttributeBasketLine struct {
 	OfferedBy string `json:"offered_by,omitempty"`
 }
 
+// ShopTipOfferedBy is the offered_by of the tip the SHOP itself offers at its checkout (plugin-commerce, 2026-12-17;
+// v0.91.0): an amount the buyer chooses to add — money, never goods. It is on a basket line (AttributeBasketLine), an
+// order line (ShopOrderLine) and an event's line (ShopEventLine) like any offer's, so a plugin that counts a basket's
+// goods — a delivery slot's capacity, a free gift's threshold — leaves such a line out by this name, never by copying
+// the string.
+const ShopTipOfferedBy = "nilda_ecommerce.tip"
+
 // AttributeChosenLine is one basket line of an item bought with choices.
 type AttributeChosenLine struct {
 	LineID   string         `json:"line_id"`

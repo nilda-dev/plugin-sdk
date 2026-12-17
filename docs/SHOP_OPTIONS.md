@@ -204,6 +204,9 @@ holds them, so:
   ITS picks, even without a D2 field — so a `text` group can carry the plugin's own code (an upload) that it checks.
 - `offered_by` is kept on the order line and carried by `ShopOrderLine` and `ShopEventLine`, so a tip plugin reports its
   tips net of refunds without matching SKUs.
+- The shop's OWN tip at its checkout (v0.91.0) is offered as `nilda_ecommerce.tip`, named `nilda.ShopTipOfferedBy`:
+  money the buyer adds, never goods. A plugin counting a basket's goods (a slot's capacity, a gift's threshold) leaves
+  a line of that name out — by the constant, never a copied string.
 - `CatalogVariant.unlisted`: the owner's product switch "listed in the shop" (default on); off, the item is sold where
   something offers it and at its own address, never in a grid, a search, a collection, a related row, the feed or a
   visitor agent's search.

@@ -3571,6 +3571,55 @@ characters, not bytes: it is the longest text a page declares (a field's `help`)
 translation, a Persian or Arabic one as much as an English one. The 768 KiB and the 3 MiB (four times the largest plugin measured, Core #455) are counted in bytes,
 where a Persian or Arabic letter takes two. Past any of those the package is refused at install rather than quietly truncated.
 
+### Words you draw or send yourself: `translations/<lang>.json` (v0.91.0)
+
+`translations` above is how CORE translates your admin. What your plugin draws or sends itself — a storefront, a
+checkout's answer, a payer's page, a mail's default words — it translates itself, and every plugin does it the same
+way: one JSON file per language beside plugin.json, keyed by NAME, never by sentence.
+
+```
+translations/en.json   {"checkout.payment_declined": "Your payment was declined.", "admin.orders": "Orders"}
+translations/de.json   {"checkout.payment_declined": "Ihre Zahlung wurde abgelehnt.", "admin.orders": "Bestellungen"}
+```
+
+```go
+//go:embed translations/*.json
+var translationFiles embed.FS
+
+var words = nilda.MustLoadWords(translationFiles, nilda.WordsDir)
+
+func declined(locale string) string { return words.T(locale, "checkout.payment_declined", nil) }
+```
+
+- **A key is a name**: lowercase words joined by dots (`checkout.payment_declined`), at most 128 characters. Go names
+  only keys; the sentences live in the files. en.json is the source: every key starts there, and every other language is
+  held to it. Rewording the English never orphans its translations, and a translator edits files only.
+- **`words.T(locale, key, args)`** reads the exact language (`pt-br`), else its base (`pt`), else English, else the key
+  itself — never blank. `{name}` holes are filled from `args` in one pass.
+- **`"admin."` keys are what Core draws for you.** plugin.json's `translations` block is GENERATED from them, and from
+  any other key whose English plugin.json itself shows, keyed by the English as Core looks a label up
+  (`words.ManifestTranslations`). A notice your Go writes for Core to translate is `words.English("admin.…")`.
+- **`"mail.<template>.subject"`, `.text` and `.html`** are a declared mail's default words, generated into its
+  `email_templates` entry (`words.EmailDefaults`); Core's Liquid (`{{ order_number }}`) is copied untouched.
+- **`words.All(key)`** is a key in every language, for a field of the contract that is itself a per-language map
+  (`PaymentMethod.TestHint`).
+- **Hold them with one test**: `nildatest.CheckWords(t, nildatest.WordsCheck{})` fails on a key missing in any of the six
+  languages Nilda ships (`nilda.ShippedLanguages()`), a translation equal to the English, a placeholder lost, a key Go
+  names that en.json lacks, a key no Go literal names, a plugin.json whose `translations` or mail `defaults` are not what
+  the files generate (`NILDA_UPDATE_WORDS=1` rewrites both blocks, the rest of the file byte for byte), and a string
+  literal in non-test Go holding Arabic-script letters — the cell of a translation hardcoded in Go. `_examples/gateway`
+  is a plugin that does all of it.
+- The rest of `*nilda.Words` (the type `nilda.Words`): `Text(lang, key)` reads one language with no fallback, `Has`,
+  `Keys` and `Languages` list what is there. `nilda.LoadWords` is `MustLoadWords` answering the error instead of
+  panicking; `nilda.ValidWordsKey` is a key's shape; `nilda.WordsPlaceholders` is a text's holes, as the check compares
+  them.
+
+**This differs from Core's own catalogues by design.** Core keys its catalogues by the English sentence; a plugin keys by
+name. plugin.json's `translations` stays keyed by English because that is how Core looks a label up — and it is
+generated, never written by hand. **What no scan can tell** is English a buyer reads from English the model or the owner
+reads: an ability's description, a log line and an error for the owner stay English in Go, and nothing mechanical can
+say that a sentence written into a buyer's page in Go should have been a key. That one is the author's.
+
 **You ship no JavaScript into the admin.** You declare; Core draws the controls. Every other CMS extends its
 admin by injecting code — a WordPress plugin enqueues a script, a Strapi plugin ships React — and pays for it
 with a panel a bad plugin can break, in a page that holds an administrator's session. A Nilda plugin is a

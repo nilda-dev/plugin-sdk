@@ -1,0 +1,11 @@
+{
+  "checkout.already": "This payment is already {status}.",
+  "checkout.back": "Back to the site",
+  "checkout.decline": "Decline",
+  "checkout.link_invalid": "This payment link is not valid.",
+  "checkout.no_money": "No money moves: this is a test gateway.",
+  "checkout.no_such_payment": "No such payment.",
+  "checkout.not_recorded": "The site could not record the payment. Go back and try again.",
+  "checkout.pay": "Pay",
+  "checkout.title": "Test payment"
+}

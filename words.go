@@ -1,0 +1,391 @@
+package nilda
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+	"regexp"
+	"sort"
+	"strings"
+	"unicode/utf8"
+)
+
+// A PLUGIN'S OWN WORDS, IN EVERY LANGUAGE IT SHIPS (v0.91.0).
+//
+// Core translates what Core draws, and a plugin's admin labels through plugin.json's `translations`. Everything a plugin
+// draws or sends itself — its storefront, a checkout's answer, a buyer's page, a mail's default words — it had to
+// translate itself, and every plugin did it its own way: phrase tables in Go, a map per language, a second copy for
+// plugin.json. Those words are now FILES, in one format every plugin uses, outside developers' included:
+//
+//	translations/en.json   {"checkout.payment_declined": "Your payment was declined.", "order.placed": "Order {ref} is placed."}
+//	translations/de.json   {"checkout.payment_declined": "Ihre Zahlung wurde abgelehnt.", "order.placed": "Bestellung {ref} ist aufgegeben."}
+//
+//	//go:embed translations/*.json
+//	var translationFiles embed.FS
+//	var words = nilda.MustLoadWords(translationFiles, nilda.WordsDir)
+//
+//	words.T(locale, "order.placed", map[string]any{"ref": order.Ref})
+//
+// A KEY IS A NAME, NEVER A SENTENCE: lowercase words joined by dots ("checkout.payment_declined"). Go names only keys;
+// the sentences live in the files, so rewording the English never orphans its translations, and a translator edits
+// files only. en.json is the source every other language is checked against (nildatest.CheckWords).
+//
+// Three namespaces mean something:
+//   - "admin." keys are words CORE draws for you — a page label, a column, a notice, a report's status. plugin.json's
+//     `translations` block is generated from them (ManifestTranslations), keyed by their English as Core resolves it;
+//     your Go writes such a string as words.English("admin.…"), never as a literal.
+//   - "mail.<template>.subject", ".text" and ".html" are a declared mail's default words (EmailDefaults), generated
+//     into plugin.json's `email_templates`; Core's Liquid ({{ order_number }}) is copied untouched.
+//   - every other key is a word you draw or send yourself, read at run time with T.
+//
+// THIS DIFFERS FROM CORE'S OWN CATALOGUES BY DESIGN: Core keys its catalogues by the English sentence; a plugin keys by
+// name. plugin.json's `translations` stays keyed by English, because that is how Core looks a label up — it is
+// generated, never written by hand.
+//
+// What no scan can tell is English a BUYER reads from English the model or the owner reads: an ability's description,
+// a log line and an error for the owner stay English in Go, and nothing mechanical can say that a sentence written into
+// a buyer's page in Go should have been a key. nildatest.CheckWords catches what can be caught — a key missing in a
+// language, a placeholder lost, a key no code names, a stale plugin.json, a translation hardcoded in Go — and the rest
+// is the author's.
+
+// WordsDir is the folder of a plugin's words, beside its plugin.json: one <language>.json per language.
+const WordsDir = "translations"
+
+// WordsSource is the language every other is held to: en.json must exist, and holds every key.
+const WordsSource = "en"
+
+// MaxWordsLanguages bounds the languages a plugin ships, as plugin.json's `translations` is bounded
+// (MaxManifestTranslationLocales).
+const MaxWordsLanguages = MaxManifestTranslationLocales
+
+// MaxWordsKeyLen bounds a key; MaxWordsTextBytes one text (a mail's body is the longest: Core takes 32 KB).
+const (
+	MaxWordsKeyLen    = 128
+	MaxWordsTextBytes = 32 << 10
+)
+
+// shippedLanguages are the six languages Nilda ships its own words in.
+var shippedLanguages = []string{"en", "fa", "ar", "de", "es", "fr"}
+
+// ShippedLanguages are the languages Nilda ships its own words in — what nildatest.CheckWords asks of a plugin by
+// default. A fresh slice each call.
+func ShippedLanguages() []string { return append([]string(nil), shippedLanguages...) }
+
+var (
+	wordsKeyShape  = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$`)
+	wordsLangShape = regexp.MustCompile(`^[a-z]{2,3}(-[a-z0-9]{2,8})?$`)
+	// A placeholder T fills ({ref}); a mail's Liquid output ({{ order_number }}) and tag ({% if note %}).
+	wordsHole   = regexp.MustCompile(`\{\{.*?\}\}|\{%.*?%\}|\{[a-z][a-z0-9_]*\}`)
+	wordsSingle = regexp.MustCompile(`\{([a-z][a-z0-9_]*)\}`)
+)
+
+// ValidWordsKey reports whether key has a key's shape: lowercase words of letters, digits and underscores joined by at
+// least one dot, at most MaxWordsKeyLen.
+func ValidWordsKey(key string) bool {
+	return len(key) <= MaxWordsKeyLen && wordsKeyShape.MatchString(key)
+}
+
+// WordsPlaceholders are the holes of a text, sorted: each {name} T fills, and each Liquid {{ … }} and {% … %} a mail
+// reads, spaces inside them ignored. A translation must keep the same holes as its English (nildatest.CheckWords).
+func WordsPlaceholders(text string) []string {
+	holes := wordsHole.FindAllString(text, -1)
+	for i, h := range holes {
+		holes[i] = strings.Join(strings.Fields(h), "")
+	}
+	sort.Strings(holes)
+	return holes
+}
+
+// Words is a plugin's words, every language it ships, as LoadWords read them.
+type Words struct {
+	byLang map[string]map[string]string
+}
+
+// LoadWords reads every <language>.json in dir of fsys (an embed.FS, usually): a flat JSON object of key → text.
+// It refuses en.json missing, a file name that is no language tag, a key of another shape, a key twice in a file, an
+// empty text, a text past MaxWordsTextBytes or not UTF-8, a key another language has that English does not, and more
+// than MaxWordsLanguages languages. A key missing in a language other than English is not refused here — T falls back
+// to the English — but nildatest.CheckWords fails on it.
+func LoadWords(fsys fs.FS, dir string) (*Words, error) {
+	entries, err := fs.ReadDir(fsys, dir)
+	if err != nil {
+		return nil, fmt.Errorf("nilda: the words folder %q: %w", dir, err)
+	}
+	w := &Words{byLang: map[string]map[string]string{}}
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || path.Ext(name) != ".json" {
+			continue
+		}
+		lang := strings.TrimSuffix(name, ".json")
+		if !wordsLangShape.MatchString(lang) {
+			return nil, fmt.Errorf("nilda: %s/%s: %q is no language tag (\"de\", \"pt-br\")", dir, name, lang)
+		}
+		raw, err := fs.ReadFile(fsys, path.Join(dir, name))
+		if err != nil {
+			return nil, fmt.Errorf("nilda: %s/%s: %w", dir, name, err)
+		}
+		texts, err := readWordsFile(raw)
+		if err != nil {
+			return nil, fmt.Errorf("nilda: %s/%s: %w", dir, name, err)
+		}
+		w.byLang[lang] = texts
+	}
+	en, ok := w.byLang[WordsSource]
+	if !ok {
+		return nil, fmt.Errorf("nilda: the words folder %q has no %s.json, the source every language is held to", dir, WordsSource)
+	}
+	if len(w.byLang) > MaxWordsLanguages {
+		return nil, fmt.Errorf("nilda: %d languages in %q; at most %d", len(w.byLang), dir, MaxWordsLanguages)
+	}
+	for lang, texts := range w.byLang {
+		for key := range texts {
+			if _, ok := en[key]; !ok {
+				return nil, fmt.Errorf("nilda: %s/%s.json has %q, which %s.json does not: a key starts in English", dir, lang, key, WordsSource)
+			}
+		}
+	}
+	return w, nil
+}
+
+// readWordsFile is one language's file: a flat object of key → text, each key once.
+func readWordsFile(raw []byte) (map[string]string, error) {
+	if !utf8.Valid(raw) {
+		return nil, errors.New("not UTF-8")
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		return nil, errors.New("not a JSON object of key → text")
+	}
+	out := map[string]string{}
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			return nil, err
+		}
+		key, _ := tok.(string)
+		if !ValidWordsKey(key) {
+			return nil, fmt.Errorf("%q is no key: lowercase words joined by dots (\"checkout.payment_declined\"), at most %d", key, MaxWordsKeyLen)
+		}
+		var text string
+		if err := dec.Decode(&text); err != nil {
+			return nil, fmt.Errorf("%q: its value is not a text: %w", key, err)
+		}
+		switch {
+		case strings.TrimSpace(text) == "":
+			return nil, fmt.Errorf("%q is empty", key)
+		case len(text) > MaxWordsTextBytes:
+			return nil, fmt.Errorf("%q is past %d bytes", key, MaxWordsTextBytes)
+		case strings.ContainsRune(text, 0):
+			return nil, fmt.Errorf("%q holds a NUL character", key)
+		}
+		if _, twice := out[key]; twice {
+			return nil, fmt.Errorf("%q is in the file twice", key)
+		}
+		out[key] = text
+	}
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('}') {
+		return nil, errors.New("not a JSON object of key → text")
+	}
+	if _, err := dec.Token(); err == nil {
+		return nil, errors.New("something follows the object")
+	}
+	return out, nil
+}
+
+// MustLoadWords is LoadWords for a package variable: it panics on a folder LoadWords refuses, so a plugin with broken
+// words fails at its first test, never on a buyer's page.
+func MustLoadWords(fsys fs.FS, dir string) *Words {
+	w, err := LoadWords(fsys, dir)
+	if err != nil {
+		panic(err)
+	}
+	return w
+}
+
+// wordsLanguage is the language of a locale tag the words are looked up in: "de-AT" and "de_AT" read "de-at" first,
+// then "de".
+func wordsLanguage(locale string) (exact, base string) {
+	l := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(locale), "_", "-"))
+	base, _, _ = strings.Cut(l, "-")
+	return l, base
+}
+
+// T is key's words in locale, with each {name} filled from args: the exact language ("pt-br"), else its base ("pt"),
+// else English, else the key itself — never blank, so a key no file has shows as itself on the page, which a test can
+// see. A value is written with fmt's %v; a {name} args does not hold stays as it is, and a value is never read again
+// for holes (one pass).
+func (w *Words) T(locale, key string, args map[string]any) string {
+	text, ok := w.lookup(locale, key)
+	if !ok {
+		return key
+	}
+	if len(args) == 0 || !strings.Contains(text, "{") {
+		return text
+	}
+	return wordsSingle.ReplaceAllStringFunc(text, func(hole string) string {
+		if v, ok := args[hole[1:len(hole)-1]]; ok {
+			return fmt.Sprint(v)
+		}
+		return hole
+	})
+}
+
+func (w *Words) lookup(locale, key string) (string, bool) {
+	exact, base := wordsLanguage(locale)
+	for _, lang := range []string{exact, base, WordsSource} {
+		if t, ok := w.byLang[lang][key]; ok {
+			return t, true
+		}
+	}
+	return "", false
+}
+
+// English is key's English words: what a plugin writes where Core translates by the English text (an admin notice, a
+// report's status), so its Go names the key and never the sentence. The key itself when en.json has none.
+func (w *Words) English(key string) string {
+	if t, ok := w.byLang[WordsSource][key]; ok {
+		return t
+	}
+	return key
+}
+
+// Text is key's words in exactly lang, with no fallback; ok is false when that language has none.
+func (w *Words) Text(lang, key string) (text string, ok bool) {
+	text, ok = w.byLang[lang][key]
+	return text, ok
+}
+
+// Has reports whether en.json holds key.
+func (w *Words) Has(key string) bool {
+	_, ok := w.byLang[WordsSource][key]
+	return ok
+}
+
+// All is key's words in every language that has them, by language — for a field of the contract that is itself a
+// per-language map (PaymentMethod.TestHint). Empty when English has none.
+func (w *Words) All(key string) map[string]string {
+	out := map[string]string{}
+	if !w.Has(key) {
+		return out
+	}
+	for lang, texts := range w.byLang {
+		if t, ok := texts[key]; ok {
+			out[lang] = t
+		}
+	}
+	return out
+}
+
+// Languages are the languages the words are in, sorted, English among them.
+func (w *Words) Languages() []string {
+	out := make([]string, 0, len(w.byLang))
+	for lang := range w.byLang {
+		out = append(out, lang)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Keys are every key of en.json, sorted.
+func (w *Words) Keys() []string {
+	out := make([]string, 0, len(w.byLang[WordsSource]))
+	for k := range w.byLang[WordsSource] {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// ManifestTranslations is plugin.json's `translations` block, generated from the words: for every English text a key
+// under "admin." holds, and every other text plugin.json itself shows (any string value outside its `translations`
+// and `email_templates`) that a key holds, each other language's words keyed by that English, as Core looks a label
+// up. Two keys with one English and different words in a language cannot both be told to Core: that is an error naming
+// both.
+func (w *Words) ManifestTranslations(manifest []byte) (map[string]map[string]string, error) {
+	shown := map[string]bool{}
+	if len(manifest) > 0 {
+		var doc map[string]any
+		if err := json.Unmarshal(manifest, &doc); err != nil {
+			return nil, fmt.Errorf("nilda: plugin.json: %w", err)
+		}
+		for k, v := range doc {
+			if k != "translations" && k != "email_templates" {
+				collectStrings(v, shown)
+			}
+		}
+	}
+	en := w.byLang[WordsSource]
+	byEnglish := map[string][]string{}
+	for key, text := range en {
+		if strings.HasPrefix(key, "admin.") || shown[text] {
+			byEnglish[text] = append(byEnglish[text], key)
+		}
+	}
+	out := map[string]map[string]string{}
+	for english, keys := range byEnglish {
+		sort.Strings(keys)
+		for lang, texts := range w.byLang {
+			if lang == WordsSource {
+				continue
+			}
+			var said, saidBy string
+			for _, key := range keys {
+				t, ok := texts[key]
+				if !ok || t == english {
+					continue
+				}
+				if said != "" && t != said {
+					return nil, fmt.Errorf("nilda: %q is %q under %s and %q under %s in %s.json; Core looks a label up by its "+
+						"English, so one English text has one translation", english, said, saidBy, t, key, lang)
+				}
+				said, saidBy = t, key
+			}
+			if said != "" {
+				if out[lang] == nil {
+					out[lang] = map[string]string{}
+				}
+				out[lang][english] = said
+			}
+		}
+	}
+	return out, nil
+}
+
+func collectStrings(v any, into map[string]bool) {
+	switch x := v.(type) {
+	case string:
+		into[x] = true
+	case []any:
+		for _, e := range x {
+			collectStrings(e, into)
+		}
+	case map[string]any:
+		for _, e := range x {
+			collectStrings(e, into)
+		}
+	}
+}
+
+// EmailDefaults is a declared mail's default words by language, from its "mail.<templateKey>.subject", ".text" and
+// ".html" keys — what plugin.json's `email_templates` entry carries as `defaults`. A language is there only with both
+// its subject and its text. Empty when English has neither.
+func (w *Words) EmailDefaults(templateKey string) map[string]EmailTemplateText {
+	prefix := "mail." + templateKey + "."
+	out := map[string]EmailTemplateText{}
+	for lang, texts := range w.byLang {
+		subject, okS := texts[prefix+"subject"]
+		text, okT := texts[prefix+"text"]
+		if !okS || !okT {
+			continue
+		}
+		out[lang] = EmailTemplateText{Subject: subject, Text: text, HTML: texts[prefix+"html"]}
+	}
+	if _, ok := out[WordsSource]; !ok {
+		return map[string]EmailTemplateText{}
+	}
+	return out
+}

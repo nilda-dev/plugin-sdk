@@ -83,7 +83,8 @@ own field contributions are (`field.go`), so nothing new must be taught to the m
    holds counts.
 4. **Validate at place order.** Each plugin whose description `validates` and that has a field this order offers is asked
    `validate` — one call to that provider (`Services.ValidateAttributes`), with its own values only (`AttributeValidateRequest`:
-   currency, country, customer, locale, the basket lines, the values). No `errors` places the order; each `AttributeError`
+   currency, country, customer, locale, the basket lines, the values; a line the shop's own tip added says
+   `offered_by` `nilda.ShopTipOfferedBy` — money, never goods, so leave it out of what you count). No `errors` places the order; each `AttributeError`
    names its field (and line) and the sentence the buyer reads, in the request's language. An answer naming a field the
    plugin never declared is refused as the plugin failing. **A plugin that does not answer** (an error, a timeout, a
    refused answer) gets its own `when_unanswered`: `block` refuses the order ("this cannot be checked now"), `allow`

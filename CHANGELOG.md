@@ -8,9 +8,25 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.91.0 — unreleased (why a processor declined, `FailureReason`)
+## v0.91.0 — unreleased (a plugin's own words in files, `nilda.Words`; why a processor declined, `FailureReason`)
 
 ### Added
+
+- **A plugin's own words, in one format every plugin uses: `translations/<lang>.json`** (`words.go`; PLUGIN_SDK.md,
+  "Words you draw or send yourself"). The owner, 2026-12-17: the standard translation path, nothing hardcoded. One flat
+  JSON file per language beside plugin.json, keyed by NAME (`checkout.payment_declined`), en.json the source;
+  `nilda.MustLoadWords(embedFS, nilda.WordsDir)` reads them, `words.T(locale, key, args)` answers the exact language, its
+  base, English or the key — never blank. `"admin."` keys generate plugin.json's `translations` block, keyed by the
+  English as Core looks a label up (`ManifestTranslations`); `"mail.<template>.subject|text|html"` generate a mail's
+  `defaults` (`EmailDefaults`); `All` fills a per-language field such as `TestHint`. `nildatest.CheckWords` holds them:
+  a key missing in any of the six languages (`nilda.ShippedLanguages()`), a translation equal to the English, a lost
+  placeholder, a key Go names that en.json lacks, dead words, a stale plugin.json (`NILDA_UPDATE_WORDS=1` rewrites its
+  two blocks), and a string literal in non-test Go with Arabic-script letters — a translation hardcoded in Go.
+  `_examples/gateway`'s payer page uses it. The format differs from Core's own catalogues by design: Core keys by the
+  English sentence, a plugin by name.
+- **`nilda.ShopTipOfferedBy`** (`"nilda_ecommerce.tip"`): the offer name of the tip the shop itself offers at its checkout
+  — money, never goods — on a basket line, an order line and an event line, so a plugin counting goods leaves it out by
+  the constant (ATTRIBUTES.md, SHOP_EVENTS.md, SHOP_OPTIONS.md).
 
 - **`FailureReason`, why a processor declined, said so a payer can act on it** (`paymentreason.go`; PAYMENTS.md §3,
   "FailureReason"). A gateway that reports `declined` may add one of a closed set — `insufficient_funds`, `card_expired`,

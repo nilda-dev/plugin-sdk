@@ -18,6 +18,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -26,6 +27,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 
 	nilda "github.com/nilda-dev/plugin-sdk"
 )
@@ -206,25 +208,41 @@ func (g *Gateway) mac(parts ...[]byte) []byte {
 
 // ---- the processor's side, which a real gateway does not have ----------------------------------------------
 
+// The payer's words on the processor's page, in the six languages, from translations/ (plugin-sdk v0.91.0,
+// nilda.Words): Go names keys, the files hold the sentences, and gateway_test.go holds them whole (CheckWords).
+//
+//go:embed translations/*.json
+var translationFiles embed.FS
+
+var words = nilda.MustLoadWords(translationFiles, nilda.WordsDir)
+
+// browserLanguage is the first language the payer's browser asks for, for a refusal answered before the payment (and
+// its locale) is known: "de-AT,de;q=0.9" reads "de-AT", which the words read as German.
+func browserLanguage(r *http.Request) string {
+	first, _, _ := strings.Cut(r.Header.Get("Accept-Language"), ",")
+	tag, _, _ := strings.Cut(first, ";")
+	return strings.TrimSpace(tag)
+}
+
 var checkoutPage = template.Must(template.New("checkout").Parse(`<!doctype html>
 <html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Test payment</title></head>
+<title>{{.Title}}</title></head>
 <body>
 <main>
-<h1>Test payment</h1>
+<h1>{{.Title}}</h1>
 {{if .Open}}
 <p>{{.Description}}</p>
 <p><strong>{{.Amount}} {{.Currency}}</strong></p>
-<p>No money moves: this is a test gateway.</p>
+<p>{{.NoMoney}}</p>
 <form method="post" action="{{.Action}}">
 <input type="hidden" name="session" value="{{.Session}}"><input type="hidden" name="outcome" value="paid">
-<input type="hidden" name="token" value="{{.PayToken}}"><button type="submit">Pay</button></form>
+<input type="hidden" name="token" value="{{.PayToken}}"><button type="submit">{{.Pay}}</button></form>
 <form method="post" action="{{.Action}}">
 <input type="hidden" name="session" value="{{.Session}}"><input type="hidden" name="outcome" value="declined">
-<input type="hidden" name="token" value="{{.DeclineToken}}"><button type="submit">Decline</button></form>
+<input type="hidden" name="token" value="{{.DeclineToken}}"><button type="submit">{{.Decline}}</button></form>
 {{else}}
-<p>This payment is already {{.Status}}.</p>
-<p><a href="{{.Back}}">Back to the site</a></p>
+<p>{{.Already}}</p>
+<p><a href="{{.Back}}">{{.BackText}}</a></p>
 {{end}}
 </main>
 </body></html>`))
@@ -235,7 +253,7 @@ func (g *Gateway) checkout(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("session")
 	s, err := g.core.API().Payments().GetSession(r.Context(), id)
 	if err != nil {
-		http.Error(w, "No such payment.", http.StatusNotFound)
+		http.Error(w, words.T(browserLanguage(r), "checkout.no_such_payment", nil), http.StatusNotFound)
 		return
 	}
 	amount, _ := nilda.FormatMinor(s.AmountMinor, s.Currency)
@@ -246,7 +264,11 @@ func (g *Gateway) checkout(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store") // the page carries the buttons' tokens
 	_ = checkoutPage.Execute(w, map[string]any{
-		"Lang": lang, "Open": s.Status == nilda.PaymentRedirected, "Status": s.Status, "Back": s.ReturnURL,
+		"Lang": lang, "Open": s.Status == nilda.PaymentRedirected, "Back": s.ReturnURL,
+		"Title": words.T(lang, "checkout.title", nil), "NoMoney": words.T(lang, "checkout.no_money", nil),
+		"Pay": words.T(lang, "checkout.pay", nil), "Decline": words.T(lang, "checkout.decline", nil),
+		"Already":     words.T(lang, "checkout.already", map[string]any{"status": s.Status}),
+		"BackText":    words.T(lang, "checkout.back", nil),
 		"Description": s.Description, "Amount": amount, "Currency": s.Currency, "Session": s.ID,
 		"Action":   g.core.Route("/pay"),
 		"PayToken": g.token(s.ID, "paid"), "DeclineToken": g.token(s.ID, "declined"),
@@ -260,12 +282,12 @@ func (g *Gateway) pay(w http.ResponseWriter, r *http.Request) {
 	want, _ := hex.DecodeString(r.PostFormValue("token"))
 	if (outcome != "paid" && outcome != "declined") || len(g.secret) == 0 ||
 		!hmac.Equal(want, g.mac([]byte("pay|"+id+"|"+outcome))) {
-		http.Error(w, "This payment link is not valid.", http.StatusForbidden)
+		http.Error(w, words.T(browserLanguage(r), "checkout.link_invalid", nil), http.StatusForbidden)
 		return
 	}
 	s, err := g.core.API().Payments().GetSession(r.Context(), id)
 	if err != nil {
-		http.Error(w, "No such payment.", http.StatusNotFound)
+		http.Error(w, words.T(browserLanguage(r), "checkout.no_such_payment", nil), http.StatusNotFound)
 		return
 	}
 	// PROCESSOR: a real processor takes the money here and then sends its webhook, over the network, to the
@@ -279,7 +301,7 @@ func (g *Gateway) pay(w http.ResponseWriter, r *http.Request) {
 	}
 	raw, _ := json.Marshal(ev)
 	if code := g.receive(r.Context(), raw, hex.EncodeToString(g.mac(raw))); code != http.StatusOK {
-		http.Error(w, "The site could not record the payment. Go back and try again.", http.StatusBadGateway)
+		http.Error(w, words.T(s.Locale, "checkout.not_recorded", nil), http.StatusBadGateway)
 		return
 	}
 	http.Redirect(w, r, back, http.StatusSeeOther)
