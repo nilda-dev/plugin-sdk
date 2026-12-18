@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.92.0 — unreleased (an effect only on a field that takes a value; the catalogue effect)
+## v0.92.0 — 2026-12-18 (the catalogue effect, `EffectCatalogue`; an effect only on a field that takes a value; what a marketing plugin relays)
 
 ### Added
 
@@ -21,8 +21,9 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   that name no money; a person's own save on the plugin's screen is not asked for it (`Effect.AssistantOnly`); a build
   or an automation the person approved may run it. `effectRule.loses` names the loosening — money → catalogue loses
   "asks the person on their own screen too, and never runs in a build or an automation" — so Core's update review shows
-  it. A bin entry may say it too (`TrashRestoreEffects`). SDK-first: Core's vocabulary has no `catalogue` yet, so a Core
-  before the one that knows it refuses a plugin declaring it at install (`aheadOfCore`: "effect catalogue").
+  it. A bin entry may say it too (`TrashRestoreEffects`). SDK-first: tagged before Core's release that knows
+  `catalogue` (core `claude/effect-catalogue`, which pins this tag), so a Core before that one refuses a plugin
+  declaring it at install (`aheadOfCore`: "effect catalogue", removed once Core's change is on its main).
 
 ### Changed
 
