@@ -32,6 +32,12 @@ var aheadOfCore = map[string]struct {
 
 	// Core landed the basket and item options doors (v0.75.0, v0.89.0: CommerceEndpointSet's Basket and ItemOptions, kept
 	// by sameOriginOnly under the shop's route and handed to widgets on WidgetRenderRequest.Shop) in core #1295.
+
+	// The catalogue effect (v0.92.0; the owner's 2026-12-18 rule, everything asks like Shopify): Core's vocabulary and its
+	// rule table gain EffectCatalogue and Rule.AssistantOnly — the assistant's and a connection's call asked every time,
+	// the person's own save and an approved run not.
+	"effect catalogue": {"Core's effect.go has EffectCatalogue and Rule.AssistantOnly (v0.92.0)",
+		[]string{"internal", "module", "effect.go"}, `EffectCatalogue`},
 }
 
 // coreLacks reports whether item is SDK surface Core does not serve yet (aheadOfCore).

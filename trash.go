@@ -96,9 +96,10 @@ type TrashItem struct {
 	// its code, a product or a variant with its price, a fee, a tax rate, a shipping rate, a price group — or that a
 	// price depends on (a collection a discount is limited to, the box a carrier's rate is quoted for);
 	// EffectRedirect for one that says where money, mail or data goes (a webhook); EffectPublish for one the public
-	// sees again (a store policy); the effect of the ability that made it, in general. The assistant's trash_restore
-	// then asks as that effect does — money, redirect, role, mail, policy, bulk and uninstall before every restore,
-	// publish as a publish call (refused above the connection's level, never a build's step). Empty (or EffectNone)
+	// sees again (a store policy); EffectCatalogue for one buyers see or can buy again that prices nothing (a translation,
+	// a download rule, a product field — v0.92.0); the effect of the ability that made it, in general. The assistant's
+	// trash_restore then asks as that effect does — money, redirect, role, mail, policy, bulk, uninstall and catalogue
+	// before every restore, publish as a publish call (refused above the connection's level, never a build's step). Empty (or EffectNone)
 	// for any other record: the restore asks at the connection's level, as a write. TrashRestoreEffects lists what it
 	// may be: not a person's own act (a credential, a sign-in, a delete for good), not a card's, not a build's (spend,
 	// outward). A person's own "Put back" on the bin is theirs and is never asked again. Trash always sends it ("none" for none): Core reads an entry
@@ -110,7 +111,7 @@ type TrashItem struct {
 // trashRestoreEffects are the effects a bin entry may declare for its restore: none, publish, and every effect that asks
 // before every call and that the assistant itself carries out (TestTheRestoreEffectsAreTheAssistantsToAsk).
 var trashRestoreEffects = []Effect{EffectNone, EffectPublish, EffectMoney, EffectRedirect, EffectRole, EffectOutboundMail,
-	EffectPolicy, EffectBulk, EffectUninstall}
+	EffectPolicy, EffectBulk, EffectUninstall, EffectCatalogue}
 
 // TrashRestoreEffects are the effects TrashItem.RestoreEffect may name, besides empty: a fresh slice each call.
 func TrashRestoreEffects() []Effect { return append([]Effect(nil), trashRestoreEffects...) }

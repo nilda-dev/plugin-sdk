@@ -1104,6 +1104,7 @@ writes it) and `SettingField.Effect` to one of `nilda.Effects()`:
 | `EffectRole` | hands somebody powers: a role, an invite, who may sign in | yes |
 | `EffectOutboundMail` | mail to customers or visitors | yes |
 | `EffectBulk` | many items in one call | yes |
+| `EffectCatalogue` | what buyers see or can buy on the live store — a product, a variant, its stock, its options, its words — moving no money (v0.92.0; the owner's 2026-12-18 rule, after Shopify's Sidekick — a Core before it refuses the plugin at install). Only the assistant's and a connected app's call is asked, in words that name no money: a person's own save on your screen is not, and a build or an automation the person approved runs it | yes, the assistant's call |
 | `EffectPolicy` | what the business holds its customers to: the terms they accept, a privacy notice, whether it takes bookings or orders online at all (v0.78.0; a Core before it refuses the plugin at install) | yes |
 | `EffectUninstall` | takes a plugin's code off the site, or puts it back from the recycle bin (v0.85.0; Core's 2026-12-07 rule — a Core before it refuses the plugin at install, as it does any effect it does not know) | yes |
 | `EffectUnrecoverable` | takes what no recycle bin or undo brings back; the assistant prepares it and only a person's tap on a card applies it, never a connection's own answer and never a build (v0.85.0; Core's 2026-12-08 rule — a Core before it refuses the plugin at install) | yes, on a card |
@@ -1114,7 +1115,10 @@ writes it) and `SettingField.Effect` to one of `nilda.Effects()`:
 | `EffectPublish` | makes something visible to the public (the class's own preview is the question) | no |
 | `EffectNone` | none of these: the class's own gate is the whole answer | no |
 
-`Effect.AlwaysAsks()` answers the last column, held to Core's rule table. "On a card" is Core's `OnCard` rule: an
+`Effect.AlwaysAsks()` answers the last column, held to Core's rule table, and `Effect.AssistantOnly()` says when that
+question is the assistant's alone (`EffectCatalogue`): declare it on a form field and the assistant's save asks while the
+person's own save on the screen does not; a money field beside it keeps asking both. Declare `EffectMoney` only where a
+buyer pays more or less — Core's question for it says money moves. "On a card" is Core's `OnCard` rule: an
 inverse of such a change (`Undo`) must be applied on a card too. The SDK writes `always_ask` beside the
 effect — at Init and in plugin.json — whenever the effect asks, so a Core that reads only `always_ask` (one before
 Core's unit A0b) still asks; you need not set `AlwaysAsk` as well. The effect is Core's authority, so `AlwaysAsk`
