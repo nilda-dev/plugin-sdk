@@ -253,6 +253,7 @@ const DisputeNeedsResponse
 const DisputeUnderReview
 const DisputeWon
 const EffectBulk
+const EffectCatalogue
 const EffectCredential
 const EffectDeletePermanent
 const EffectEndpoint
@@ -3985,6 +3986,7 @@ method (DocumentsResult) Validate() (error)
 method (EUVATRateSet) Reduced(string, string) ([]EUVATRate)
 method (EUVATRateSet) Standard(string) (int, bool)
 method (Effect) AlwaysAsks() (bool)
+method (Effect) AssistantOnly() (bool)
 method (Effect) Known() (bool)
 method (ExchangeRateSet) Rate(string, string) (*big.Rat, bool)
 method (ExpressAnswer) Validate() (error)

@@ -3,6 +3,7 @@ package nilda
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -41,7 +42,7 @@ func TestTheEffectVocabularyIsCores(t *testing.T) {
 		}
 	}
 	for word := range sdk {
-		if _, ok := core[word]; !ok {
+		if _, ok := core[word]; !ok && !coreLacks("effect "+word) { // SDK-first (coreahead_test.go)
 			t.Errorf("the SDK's effect %q is not Core's", word)
 		}
 	}
@@ -209,8 +210,14 @@ func TestTheEffectRulesAreCores(t *testing.T) {
 	table := src[strings.Index(src, "var effectRules = map[ToolEffect]Rule{"):]
 	table = table[:strings.Index(table, "\n}\n")]
 	rows := regexp.MustCompile(`(?m)^\s*Effect(\w+):\s*\{([^}]*)\},`).FindAllStringSubmatch(table, -1)
-	if len(rows) != len(Effects()) {
-		t.Fatalf("core's effectRules has %d rows this guard read, the SDK %d effects", len(rows), len(Effects()))
+	ahead := 0
+	for _, e := range Effects() {
+		if coreLacks("effect " + string(e)) { // SDK-first (coreahead_test.go)
+			ahead++
+		}
+	}
+	if len(rows) != len(Effects())-ahead {
+		t.Fatalf("core's effectRules has %d rows this guard read, the SDK %d effects (%d ahead of Core)", len(rows), len(Effects()), ahead)
 	}
 	words := map[string]Effect{}
 	for word, name := range sdkEffects(t) {
@@ -226,11 +233,12 @@ func TestTheEffectRulesAreCores(t *testing.T) {
 			humanOnly: strings.Contains(m[2], "HumanOnly: true"), alwaysAsk: strings.Contains(m[2], "AlwaysAsk: true"),
 			onCard: strings.Contains(m[2], "OnCard: true"), asksInRun: strings.Contains(m[2], "AsksInRun: true"),
 			secretOnCard: strings.Contains(m[2], "SecretOnCard: true"), billed: strings.Contains(m[2], "Billed: true"),
+			assistantOnly: strings.Contains(m[2], "AssistantOnly: true"),
 		}
 		// Every column of Core's Rule is one this guard reads: a new one fails here rather than read as false.
 		for _, col := range regexp.MustCompile(`(\w+): true`).FindAllStringSubmatch(m[2], -1) {
 			switch col[1] {
-			case "HumanOnly", "AlwaysAsk", "OnCard", "AsksInRun", "SecretOnCard", "Billed":
+			case "HumanOnly", "AlwaysAsk", "OnCard", "AsksInRun", "SecretOnCard", "Billed", "AssistantOnly":
 			default:
 				t.Errorf("core's effectRules row %s sets %s, a column this guard does not read — teach effectRule it", m[1], col[1])
 			}
@@ -244,14 +252,27 @@ func TestTheEffectRulesAreCores(t *testing.T) {
 		t.Error("an unknown effect's rule is not core's failClosed")
 	}
 	flat := strings.Join(strings.Fields(src), " ")
-	for _, line := range []string{
-		"neverInARun := to.AlwaysAsk || to.HumanOnly",
+	lines := []string{
+		"everywhere := func(x Rule) bool { return x.AlwaysAsk && !x.AssistantOnly }",
+		"neverInARun := everywhere(to) || to.HumanOnly",
 		`{r.HumanOnly, to.HumanOnly, "a person's own act"},`,
 		`{r.OnCard, to.OnCard || to.HumanOnly, "applied only by a person's tap on a card"},`,
 		`{r.AlwaysAsk, to.AlwaysAsk, "asks before every call"},`,
-		`{r.AsksInRun, to.AsksInRun || neverInARun, "asks before a build runs it"},`,
+		`{everywhere(r), neverInARun || !to.AlwaysAsk, "asks the person on their own screen too, and never runs in a build or an automation"},`,
+		`{r.AsksInRun, to.AsksInRun || neverInARun || to.AssistantOnly, "asks before a build runs it"},`,
 		`{r.Billed, to.Billed || to.HumanOnly, "is counted as charged"},`,
-	} {
+	}
+	if coreLacks("effect catalogue") { // Core's Loses before Rule.AssistantOnly (coreahead_test.go)
+		lines = []string{
+			"neverInARun := to.AlwaysAsk || to.HumanOnly",
+			`{r.HumanOnly, to.HumanOnly, "a person's own act"},`,
+			`{r.OnCard, to.OnCard || to.HumanOnly, "applied only by a person's tap on a card"},`,
+			`{r.AlwaysAsk, to.AlwaysAsk, "asks before every call"},`,
+			`{r.AsksInRun, to.AsksInRun || neverInARun, "asks before a build runs it"},`,
+			`{r.Billed, to.Billed || to.HumanOnly, "is counted as charged"},`,
+		}
+	}
+	for _, line := range lines {
 		if !strings.Contains(flat, line) {
 			t.Errorf("core's Rule.Loses no longer says %q — re-read effectRule.loses", line)
 		}
@@ -487,5 +508,53 @@ func TestARowButtonsEffectIsHeldToCoresButtonRules(t *testing.T) {
 	if b, err := json.Marshal(RowAction{Key: "k", Label: "l", Effect: EffectNone}); err != nil ||
 		string(b) != `{"key":"k","label":"l","effect":"none"}` {
 		t.Errorf("a row action wrote %s, %v", b, err)
+	}
+}
+
+// THE CATALOGUE EFFECT (v0.92.0; the owner's 2026-12-18 rule, after Shopify's Sidekick): what buyers see or can buy on
+// the live store, and no money. The assistant's and a connection's call asks before every call (AlwaysAsks), and only
+// theirs (AssistantOnly): a person's own save and a run the person approved do not. Moving money to it loses the
+// question on the person's own screen and the bar on runs — a loosening Core's update review names — and nothing else.
+func TestTheCatalogueEffectAsksTheAssistantOnly(t *testing.T) {
+	if EffectCatalogue != "catalogue" || !EffectCatalogue.Known() {
+		t.Fatalf("EffectCatalogue = %q, known %v", EffectCatalogue, EffectCatalogue.Known())
+	}
+	if !EffectCatalogue.AlwaysAsks() || !EffectCatalogue.AssistantOnly() {
+		t.Errorf("catalogue asks every call %v, the assistant only %v", EffectCatalogue.AlwaysAsks(), EffectCatalogue.AssistantOnly())
+	}
+	for _, e := range Effects() {
+		if e != EffectCatalogue && e.AssistantOnly() {
+			t.Errorf("%q asks the assistant only: only catalogue does", e)
+		}
+	}
+	for _, c := range []struct {
+		from, to Effect
+		want     string
+	}{
+		{EffectMoney, EffectCatalogue, "asks the person on their own screen too, and never runs in a build or an automation"},
+		{EffectPolicy, EffectCatalogue, "asks the person on their own screen too, and never runs in a build or an automation"},
+		{EffectCatalogue, EffectMoney, ""},
+		{EffectCatalogue, EffectPublish, "asks before every call"},
+		{EffectCatalogue, EffectNone, "asks before every call"},
+		{EffectOutward, EffectCatalogue, ""},
+		{EffectMoney, EffectPublish, "asks before every call"},
+	} {
+		if got := strings.Join(ruleOf(c.from).loses(ruleOf(c.to)), ","); got != c.want {
+			t.Errorf("%s -> %s loses %q, want %q", c.from, c.to, got, c.want)
+		}
+	}
+	if err := checkAbilityEffects([]Ability{{Name: "set_stock", Effect: EffectCatalogue}}); err != nil {
+		t.Errorf("an ability declaring catalogue: %v", err)
+	}
+	if raw, err := json.Marshal(SettingField{Key: "badges", Effect: EffectCatalogue}); err != nil ||
+		!strings.Contains(string(raw), `"effect":"catalogue"`) || !strings.Contains(string(raw), `"always_ask":true`) {
+		t.Errorf("a setting with catalogue: %s %v", raw, err)
+	}
+	if raw, err := json.Marshal(FormField{Key: "title", Label: "Title", Type: "text", Effect: EffectCatalogue}); err != nil ||
+		!strings.Contains(string(raw), `"effect":"catalogue"`) {
+		t.Errorf("a form field with catalogue: %s %v", raw, err)
+	}
+	if !slices.Contains(TrashRestoreEffects(), EffectCatalogue) {
+		t.Error("putting back a catalogue record cannot say catalogue")
 	}
 }

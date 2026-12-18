@@ -8,7 +8,21 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.92.0 — unreleased (an effect only on a field that takes a value)
+## v0.92.0 — unreleased (an effect only on a field that takes a value; the catalogue effect)
+
+### Added
+
+- **`EffectCatalogue`: what buyers see or can buy, asked of the assistant only** (`effect.go`; PLUGIN_SDK.md's effect
+  table). The owner's rule of 2026-12-18, after Shopify's Sidekick, which drafts every change to a store for the
+  merchant to review while the merchant's own edits save at once and their own automations run: a change to a product,
+  a variant, its stock, its options or its words moves no money, so `EffectMoney` mislabelled it — Core's form question
+  says "This moves money". Its rule (Core's `Rule.AssistantOnly`, a new column beside `AlwaysAsk`): the assistant's and
+  a connected app's call is asked before every call, whatever the connection's level (`AlwaysAsks` is true), in words
+  that name no money; a person's own save on the plugin's screen is not asked for it (`Effect.AssistantOnly`); a build
+  or an automation the person approved may run it. `effectRule.loses` names the loosening — money → catalogue loses
+  "asks the person on their own screen too, and never runs in a build or an automation" — so Core's update review shows
+  it. A bin entry may say it too (`TrashRestoreEffects`). SDK-first: Core's vocabulary has no `catalogue` yet, so a Core
+  before the one that knows it refuses a plugin declaring it at install (`aheadOfCore`: "effect catalogue").
 
 ### Changed
 

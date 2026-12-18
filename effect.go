@@ -52,6 +52,14 @@ const (
 	EffectBulk Effect = "bulk"
 	// EffectPublish: makes something visible to the public. The class's own preview and confirm are the question.
 	EffectPublish Effect = "publish"
+	// EffectCatalogue: changes what buyers see or can buy on the live store — a product, a variant, its stock, its
+	// options, its words — and moves no money (v0.92.0; the owner's 2026-12-18 rule, as Shopify's Sidekick drafts every
+	// change to a store and the merchant reviews it). The assistant's and a connected app's call is asked before EVERY
+	// call, whatever the connection's level, in words that name no money. A person's own save on your screen is their
+	// own act and is not asked for it, and a build or an automation the person approved may run it, as a merchant's own
+	// Shopify Flow does. Declare EffectMoney where a buyer pays more or less, which asks everywhere. A Core before it
+	// refuses the plugin at install, as it does any effect it does not know.
+	EffectCatalogue Effect = "catalogue"
 	// EffectPolicy: what the business holds its customers to — the terms they accept, the privacy notice at a form,
 	// whether it takes bookings or orders online at all (v0.78.0). Saving one publishes it, but no connector's grant
 	// answers it: asked before every call. Declare it rather than EffectPublish for such a setting; AlwaysAsk beside
@@ -81,18 +89,22 @@ const (
 
 // effectRule is what an effect obliges every door to do — Core's module.Rule, field for field.
 type effectRule struct {
-	humanOnly    bool // a person's own act: no tool performs it
-	alwaysAsk    bool // the person is asked before every call; never a step of a build or an automation
-	onCard       bool // the assistant prepares it and only a person's tap on a card applies it (always with alwaysAsk)
-	asksInRun    bool // a build asks before running it
-	secretOnCard bool // the card carries a secret the person types, or is shown once (always with onCard)
-	billed       bool // counted as charged
+	humanOnly bool // a person's own act: no tool performs it
+	alwaysAsk bool // the person is asked before every call; never a step of a build or an automation (but see assistantOnly)
+	// assistantOnly narrows alwaysAsk to the assistant's and a connected app's call: a person's own save on a plugin's
+	// screen is not asked, and a build or an automation the person approved may run it (Core's Rule.AssistantOnly).
+	assistantOnly bool
+	onCard        bool // the assistant prepares it and only a person's tap on a card applies it (always with alwaysAsk)
+	asksInRun     bool // a build asks before running it
+	secretOnCard  bool // the card carries a secret the person types, or is shown once (always with onCard)
+	billed        bool // counted as charged
 }
 
 // effectRules is Core's rule table (module.effectRules), row by row; TestTheEffectRulesAreCores holds it there.
 var effectRules = map[Effect]effectRule{
 	EffectNone:            {},
 	EffectPublish:         {},
+	EffectCatalogue:       {alwaysAsk: true, assistantOnly: true},
 	EffectPolicy:          {alwaysAsk: true},
 	EffectMoney:           {alwaysAsk: true},
 	EffectRedirect:        {alwaysAsk: true},
@@ -131,11 +143,13 @@ func abilityRule(a Ability) effectRule {
 	return ruleOf(a.Effect)
 }
 
-// loses names every obligation r has that to lacks, in Core's words (module Rule.Loses): a rule that asks every time,
-// or is a person's, is never in a run, so it keeps the question before one; being charged is kept only by a person's
-// act.
+// loses names every obligation r has that to lacks, in Core's words (module Rule.Loses): a rule that asks every time
+// everywhere, or is a person's, is never in a run, so it keeps the question before one; one that asks only the assistant
+// (assistantOnly) is in an approved run, and does not ask the person on their own screen; being charged is kept only by
+// a person's act.
 func (r effectRule) loses(to effectRule) []string {
-	neverInARun := to.alwaysAsk || to.humanOnly
+	everywhere := func(x effectRule) bool { return x.alwaysAsk && !x.assistantOnly }
+	neverInARun := everywhere(to) || to.humanOnly
 	var out []string
 	for _, o := range []struct {
 		had, has bool
@@ -144,7 +158,9 @@ func (r effectRule) loses(to effectRule) []string {
 		{r.humanOnly, to.humanOnly, "a person's own act"},
 		{r.onCard, to.onCard || to.humanOnly, "applied only by a person's tap on a card"},
 		{r.alwaysAsk, to.alwaysAsk, "asks before every call"},
-		{r.asksInRun, to.asksInRun || neverInARun, "asks before a build runs it"},
+		// Narrowed to the assistant's call (money → catalogue): a rule that no longer asks at all says so above instead.
+		{everywhere(r), neverInARun || !to.alwaysAsk, "asks the person on their own screen too, and never runs in a build or an automation"},
+		{r.asksInRun, to.asksInRun || neverInARun || to.assistantOnly, "asks before a build runs it"},
 		{r.billed, to.billed || to.humanOnly, "is counted as charged"},
 	} {
 		if o.had && !o.has {
@@ -156,11 +172,17 @@ func (r effectRule) loses(to effectRule) []string {
 
 // AlwaysAsks reports whether Core asks the person before EVERY call with this effect, whatever a connector was
 // granted — Core's rule for it. An empty effect obliges nothing; an effect outside the vocabulary asks (fail closed).
+// For EffectCatalogue it is the assistant's and a connected app's call that is asked (AssistantOnly).
 //
 // The SDK writes it as `always_ask` beside `effect` (on the wire, and in plugin.json through
 // nildatest.ManifestAbilities and SettingField's JSON), so a Core that reads only always_ask asks all the same. The
 // reverse is refused: AlwaysAsk set beside an effect that does not ask contradicts it, and Core holds the effect.
 func (e Effect) AlwaysAsks() bool { return ruleOf(e).alwaysAsk }
+
+// AssistantOnly reports whether the question this effect asks before every call is the assistant's and a connected app's
+// alone (EffectCatalogue, v0.92.0): a person's own save on the plugin's screen is not asked for it, and a build or an
+// automation the person approved may run it. False for every effect that asks everywhere, and for one that does not ask.
+func (e Effect) AssistantOnly() bool { return ruleOf(e).assistantOnly }
 
 // Known reports whether e is in Core's vocabulary.
 func (e Effect) Known() bool {
