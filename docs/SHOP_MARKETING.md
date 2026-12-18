@@ -115,11 +115,21 @@ With the `marketing_suppressions` capability, which the owner grants:
 
 - Read `contacts.list` from your cursor on install, on a schedule and on each consent event; sync `subscribed` to the
   provider, remove `unsubscribed`, ignore `pending`.
-- Read Core's list from your cursor; stop the provider mailing every address on it that is not `lifted`; for an
-  `unsubscribe` or a `complaint` that is not `lifted`, call `consent.withdraw` with `site_unsubscribe` (the shop reads the list too and answers `changed: false`
-  when it was first). Skip the entries whose `source` is `plugin:<your key>`: they are your own `SuppressMarketing`
-  read back. An entry's `at` is Core's own moment of the change (when Core wrote it), never the `at` a plugin sent.
+- Read Core's list from your cursor; stop the provider mailing every address on it that is not `lifted`. For an
+  `unsubscribe` or a `complaint` that is not `lifted` and whose `source` is `link`, `provider` or `withdrawn`, you may
+  call `consent.withdraw` with `site_unsubscribe` and the entry's `at` (the shop reads the list itself and answers
+  `changed: false` when it was first). Never relay an entry whose `source` is `plugin` (another plugin's report, the
+  shop's own among them) or `plugin:<your key>` (your own `SuppressMarketing` read back): the shop reads Core's list
+  itself and decides those entries there, and a relay would turn the shop's record of an owner's withdrawal into a
+  withdrawal by the person. An entry's `at` is Core's own moment of the change (when Core wrote it), never the `at` a
+  plugin sent.
 - Report every unsubscribe and complaint the provider tells you with `consent.withdraw` and a key derived from the
-  provider's own event, and put the address on Core's list with `SuppressMarketing`.
+  provider's own event. Put the address on Core's list with `SuppressMarketing` only when the answer leaves it
+  withdrawn (`changed: true`, or `state: unsubscribed`) or the answer is `unknown_contact`. Never `SuppressMarketing`
+  when the answer is `changed: false` with `state: subscribed`: the person consented again after the provider's event,
+  and Core would write the stale report at its own later moment, which the shop and every plugin read as the latest
+  act — the shop reads every entry on the list as a withdrawal, a late one included, on the side where no marketing
+  mail is sent. Do not `SuppressMarketing` an address the shop handed you as `unsubscribed`: the shop tells Core's list
+  itself.
 - Declare `personal_data` and erase what you hold, there and at the provider, when Core asks (`privacy.erase`).
 - Never treat `pending` as subscribed; never keep an address the shop did not hand you as subscribed.

@@ -26,6 +26,14 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 
 ### Changed
 
+- **`shop.marketing/v1`: what a marketing plugin relays and suppresses** (docs/SHOP_MARKETING.md §6; doc only, no
+  API change). A consumer relays through `consent.withdraw` only the entries of Core's list whose `source` is `link`,
+  `provider` or `withdrawn`, never `plugin` or its own `plugin:<key>`; and puts a provider's report on Core's list with
+  `SuppressMarketing` only when the shop's answer leaves the address withdrawn or does not know it — never after
+  `changed: false` with `state: subscribed`, which Core would stamp at its own later moment and every reader would take
+  for the latest act. The shop reads every entry on Core's list as a withdrawal, a late one included (the second review
+  of the shop's provider, 2026-12-18).
+
 - **Only a form field that takes a value declares an `effect`** (`adminform.go`; PLUGIN_SDK.md, "An always-ask form
   can ask only for what a save changes"). Core refuses the whole manifest for an effect on a `stat`, a `message` or a
   `repeater` itself — "only a field that takes a value has an effect — a repeater's own fields declare theirs" (core
