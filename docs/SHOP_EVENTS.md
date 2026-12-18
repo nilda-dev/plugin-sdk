@@ -24,7 +24,8 @@ Every event's data is a `ShopOrderEvent`: `event_id` (the shop's — the same on
 Core's CloudEvent id is per emission), `sequence` (rises with every event the shop records; it may skip a number, never
 go back), `order_id`, `ref`, `occurred_at`, `currency`, `net_minor` (the goods after discounts, tax and delivery
 excluded: the sum of the lines'), `shipping_minor`, `tax_minor`, `total_minor`, `refunded_minor`, `lines` (SKU,
-quantities so far, `net_minor` and `tax_minor` each) and `consent`. `refunded_minor` is every refund that
+quantities so far, `net_minor` and `tax_minor` each, and `offered_by` for a line a checkout offer added — the shop's own
+tip is `nilda.ShopTipOfferedBy`, money the buyer chose to add, never goods) and `consent`. `refunded_minor` is every refund that
 succeeded so far, an edit's included, never a chargeback (a dispute is not a refund, and no event of this contract carries
 one). `total_minor` is `refunded_minor` plus what the order is WORTH now, so `total_minor − refunded_minor` is that worth
 and refund ≤ refunded ≤ total always holds. The worth, never below 0: with nothing taken yet (unpaid, only held, cash on

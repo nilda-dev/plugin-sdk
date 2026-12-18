@@ -1,0 +1,16 @@
+{
+  "checkout.already.authorized": "این پرداخت پیش‌تر تأیید شده است.",
+  "checkout.already.expired": "مهلت این پیوند پرداخت به پایان رسیده است.",
+  "checkout.already.other": "این پرداخت دیگر باز نیست.",
+  "checkout.already.pending": "این پرداخت در حال انجام است.",
+  "checkout.already.rejected": "این پرداخت پیش‌تر رد شده است.",
+  "checkout.already.resolved": "این پرداخت پیش‌تر انجام شده است.",
+  "checkout.back": "بازگشت به سایت",
+  "checkout.decline": "رد کردن",
+  "checkout.link_invalid": "این پیوند پرداخت معتبر نیست.",
+  "checkout.no_money": "هیچ پولی جابه‌جا نمی‌شود: این یک درگاه آزمایشی است.",
+  "checkout.no_such_payment": "چنین پرداختی وجود ندارد.",
+  "checkout.not_recorded": "سایت نتوانست پرداخت را ثبت کند. برگردید و دوباره تلاش کنید.",
+  "checkout.pay": "پرداخت",
+  "checkout.title": "پرداخت آزمایشی"
+}

@@ -674,6 +674,9 @@ const MaxWidgetFieldPatternWork
 const MaxWidgetHTMLBytes
 const MaxWidgetHTMLBytesCeiling
 const MaxWidgetsPerPlugin
+const MaxWordsKeyLen
+const MaxWordsLanguages
+const MaxWordsTextBytes
 const MediaUsageHook
 const MenuItemContent
 const MenuItemHome
@@ -749,6 +752,14 @@ const PaymentMarkPayPal
 const PaymentMarkSEPA
 const PaymentMarkVisa
 const PaymentPending
+const PaymentReasonAuthenticationFailed
+const PaymentReasonCardExpired
+const PaymentReasonContactBank
+const PaymentReasonIncorrectDetails
+const PaymentReasonInsufficientFunds
+const PaymentReasonLimitExceeded
+const PaymentReasonNotSupported
+const PaymentReasonTryAgainLater
 const PaymentRedirected
 const PaymentRejected
 const PaymentResolved
@@ -914,6 +925,7 @@ const ShopImportUpdated
 const ShopImportVariant
 const ShopImportWix
 const ShopImportWooCommerce
+const ShopTipOfferedBy
 const SiteFieldChoice
 const SiteFieldFile
 const SiteFieldSecret
@@ -1050,6 +1062,8 @@ const WindDownUninstall
 const WithdrawProviderComplaint
 const WithdrawProviderUnsubscribe
 const WithdrawSiteUnsubscribe
+const WordsDir
+const WordsSource
 field APIError.Body string
 field APIError.Code string
 field APIError.Method string
@@ -2320,6 +2334,7 @@ field PaymentRefundUpdate.Refund PaymentRefund json:refund
 field PaymentRefundUpdate.Session PaymentSession json:session
 field PaymentRejection.FailureCode string json:failure_code
 field PaymentRejection.FailureMessage string json:failure_message
+field PaymentRejection.FailureReason string json:failure_reason
 field PaymentRejection.ProviderRef string json:provider_ref
 field PaymentReprice.AmountMinor int64 json:amount_minor
 field PaymentReprice.ShippingOptions []PaymentShippingOption json:shipping_options
@@ -2366,6 +2381,7 @@ field PaymentSession.Email string json:email
 field PaymentSession.ExpiresAt *time.Time json:expires_at
 field PaymentSession.FailureCode string json:failure_code
 field PaymentSession.FailureMessage string json:failure_message
+field PaymentSession.FailureReason string json:failure_reason
 field PaymentSession.Fulfilment string json:fulfilment
 field PaymentSession.Gateway string json:gateway
 field PaymentSession.ID string json:id
@@ -2423,6 +2439,7 @@ field PaymentStartResult.ClientAction ClientAction json:client_action
 field PaymentStartResult.ExpiresAt *time.Time json:expires_at
 field PaymentStartResult.FailureCode string json:failure_code
 field PaymentStartResult.FailureMessage string json:failure_message
+field PaymentStartResult.FailureReason string json:failure_reason
 field PaymentStartResult.ProviderRef string json:provider_ref
 field PaymentStartResult.RedirectURL string json:redirect_url
 field PaymentStartResult.Status string json:status
@@ -3329,6 +3346,7 @@ field TrashItem.ExpiresAfter time.Duration
 field TrashItem.ID string
 field TrashItem.Kind string
 field TrashItem.Name string
+field TrashItem.RestoreEffect Effect
 field TrashRef.ID string json:id
 field TrashRef.Kind string json:kind
 field UndoInput.RecordID string json:record_id
@@ -3509,6 +3527,7 @@ func HostPluginMap() (map[int]plugin.PluginSet)
 func LabelIn(map[string]string, string) (string)
 func LicenceStates() ([]LicenceState)
 func LimitDatastorePool(*sql.DB) (*sql.DB)
+func LoadWords(fs.FS, string) (*Words, error)
 func LocaleDirection(string) (string)
 func Log() (*slog.Logger)
 func MailAddressBlocked(error) (bool)
@@ -3520,6 +3539,7 @@ func MarketingWithdrawReasons() ([]string)
 func MetricFormats() ([]string)
 func MinorUnits(string) (int, bool)
 func MobileIcons() ([]string)
+func MustLoadWords(fs.FS, string) (*Words)
 func NewAddressSuggestLimiter() (*AddressSuggestLimiter)
 func NewCoreForTest(string, []string, contract.HostServiceClient, string, string, []string) (*Core)
 func NewOIDCClient(string, string, string, ...string) (*OIDCClient)
@@ -3537,6 +3557,7 @@ func ParseBuyerAmount(string, string) (int64, error)
 func ParseContract([]byte) (ServiceContract, error)
 func ParseMinor(string, string) (int64, error)
 func PaymentCanMove(string, string) (bool)
+func PaymentFailureReasons() ([]string)
 func PaymentMarks() ([]string)
 func ProtocolForSDK(string) (int, bool)
 func ReadImportCall([]byte) (ImportCall, error)
@@ -3560,6 +3581,7 @@ func Serves(string, string, func(ctx context.Context, in In) (Out, error)) (Serv
 func ServiceHook(string, string) (string)
 func SetSettingsForTest(*Core, map[string]any)
 func SettingFieldTypes() ([]string)
+func ShippedLanguages() ([]string)
 func ShopEventTypes() ([]string)
 func ShopEventsMethods(ShopEventsProvider) ([]ServiceMethod)
 func ShopImportKinds() ([]string)
@@ -3578,6 +3600,7 @@ func SupportsOf(PaymentMethod) ([]string)
 func SuppressionReasons() ([]string)
 func TestHintFor(map[string]string, string) (string)
 func TextBody(string) (json.RawMessage)
+func TrashRestoreEffects() ([]Effect)
 func UnderRoutePrefix(string, string) (bool)
 func UndoBy(string) (AbilityUndo)
 func UndoReasons() ([]UndoReason)
@@ -3585,6 +3608,7 @@ func UndoWarnings([]Ability, []AdminPage) ([]string)
 func ValidAccountSectionPath(string) (error)
 func ValidPaymentMark(string) (bool)
 func ValidPriceGroup(string) (bool)
+func ValidWordsKey(string) (bool)
 func ValidateAdBrowser(string, string, string, ...string) (error)
 func ValidateRecommendations([]Recommendation) (error)
 func ValidateWidgetWarnings([]WidgetWarning) (error)
@@ -3595,6 +3619,7 @@ func VisitorLocale(*http.Request) (string, bool)
 func VisitorRefusalCode(error) (string)
 func VisitorToolHook(string) (string)
 func WithCallInfo(context.Context, CallInfo) (context.Context)
+func WordsPlaceholders(string) ([]string)
 func WriteAccountSection(http.ResponseWriter, int, string)
 imethod AccountHandler.AccountDisconnect(context.Context) (error)
 imethod AccountHandler.AccountFinish(context.Context, AccountFinish) (AccountStatus, error)
@@ -3879,6 +3904,17 @@ method (*Services) UndoShopImport(context.Context, string, ShopImportUndoRequest
 method (*Services) ValidateAttributes(context.Context, string, AttributeDescription, AttributeValidateRequest) (AttributeValidateAnswer, error)
 method (*Services) VoidShippingLabel(context.Context, string, VoidRequest) (VoidResult, error)
 method (*Services) WithdrawMarketingConsent(context.Context, string, MarketingWithdrawRequest) (MarketingWithdrawAnswer, error)
+method (*Words) EmailDefaults(string) (map[string]EmailTemplateText)
+method (*Words) English(string) (string)
+method (*Words) Exact(string, string) (string, bool)
+method (*Words) HasKey(string) (bool)
+method (*Words) InEveryLanguage(string) (map[string]string)
+method (*Words) Keys() ([]string)
+method (*Words) KeysIn(string) ([]string)
+method (*Words) Language(string) (string)
+method (*Words) Languages() ([]string)
+method (*Words) ManifestTranslations() (map[string]map[string]string, error)
+method (*Words) T(string, string, map[string]any) (string)
 method (API) Format(fmt.State, rune)
 method (API) GoString() (string)
 method (API) String() (string)
@@ -4628,6 +4664,7 @@ type WidgetRenderRequest
 type WidgetWarning
 type WindDownRequest
 type WindDownResult
+type Words
 type WriteAnswer
 var AccountVocabulary
 var ErrAddressSuggestLimited

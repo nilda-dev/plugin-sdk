@@ -1,0 +1,16 @@
+{
+  "checkout.already.authorized": "Este pago ya está aprobado.",
+  "checkout.already.expired": "Este enlace de pago ha caducado.",
+  "checkout.already.other": "Este pago ya no está abierto.",
+  "checkout.already.pending": "Este pago ya se está procesando.",
+  "checkout.already.rejected": "Este pago ya fue rechazado.",
+  "checkout.already.resolved": "Este pago ya se ha realizado.",
+  "checkout.back": "Volver al sitio",
+  "checkout.decline": "Rechazar",
+  "checkout.link_invalid": "Este enlace de pago no es válido.",
+  "checkout.no_money": "No se mueve dinero: esta es una pasarela de prueba.",
+  "checkout.no_such_payment": "No existe ese pago.",
+  "checkout.not_recorded": "El sitio no pudo registrar el pago. Vuelve atrás e inténtalo de nuevo.",
+  "checkout.pay": "Pagar",
+  "checkout.title": "Pago de prueba"
+}

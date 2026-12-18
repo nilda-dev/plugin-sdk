@@ -8,6 +8,59 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.91.0 — unreleased (a plugin's own words in files, `nilda.Words`; why a processor declined, `FailureReason`; a priced record's restore asks as money)
+
+### Added
+
+- **A plugin's own words, in one format every plugin uses: `translations/<lang>.json`** (`words.go`; PLUGIN_SDK.md,
+  "Words you draw or send yourself"). The owner, 2026-12-17: the standard translation path, nothing hardcoded. One flat
+  JSON file per language beside plugin.json, named by a lowercase tag (`de`, `pt-br`, `es-419`), keyed by NAME
+  (`checkout.payment_declined`), en.json the source; `nilda.MustLoadWords(embedFS, nilda.WordsDir)` reads them,
+  `words.T(locale, key, args)` answers the exact language, each shorter tag, the next tag of a browser's list, English
+  or the key — never blank — and leaves a mail's Liquid as written; `words.Language(locale)` is the language a page is
+  then in. `"admin."` keys alone generate plugin.json's `translations` block, keyed by the English as Core looks a
+  label up, base languages only, refusing what Core refuses there (`ManifestTranslations`);
+  `"mail.<template>.subject|text|html"` generate a mail's `defaults` (`EmailDefaults`); `InEveryLanguage` fills a
+  per-language field such as `TestHint`; `Exact`, `HasKey`, `Keys`, `KeysIn` and `Languages` read what is there.
+  `nildatest.CheckWords` holds them: a key missing in any of the six languages (`nilda.ShippedLanguages()`); in every
+  file, a key English lacks, a translation equal to the English (`SameAsEnglish`, per key or per language), a lost
+  placeholder, a brace that is no hole, a hole of the wrong namespace (`{name}` in a mail, Liquid outside one, any hole
+  in an admin label), a mail subject past 200 characters; a key Go names that en.json lacks (a literal or a constant
+  of the same package, at `T`, `English`, `InEveryLanguage`, `HasKey`, the plugin's own wrappers `KeyFuncs`, on the
+  receivers `WordsVars` names); dead words (an admin key plugin.json does not show, a mail key of an undeclared mail); a
+  stale plugin.json (`NILDA_UPDATE_WORDS=1` writes each generated entry where it is or after the last of its object, in
+  the file's own indentation and line ends, and never deletes one; an entry the files do not generate fails unless its
+  language is in `KeepTranslations`; a mail's html the words do not own beside a subject and text they do is named);
+  Core's bounds on the block, counts, bytes and characters; a member named twice in one object of plugin.json; and a
+  string or rune literal in non-test Go with Arabic-script letters — a translation hardcoded in Go. `_examples/gateway`'s payer page uses it, a whole sentence per payment status, its `lang` the
+  language its words are in. The format differs from Core's own catalogues by design: Core keys by the English
+  sentence, a plugin by name.
+- **`TrashItem.RestoreEffect`, what putting a binned record back does** (`trash.go`; PLUGIN_SDK.md, "The site's
+  recycle bin"). The owner's G15, 2026-12-17: a restore that brings back something priced asks as money. A plugin says
+  `nilda.EffectMoney` when it bins a record that prices something — a discount or its code, a product or variant with
+  its price, a fee, a tax rate, a shipping rate — and Core's assistant tool `trash_restore` then asks the person before
+  every such restore, as for a money ability, whatever the connection's level. It is the abilities' own vocabulary: a
+  webhook says redirect, a store policy publish, and the restore asks as that effect does; any other record says nothing
+  (or `EffectNone`) and its restore asks at the connection's level, as before. `nilda.TrashRestoreEffects()` lists what
+  it may be — none, publish, and every effect that asks each time and that the assistant carries out itself; `Validate`
+  refuses any other. On the wire it is `restore_effect` on
+  `PUT /plugin-trash/{kind}/{id}`, always sent (`"none"` for none): the Core that reads it reads a body without it — a
+  plugin built on an older SDK — as money, what cannot say asks; an older Core ignores it.
+  `nildatest.TrashEntry.RestoreEffect` shows what the fake bin kept.
+- **`nilda.ShopTipOfferedBy`** (`"nilda_ecommerce.tip"`): the offer name of the tip the shop itself offers at its checkout
+  — money, never goods — on a basket line, an order line and an event line, so a plugin counting goods leaves it out by
+  the constant (ATTRIBUTES.md, SHOP_EVENTS.md, SHOP_OPTIONS.md).
+
+- **`FailureReason`, why a processor declined, said so a payer can act on it** (`paymentreason.go`; PAYMENTS.md §3,
+  "FailureReason"). A gateway that reports `declined` may add one of a closed set — `insufficient_funds`, `card_expired`,
+  `incorrect_details`, `limit_exceeded`, `not_supported`, `authentication_failed`, `contact_bank`, `try_again_later`
+  (`nilda.PaymentFailureReasons()`) — on `PaymentRejection` and `PaymentStartResult`; Core keeps it on
+  `PaymentSession.FailureReason`. A reason beside any other code, or outside the set, is refused by the SDK on the
+  gateway's side, so an author's mistake fails in their tests; a fraud verdict is never a reason. A consumer words code and reason for the payer from its own translation files;
+  `FailureMessage` is the processor's own words, for the owner. Core never refuses a report for its reason: one it does
+  not know is dropped and the decline kept; a Core pinning an earlier SDK ignores the field. `nildatest.Payments`
+  carries it as Core does, and clears it whenever Core writes its own code.
+
 ## v0.90.0 — 2026-12-17 (the shop's marketing consent, `shop.marketing/v1`, EXPERIMENTAL; Core's suppression list for plugins; the browser beside an order's hashed email)
 
 Additive. The site owner decided on 2026-12-17 that an unsubscribe anywhere withdraws marketing consent everywhere; an

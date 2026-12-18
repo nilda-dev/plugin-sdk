@@ -127,10 +127,21 @@ field SuppressionEvent.Source string
 field TrashEntry.ExpiresAfter time.Duration
 field TrashEntry.Name string
 field TrashEntry.RequestID string
+field TrashEntry.RestoreEffect nilda.Effect
 field Visitor.Country string
 field Visitor.Key string
 field Visitor.Locale string
 field Visitor.ShowPricesIncludingTax bool
+field WordsCheck.Dir string
+field WordsCheck.DynamicPrefixes []string
+field WordsCheck.KeepTranslations map[string]string
+field WordsCheck.KeyFuncs map[string]int
+field WordsCheck.Languages []string
+field WordsCheck.Manifest string
+field WordsCheck.Root string
+field WordsCheck.SameAsEnglish []string
+field WordsCheck.ScriptAllowed map[string]string
+field WordsCheck.WordsVars []string
 func AsAgent(*http.Request, nilda.Agent) (*http.Request)
 func AsUser(*http.Request, nilda.Viewer) (*http.Request)
 func AsksForSignIn(*http.Response) (bool)
@@ -139,6 +150,7 @@ func Basket(testing.TB, http.Handler, string) (nilda.BasketAnswer)
 func CheckPersonalDataHolder(context.Context, nilda.PersonalDataHolder, string) (error)
 func CheckPersonalDataHolderByPhone(context.Context, nilda.PersonalDataHolder, string) (error)
 func CheckWidget(testing.TB, nilda.WidgetChecker, nilda.WidgetCheckRequest) ([]nilda.WidgetWarning)
+func CheckWords(testing.TB, WordsCheck)
 func ContactRef(string) (string)
 func FromVisitor(*http.Request, Visitor) (*http.Request)
 func LookQuote(testing.TB, http.Handler, string, nilda.LookQuoteRequest) (nilda.LookQuoteAnswer, *nilda.LookQuoteRefusal)
@@ -386,6 +398,7 @@ type Suppressions
 type Trash
 type TrashEntry
 type Visitor
+type WordsCheck
 var ErrAddressesNotOffered
 var ErrAttributeNeedsKey
 var ErrAttributeNotThroughCore

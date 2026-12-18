@@ -3011,6 +3011,12 @@ checked with `nilda.ValidPaymentMark`, none twice; a describe naming any other i
 `PaymentOption.TestHint` beside the method, in its own language with `nilda.TestHintFor` (English when the gateway
 wrote none in it).
 
+**v0.91.0 adds** why a processor declined (PAYMENTS.md §3, "FailureReason"): a gateway that reports `declined` may add
+`FailureReason`, one of the closed set `nilda.PaymentFailureReasons()` lists (`insufficient_funds`, `card_expired`, …),
+on `PaymentRejection` and `PaymentStartResult`; Core keeps it on `PaymentSession.FailureReason`. A consumer words the
+code and the reason for the payer from its own translation files; `FailureMessage` is the processor's own words, for
+the owner. Never a reason for a fraud verdict.
+
 **v0.85.0 adds** (EXPERIMENTAL until Core serves it; PAYMENTS.md §3): a gateway closes one of its disputes that another
 of its disputes on the same payment carries with `SupersedeDispute`, so one money movement is not counted lost twice;
 the superseded one names the other in `PaymentDispute.SupersededBy`, and `nilda.DisputeCarriesMoney` says which
@@ -3147,6 +3153,29 @@ if err != nil {
 back. Clear the mark on an error — or call `Trash` again before you answer; the same kind and id twice is one entry —
 and never tell anybody it was deleted.
 
+**Say what putting it back does (`RestoreEffect`, v0.91.0).** A record that prices something — a discount or its
+code, a product or a variant with its price, a fee, a tax rate, a shipping rate, a price group — changes what buyers
+pay the moment it is back, and so does a record a price depends on: a collection a discount is limited to, the box a
+carrier's rate is quoted for. Say so, and the assistant's `trash_restore` asks the person before EVERY such restore, as
+it asks before a money ability, whatever the connection's level:
+
+```go
+err := core.Trash(ctx, nilda.TrashItem{Kind: "discount", ID: d.ID, Name: d.Code, RestoreEffect: nilda.EffectMoney})
+```
+
+It is the abilities' own vocabulary (one list): say of a record what the ability that made it says. A webhook says
+where data goes, `nilda.EffectRedirect`, and its restore asks every time as `register_webhook` does; a store policy the
+public reads again says `nilda.EffectPublish`, and its restore is a publish call, as `set_store_policy` is: refused
+above the connection's level and never a build's step. Any
+other record leaves it empty (or `nilda.EffectNone`): its restore asks at the connection's level, as a write.
+`nilda.TrashRestoreEffects()` lists what it may be: none, publish, and every effect that asks before each call and that
+the assistant carries out itself — never a person's own act (a credential, a sign-in, a delete for good), never a
+card's, never one only a build asks. A person's own "Put back" on the bin is their decision and is never asked again. A
+Core older than the one that reads it keeps the entry and asks for it as for any other, so declare it whatever Core
+you run on. The Core that reads it asks as money for every entry that cannot say: one binned before it could, and one a
+plugin built on an older SDK reports (`Trash` always sends the field, `"none"` for none). A later report never makes a
+restore ask less.
+
 Core then calls you, never anybody else, about that item — subscribe both hooks (the grant is `trash`, not `hooks`):
 
 ```go
@@ -3186,8 +3215,9 @@ refreshes its entry rather than listing it twice. What the law requires deleted 
 erasure, a back-in-stock request withdrawn. If a record you binned leaves the bin by your own act (that erasure, or your
 own screen putting it back), call `core.Untrash(ctx, kind, id)` so the bin stops offering it; Untrash never deletes
 anything. On the wire, `Trash` is `PUT /api/rest/v1/plugin-trash/{kind}/{id}` with `{"name": "SUMMER10",
-"expires_after_seconds": 86400, "request_id": "…"}` — the request id is the hook call you are handling (`CallOf`), which
-Core uses to record who deleted it and whether the assistant asked — and `Untrash` is `DELETE` on the same path.
+"expires_after_seconds": 86400, "request_id": "…", "restore_effect": "money"}` — the request id is the hook call you are
+handling (`CallOf`), which Core uses to record who deleted it and whether the assistant asked; `restore_effect` is
+`"none"` for none, and a body without it is read as money — and `Untrash` is `DELETE` on the same path.
 
 `nildatest.NewTrash()` is a fake of the bin's routes that answers as Core does (403 without the capability, 422 for an
 item Core would refuse) and drives your hooks the way Core does:
@@ -3564,6 +3594,101 @@ or translation — 768 KiB a language, and 3 MiB for all of them together as sto
 characters, not bytes: it is the longest text a page declares (a field's `help`), so whatever fits there fits its
 translation, a Persian or Arabic one as much as an English one. The 768 KiB and the 3 MiB (four times the largest plugin measured, Core #455) are counted in bytes,
 where a Persian or Arabic letter takes two. Past any of those the package is refused at install rather than quietly truncated.
+
+### Words you draw or send yourself: `translations/<lang>.json` (v0.91.0)
+
+`translations` above is how CORE translates your admin. What your plugin draws or sends itself — a storefront, a
+checkout's answer, a payer's page, a mail's default words — it translates itself, and every plugin does it the same
+way: one JSON file per language beside plugin.json, keyed by NAME, never by sentence.
+
+```
+translations/en.json   {"checkout.payment_declined": "Your payment was declined.", "admin.orders": "Orders"}
+translations/de.json   {"checkout.payment_declined": "Ihre Zahlung wurde abgelehnt.", "admin.orders": "Bestellungen"}
+```
+
+```go
+//go:embed translations/*.json
+var translationFiles embed.FS
+
+var words = nilda.MustLoadWords(translationFiles, nilda.WordsDir)
+
+func declined(locale string) string { return words.T(locale, "checkout.payment_declined", nil) }
+```
+
+- **A key is a name**: lowercase words joined by dots (`checkout.payment_declined`), at most 128 characters. Go names
+  only keys; the sentences live in the files. en.json is the source: every key starts there, and every other language is
+  held to it. Rewording the English never orphans its translations, and a translator edits files only. A file's name is
+  a lowercase language tag (`de`, `pt-br`, `es-419`, `zh-hant`); at most `nilda.MaxWordsLanguages` files, English and
+  regional files included.
+- **`words.T(locale, key, args)`** reads the exact language (`zh-hant-tw`), then each shorter tag (`zh-hant`, `zh`),
+  then the next tag of a browser's list (`it-CH, de;q=0.9` reads German when there is no Italian; a tag it refuses,
+  `q=0`, is skipped), then English, then the key itself — never blank. It takes a tag in any case (`pt-BR`, `de_AT`). `{name}` holes are filled from `args` in
+  one pass (a nil value as nothing); a mail's Liquid (`{{ name }}`, `{% if %}`) is left as written.
+  **`words.Language(locale)`** is the language a page for that locale is in — the first of those languages whose file
+  holds every key English has, else English. Put it in `<html lang>`, so a screen reader reads English words as English
+  when the payer's language has no file, or only a few words of its own.
+- **Holes have one shape per namespace.** A word you draw holds `{name}` (lowercase letters, digits, underscores); a
+  mail's words hold Core's Liquid only (`{{ order_number }}`), since Core's mail prints `{name}` as written; an admin
+  label holds no hole at all, since Core looks it up by its exact English. Any other brace (`{orderRef}`, `{ ref }`) is
+  no hole and the check below names it — except CSS inside a mail's `<style>` block.
+- **`"admin."` keys are what Core draws for you.** plugin.json's `translations` block is GENERATED from them alone,
+  keyed by the English as Core looks a label up (`words.ManifestTranslations`), for the base languages Core reads labels
+  by (`de`, not `de-at`: a regional file's admin words need their base file, or they never reach plugin.json).
+  plugin.json shows that English (a page's label), or your Go writes it as `words.English("admin.…")` (a notice Core
+  translates). Reword an admin label in en.json and plugin.json together: Core matches the two by that text. A text Core
+  would refuse there — past 500 characters, or with a hidden character such as a direction mark or a soft hyphen (a
+  joiner inside a Persian word is fine) — is an error. Every other key's words never reach plugin.json, so a storefront
+  word can differ from an admin label with the same English ("Open" the button, "Open" the status).
+- **`"mail.<template>.subject"`, `.text` and `.html`** are a declared mail's default words, generated into its
+  `email_templates` entry (`words.EmailDefaults`); Core's Liquid (`{{ order_number }}`) is copied untouched. A subject is
+  at most 200 characters.
+- **`words.InEveryLanguage(key)`** is a key in every language, for a field of the contract that is itself a
+  per-language map (`PaymentMethod.TestHint`).
+- **Build a sentence per case, never a code into a sentence.** "This payment is already {status}" writes `resolved`
+  onto a Persian page; `"checkout.already." + status`, one whole sentence per status, does not. A key built at run time
+  is listed by its prefix in `DynamicPrefixes`, below — `_examples/gateway` does exactly this.
+- **Plural forms are not in this version.** A language holds the keys English holds, no more; say a count the way
+  every language can ("Items: {count}").
+- **Hold them with one test**: `nildatest.CheckWords(t, nildatest.WordsCheck{})` fails on
+  - a key missing in any of the six languages Nilda ships (`nilda.ShippedLanguages()`); and in EVERY file it loads, a
+    key English lacks, a translation equal to the English (`SameAsEnglish` lets a brand pass: `"shop.brand"` in every
+    language, `"de:shop.cart"` in German only; a text that is only holes and tags needs no listing), a placeholder lost,
+    a brace that is no hole or a hole of the wrong namespace, a mail subject past 200 characters;
+  - a key Go names that en.json lacks — a literal, or a constant declared at the top of a file of the same package
+    (never a variable, never a name a function declares, its parameters included) — at `T`, `English`,
+    `InEveryLanguage`, `HasKey` and each wrapper of yours named in `KeyFuncs` (`{"say": 1}`: the key is `say`'s second
+    argument, counted from 0). With `WordsVars` empty a call of those names counts on any receiver, so
+    `cfg.HasKey("database.url")` reads as a key; set `WordsVars: []string{"words"}` and only calls on that variable
+    (`words.T`, `p.words.T`) count;
+  - dead words: a key no Go string literal equals (a constant counts), unless it is under one of `DynamicPrefixes`; an
+    admin key whose English plugin.json does not show and no Go literal names; a mail key whose template plugin.json
+    does not declare;
+  - a mail whose subject and text the words own and whose `html` in plugin.json they do not: that html is older
+    words every HTML mail client shows — add `mail.<template>.html`, or remove the html by hand;
+  - a plugin.json whose `translations` or mail `defaults` are not what the files generate. `NILDA_UPDATE_WORDS=1`
+    writes each generated entry where it is, or after the last of its object, in the file's own indentation and line
+    ends — the order of your entries, every other byte and a mail's fields the SDK does not know all stay, so one
+    changed label is one changed line. It never deletes an entry: one the files do not generate fails the check, naming
+    it, unless its language is in `KeepTranslations` with a reason — `"en"` for raw choice values mapped to their
+    English labels, `"*"` while a plugin moves its labels into the files in slices (a kept entry whose English plugin.json
+    no longer shows and no Go literal holds is logged, so it is found once the language is no longer kept);
+  - Core's bounds on the block (twelve languages, an empty one counted; 3,000 strings, 768 KiB each; 3 MiB in all), and a
+    member named twice in one object anywhere in plugin.json (Core reads the last; the check cannot tell which you meant);
+  - a string or rune literal in non-test Go holding Arabic-script letters — the cell of a translation hardcoded in Go
+    (`ScriptAllowed` names a file that may, with its reason: a language's own name in a picker).
+
+  `_examples/gateway` is a plugin that does all of it.
+- The rest of `*nilda.Words` (the type `nilda.Words`): `Exact(lang, key)` reads one language with no fallback,
+  `HasKey`, `Keys`, `KeysIn(lang)` and `Languages` list what is there. `nilda.LoadWords` is `MustLoadWords` answering
+  the error instead of panicking; `nilda.ValidWordsKey` is a key's shape; `nilda.WordsPlaceholders` is a text's holes,
+  as the check compares them.
+
+**This differs from Core's own catalogues by design.** Core keys its catalogues by the English sentence; a plugin keys by
+name. plugin.json's `translations` stays keyed by English because that is how Core looks a label up — and the part the
+files generate is never written by hand. **What no scan can tell** is English a buyer reads from English the model or the
+owner reads: an ability's description, a log line and an error for the owner stay English in Go, and nothing mechanical
+can say that a sentence written into a buyer's page in Go should have been a key; nor can it follow a key through a
+variable into a function `KeyFuncs` does not name. Those are the author's.
 
 **You ship no JavaScript into the admin.** You declare; Core draws the controls. Every other CMS extends its
 admin by injecting code — a WordPress plugin enqueues a script, a Strapi plugin ships React — and pays for it

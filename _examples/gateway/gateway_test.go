@@ -101,6 +101,9 @@ func TestAPayerPaysOnTheProcessorsPage(t *testing.T) {
 	if page.Code != http.StatusOK || !strings.Contains(body, "1500 JPY") {
 		t.Fatalf("the checkout page should show 1500 JPY (a yen has no subunit): %d %s", page.Code, body)
 	}
+	if !strings.Contains(body, `<html lang="en">`) {
+		t.Errorf("a payer with no locale reads English, and the page should say so: %s", body)
+	}
 	token := regexp.MustCompile(`name="outcome" value="paid">\s*<input type="hidden" name="token" value="([0-9a-f]+)"`).
 		FindStringSubmatch(body)
 	if token == nil {
@@ -286,4 +289,45 @@ func (r rig) paid(t *testing.T) nilda.PaymentSession {
 		t.Fatalf("paying answered %d: %s", res.StatusCode, body)
 	}
 	return r.status(t, s.ID)
+}
+
+// The payer's words are whole in the six languages, named by key in Go, never written there (plugin-sdk v0.91.0) — the
+// check a real gateway copies with this directory.
+func TestThePayersWordsAreWhole(t *testing.T) {
+	nildatest.CheckWords(t, nildatest.WordsCheck{DynamicPrefixes: []string{"checkout.already."}})
+}
+
+// The processor's page speaks the payer's language: the session's locale picks the words.
+func TestTheProcessorsPageSpeaksThePayersLanguage(t *testing.T) {
+	if got := words.T("de-AT", "checkout.pay", nil); got != "Bezahlen" {
+		t.Errorf("de-AT: %q", got)
+	}
+	// Every status a payer can come back to has its own sentence, and no translation shows the status code.
+	for _, status := range []string{nilda.PaymentPending, nilda.PaymentAuthorized, nilda.PaymentResolved,
+		nilda.PaymentRejected, nilda.PaymentExpired} {
+		if !words.HasKey("checkout.already." + status) {
+			t.Errorf("no sentence for a payment that is %s", status)
+		}
+		for _, lang := range nilda.ShippedLanguages() {
+			if lang == nilda.WordsSource {
+				continue // English may say "expired" as a word
+			}
+			if got := words.T(lang, "checkout.already."+status, nil); strings.Contains(got, status) {
+				t.Errorf("%s %s: %q shows the status code", lang, status, got)
+			}
+		}
+	}
+	// The page's lang is the language its words are in: Italian has no file, so an Italian payer's page is English.
+	if words.Language("it") != "en" || words.Language("de-AT") != "de" {
+		t.Errorf("the page's language: it reads %q, de-AT %q", words.Language("it"), words.Language("de-AT"))
+	}
+	r := httptest.NewRequest(http.MethodGet, "/checkout", nil)
+	r.Header.Set("Accept-Language", "it-CH, de;q=0.9")
+	if got := words.T(browserLanguage(r), "checkout.link_invalid", nil); got != words.T("de", "checkout.link_invalid", nil) {
+		t.Errorf("an Italian browser that reads German too: %q", got)
+	}
+	r.Header.Set("Accept-Language", "fr-CH,fr;q=0.9,en;q=0.8")
+	if got := words.T(browserLanguage(r), "checkout.link_invalid", nil); got != "Ce lien de paiement n’est pas valide." {
+		t.Errorf("a French browser: %q", got)
+	}
 }

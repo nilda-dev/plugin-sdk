@@ -1,0 +1,16 @@
+{
+  "checkout.already.authorized": "تمت الموافقة على هذا الدفع بالفعل.",
+  "checkout.already.expired": "انتهت صلاحية رابط الدفع هذا.",
+  "checkout.already.other": "لم يعد هذا الدفع مفتوحًا.",
+  "checkout.already.pending": "هذا الدفع قيد المعالجة بالفعل.",
+  "checkout.already.rejected": "تم رفض هذا الدفع بالفعل.",
+  "checkout.already.resolved": "تم هذا الدفع بالفعل.",
+  "checkout.back": "العودة إلى الموقع",
+  "checkout.decline": "ارفض",
+  "checkout.link_invalid": "رابط الدفع هذا غير صالح.",
+  "checkout.no_money": "لا تُنقل أي أموال: هذه بوابة تجريبية.",
+  "checkout.no_such_payment": "لا يوجد دفع كهذا.",
+  "checkout.not_recorded": "تعذّر على الموقع تسجيل الدفع. ارجع وحاول مرة أخرى.",
+  "checkout.pay": "ادفع",
+  "checkout.title": "دفع تجريبي"
+}

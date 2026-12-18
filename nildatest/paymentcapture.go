@@ -214,7 +214,7 @@ func (p *Payments) askHold(ctx context.Context, id string) (nilda.PaymentSession
 		if res.ProviderRef != "" {
 			s.ProviderRef = res.ProviderRef
 		}
-		s.FailureCode, s.FailureMessage = nilda.PaymentFailVoided, ""
+		s.FailureCode, s.FailureReason, s.FailureMessage = nilda.PaymentFailVoided, "", ""
 		p.move(s, nilda.PaymentRejected)
 		return *s, nil
 	}
@@ -245,7 +245,7 @@ func (p *Payments) takeAnswer(s *nilda.PaymentSession, status string, amount int
 	case nilda.PaymentResolved:
 		if amount != expectedAmount(*s) {
 			p.reported[s.ID] = reportedMoney{amount: amount, currency: s.Currency}
-			s.FailureCode, s.FailureMessage = nilda.PaymentFailAmountMismatch, ""
+			s.FailureCode, s.FailureReason, s.FailureMessage = nilda.PaymentFailAmountMismatch, "", ""
 			p.move(s, nilda.PaymentPending)
 			return
 		}
@@ -256,7 +256,7 @@ func (p *Payments) takeAnswer(s *nilda.PaymentSession, status string, amount int
 	case nilda.PaymentPending:
 		p.move(s, nilda.PaymentPending)
 	case nilda.PaymentRejected:
-		s.FailureCode, s.FailureMessage = code, message
+		s.FailureCode, s.FailureReason, s.FailureMessage = code, "", message
 		p.move(s, nilda.PaymentRejected)
 	}
 }
@@ -381,7 +381,7 @@ func (p *Payments) ExpireHold(ctx context.Context, id string) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if s.Status == nilda.PaymentAuthorized && !p.holdDue[id] {
-		s.FailureCode, s.FailureMessage = nilda.PaymentFailExpired, ""
+		s.FailureCode, s.FailureReason, s.FailureMessage = nilda.PaymentFailExpired, "", ""
 		p.move(s, nilda.PaymentRejected)
 	}
 	return nil

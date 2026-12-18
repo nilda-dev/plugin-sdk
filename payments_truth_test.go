@@ -598,10 +598,10 @@ func TestTheKitsDecisionIsCores(t *testing.T) {
 		{`if cur.FailureCode == FailAmountMismatch && cur.ReportedAmountMinor != nil { next.AmountMinor = *cur.ReportedAmountMinor`,
 			`held = held && s.FailureCode == nilda.PaymentFailAmountMismatch`},
 		{`next.AmountMinor = *cur.ReportedAmountMinor`, `s.AmountMinor = took.amount`},
-		{`next.Status, next.FailureCode, next.FailureMessage = StatusResolved, "", ""`, `s.FailureCode, s.FailureMessage = "", "" p.move(s, nilda.PaymentResolved)`},
+		{`next.Status, next.FailureCode, next.FailureReason, next.FailureMessage = StatusResolved, "", "", ""`, `s.FailureCode, s.FailureReason, s.FailureMessage = "", "", "" p.move(s, nilda.PaymentResolved)`},
 		{`code := FailCancelled if cur.FailureCode == FailAmountMismatch { code = FailAmountMismatch }`,
 			`code := nilda.PaymentFailCancelled if s.FailureCode == nilda.PaymentFailAmountMismatch { code = nilda.PaymentFailAmountMismatch }`},
-		{`next.Status, next.FailureCode, next.FailureMessage = StatusRejected, code, note`, `s.FailureCode, s.FailureMessage = code, note p.move(s, nilda.PaymentRejected)`},
+		{`next.Status, next.FailureCode, next.FailureReason, next.FailureMessage = StatusRejected, code, "", note`, `s.FailureCode, s.FailureReason, s.FailureMessage = code, "", note p.move(s, nilda.PaymentRejected)`},
 		{`if utf8.RuneCountInString(note) > maxText {`, `if utf8.RuneCountInString(note) > maxPaymentText {`},
 		// …and a note holding a NUL is refused (Core's d6f8fed90, 2026-10-30), in Core's words.
 		{`if !noNUL(note) { return errNUL() }`, `if strings.IndexByte(note, 0) >= 0 { return nilda.PaymentSession{}, fmt.Errorf("nildatest: text in a payment may not hold a NUL character")`},

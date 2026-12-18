@@ -1,0 +1,16 @@
+{
+  "checkout.already.authorized": "Ce paiement est déjà autorisé.",
+  "checkout.already.expired": "Ce lien de paiement a expiré.",
+  "checkout.already.other": "Ce paiement n’est plus ouvert.",
+  "checkout.already.pending": "Ce paiement est déjà en cours de traitement.",
+  "checkout.already.rejected": "Ce paiement a déjà été refusé.",
+  "checkout.already.resolved": "Ce paiement a déjà été effectué.",
+  "checkout.back": "Retour au site",
+  "checkout.decline": "Refuser",
+  "checkout.link_invalid": "Ce lien de paiement n’est pas valide.",
+  "checkout.no_money": "Aucun argent ne circule : ceci est une passerelle de test.",
+  "checkout.no_such_payment": "Ce paiement n’existe pas.",
+  "checkout.not_recorded": "Le site n’a pas pu enregistrer le paiement. Revenez en arrière et réessayez.",
+  "checkout.pay": "Payer",
+  "checkout.title": "Paiement de test"
+}

@@ -1,0 +1,16 @@
+{
+  "checkout.already.authorized": "Diese Zahlung ist bereits genehmigt.",
+  "checkout.already.expired": "Dieser Zahlungslink ist abgelaufen.",
+  "checkout.already.other": "Diese Zahlung ist nicht mehr offen.",
+  "checkout.already.pending": "Diese Zahlung wird bereits bearbeitet.",
+  "checkout.already.rejected": "Diese Zahlung wurde bereits abgelehnt.",
+  "checkout.already.resolved": "Diese Zahlung ist bereits erfolgt.",
+  "checkout.back": "Zurück zur Website",
+  "checkout.decline": "Ablehnen",
+  "checkout.link_invalid": "Dieser Zahlungslink ist ungültig.",
+  "checkout.no_money": "Es fließt kein Geld: Dies ist ein Test-Zahlungsanbieter.",
+  "checkout.no_such_payment": "Diese Zahlung gibt es nicht.",
+  "checkout.not_recorded": "Die Website konnte die Zahlung nicht erfassen. Gehen Sie zurück und versuchen Sie es erneut.",
+  "checkout.pay": "Bezahlen",
+  "checkout.title": "Testzahlung"
+}
