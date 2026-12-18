@@ -30,14 +30,8 @@ var aheadOfCore = map[string]struct {
 	// Core landed the widget limits, widget.check, the look quote and the widget's shop (v0.73.0, v0.74.0) in core
 	// #608-#616.
 
-	// The basket door (v0.75.0): Core keeps the shop's Basket beside its other doors (CommerceEndpointSet, kept by
-	// sameOriginOnly under the shop's route), so a widget finds it on WidgetRenderRequest.Shop.
-	"commerce endpoint basket": {"Core keeps CommerceEndpoints.Basket (v0.75.0)",
-		[]string{"internal", "plugin", "commerce.go"}, `json:"basket`},
-	// The item options door (v0.89.0, SHOP_OPTIONS.md §3): Core keeps the shop's ItemOptions beside Basket (CommerceEndpointSet,
-	// same-origin under the shop's route), so an options plugin's widget finds it on WidgetRenderRequest.Shop.
-	"commerce endpoint item_options": {"Core keeps CommerceEndpoints.ItemOptions (v0.89.0)",
-		[]string{"internal", "plugin", "commerce.go"}, `json:"item_options`},
+	// Core landed the basket and item options doors (v0.75.0, v0.89.0: CommerceEndpointSet's Basket and ItemOptions, kept
+	// by sameOriginOnly under the shop's route and handed to widgets on WidgetRenderRequest.Shop) in core #1295.
 }
 
 // coreLacks reports whether item is SDK surface Core does not serve yet (aheadOfCore).
