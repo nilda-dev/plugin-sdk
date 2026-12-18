@@ -103,7 +103,9 @@ const AskChangedFields = "changed_fields"
 // holds the first to a label's bound (MaxManifestLabelLen) and the second to a help text's (MaxManifestHelpLen), both in
 // characters, and refuses either when it holds a control, invisible or direction-changing character — what the owner reads before money
 // moves must be what its bytes say. Core refuses an Ask that is not AskChangedFields, and one on a form without
-// AlwaysAsk. It checks those three and nothing else, so a form that sets none of them always passes.
+// AlwaysAsk. And it refuses an Effect on a field that takes no value — a stat, a message, a repeater itself, at the
+// top or in a repeater's row (v0.92.0) — in Core's words. It checks those four and nothing else, so a form that sets
+// none of them always passes; a plugin.json read back into a PageForm is held by calling it in a test.
 // MarshalJSON calls it, so a plugin.json written from Go cannot carry a value Core refuses at install.
 func (f PageForm) Validate() error {
 	switch {
@@ -124,6 +126,16 @@ func (f PageForm) Validate() error {
 		if hiddenRune(w.v) {
 			return fmt.Errorf("nilda: form %s holds a control, invisible or direction-changing character — "+
 				"what the owner reads must be what it says", w.key)
+		}
+	}
+	for _, fl := range f.Fields {
+		if err := errValuelessEffect(fl); err != nil {
+			return err
+		}
+		for _, sub := range fl.Fields {
+			if err := errValuelessEffect(sub); err != nil {
+				return fmt.Errorf("repeater %q: %w", fl.Key, err)
+			}
 		}
 	}
 	return nil
@@ -257,14 +269,33 @@ type FormField struct {
 	// EffectCredential for a key or password (it must be Secret), EffectSignIn for a value that decides who can sign
 	// in (an issuer, a client id; allowed on a field whose value stays visible), EffectRedirect for where mail or money
 	// goes. An effect Core does not know does not marshal. Core reads it from its follow-up unit; until then it is
-	// ignored there.
+	// ignored there. Only a field that takes a value has one (v0.92.0): not a stat or a message, which are only shown,
+	// nor a repeater itself, whose value is its rows — a repeater's own fields declare theirs, and Core reads the
+	// repeater's from them. Core refuses the whole manifest for one, so MarshalJSON and PageForm.Validate refuse it too.
 	Effect Effect `json:"effect,omitempty"`
 }
 
+// valuelessEffectWords is Core's sentence for an effect on a field that takes no value (core internal/plugin/adminform.go,
+// validateForm); TestTheValuelessEffectRuleIsCores holds it to Core's source.
+const valuelessEffectWords = "only a field that takes a value has an effect — a repeater's own fields declare theirs"
+
+// errValuelessEffect is Core's refusal of an effect on a field that takes no value, in Core's own words, or nil: a
+// stat, a message or a repeater declares none.
+func errValuelessEffect(f FormField) error {
+	if f.Effect == "" || (f.Type != FormStat && f.Type != SettingMessage && f.Type != FormRepeater) {
+		return nil
+	}
+	return fmt.Errorf("nilda: form field %q is a %s and declares the effect %q: %s", f.Key, f.Type, f.Effect,
+		valuelessEffectWords)
+}
+
 // MarshalJSON writes the field as plugin.json declares it, held to SettingField's rules for its Effect: one Core
-// knows, and a credential only on a Secret field.
+// knows, a credential only on a Secret field, and none on a field that takes no value (v0.92.0).
 func (f FormField) MarshalJSON() ([]byte, error) {
 	if err := checkEffect("form field", f.Key, f.Effect, false); err != nil {
+		return nil, err
+	}
+	if err := errValuelessEffect(f); err != nil {
 		return nil, err
 	}
 	if f.Effect == EffectCredential && !f.Secret {

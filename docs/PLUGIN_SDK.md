@@ -2096,6 +2096,10 @@ before every save. `"ask": "changed_fields"` (the one value, `nilda.AskChangedFi
 that: the form asks only when a field the save changes declares an effect that asks, and a field that declares none counts
 as money. A mail-only tick you marked `"none"` then saves unasked. Leave `ask` out and nothing changes. `PageForm.Validate`
 refuses any other value, and `ask` on a form without `always_ask`. An older Core ignores the key and asks before every save.
+Only a field that takes a value declares an `effect`: never a `stat` or a `message`, which are only shown, nor a
+`repeater` itself, whose value is its rows — its own fields declare theirs, and Core asks for a repeater by them. Core
+refuses the whole manifest for one ("only a field that takes a value has an effect — a repeater's own fields declare
+theirs"); `PageForm.Validate` and `FormField`'s marshalling refuse it too (v0.92.0).
 
 What the assistant's save means for your hook:
 
