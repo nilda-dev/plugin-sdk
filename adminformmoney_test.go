@@ -152,3 +152,66 @@ func TestAFormNarrowsAlwaysAskOnlyByItsOwnWord(t *testing.T) {
 		}
 	}
 }
+
+// v0.92.0: only a field that takes a value has an effect (core internal/plugin/adminform.go, validateForm). A stat and
+// a message are only shown and a repeater's value is its rows, so Core refuses the whole manifest for an effect on one —
+// the shop's door D3 put "none" on two repeaters and three stats and Core refused the shop (2026-12-18). The SDK refuses
+// it in Core's words, at the top of a form and in a repeater's row, and lets the repeater's own fields keep theirs.
+func TestOnlyAFieldThatTakesAValueHasAnEffect(t *testing.T) {
+	row := []FormField{{Key: "price", Label: "Price", Type: FormMoney, Effect: EffectMoney}}
+	for _, bad := range []FormField{
+		{Key: "sold_30", Label: "Sold in 30 days", Type: FormStat, Effect: EffectNone},
+		{Key: "note", Type: SettingMessage, Effect: EffectNone},
+		{Key: "variants", Label: "Variants", Type: FormRepeater, Effect: EffectMoney, Fields: row},
+	} {
+		if _, err := json.Marshal(bad); err == nil || !strings.Contains(err.Error(), valuelessEffectWords) ||
+			!strings.Contains(err.Error(), strconv.Quote(bad.Key)) {
+			t.Errorf("a %s with an effect marshalled, or did not say so in Core's words naming it: %v", bad.Type, err)
+		}
+		form := PageForm{Edit: true, Fields: []FormField{bad}}
+		if err := form.Validate(); err == nil || !strings.Contains(err.Error(), valuelessEffectWords) {
+			t.Errorf("a form holding a %s with an effect validated, or not in Core's words: %v", bad.Type, err)
+		}
+		if _, err := json.Marshal(form); err == nil {
+			t.Errorf("a form holding a %s with an effect marshalled into a plugin.json Core refuses", bad.Type)
+		}
+		// The same field in a repeater's row: Validate names the repeater.
+		nested := PageForm{Edit: true, Fields: []FormField{{Key: "rows", Label: "Rows", Type: FormRepeater,
+			Fields: []FormField{bad}}}}
+		if err := nested.Validate(); err == nil || !strings.Contains(err.Error(), `repeater "rows"`) {
+			t.Errorf("a repeater row's %s with an effect validated, or did not name its repeater: %v", bad.Type, err)
+		}
+		// Without its effect, it is a field like any other.
+		bad.Effect = ""
+		if _, err := json.Marshal(bad); err != nil {
+			t.Errorf("a %s with no effect refused: %v", bad.Type, err)
+		}
+	}
+
+	// A repeater with no effect of its own keeps its fields', and a stat beside them says nothing: Core's shape.
+	ok := PageForm{Edit: true, AlwaysAsk: true, Ask: AskChangedFields, Fields: []FormField{
+		{Key: "variants", Label: "Variants", Type: FormRepeater, Fields: row},
+		{Key: "sold_30", Label: "Sold in 30 days", Type: FormStat},
+		{Key: "title", Label: "Title", Type: SettingText, Effect: EffectNone},
+	}}
+	if err := ok.Validate(); err != nil {
+		t.Fatalf("Core's shape refused: %v", err)
+	}
+	raw, err := json.Marshal(ok)
+	if err != nil || strings.Count(string(raw), `"effect"`) != 2 || !strings.Contains(string(raw), `"effect":"money"`) {
+		t.Errorf("Core's shape is not written with its two field effects: %s, %v", raw, err)
+	}
+}
+
+// The rule and its words are Core's: validateForm refuses an effect on exactly a stat, a message and a repeater, in the
+// sentence errValuelessEffect repeats (core internal/plugin/adminform.go).
+func TestTheValuelessEffectRuleIsCores(t *testing.T) {
+	src := coreSource(t, "internal", "plugin", "adminform.go")
+	if !strings.Contains(src, `add(at+".effect", "`+valuelessEffectWords+`")`) {
+		t.Error("core's validateForm no longer refuses an effect in these words: hold errValuelessEffect to what it says now")
+	}
+	if !strings.Contains(src, `if fl.Effect != "" && (noValue(fl.Type) || fl.Type == nilda.FormRepeater) {`) ||
+		!strings.Contains(src, "func noValue(t string) bool { return t == nilda.SettingMessage || t == nilda.FormStat }") {
+		t.Error("core no longer refuses an effect on exactly a stat, a message and a repeater: hold errValuelessEffect to its types")
+	}
+}

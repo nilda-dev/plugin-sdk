@@ -8,7 +8,20 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.91.0 — unreleased (a plugin's own words in files, `nilda.Words`; why a processor declined, `FailureReason`; a priced record's restore asks as money)
+## v0.92.0 — unreleased (an effect only on a field that takes a value)
+
+### Changed
+
+- **Only a form field that takes a value declares an `effect`** (`adminform.go`; PLUGIN_SDK.md, "An always-ask form
+  can ask only for what a save changes"). Core refuses the whole manifest for an effect on a `stat`, a `message` or a
+  `repeater` itself — "only a field that takes a value has an effect — a repeater's own fields declare theirs" (core
+  `internal/plugin/adminform.go`, validateForm); the shop met it on 2026-12-18, after door D3 had put `none` on two
+  repeaters and three stats. `FormField`'s marshalling and `PageForm.Validate` now refuse it in Core's words, at the
+  top of a form and in a repeater's row (naming the repeater). A repeater's own fields keep theirs, and Core asks for a
+  repeater by them. A plugin.json written by hand is held by reading it back into a `PageForm` and calling `Validate`
+  in a test. `TestTheValuelessEffectRuleIsCores` holds the rule and its sentence to Core's source.
+
+## v0.91.0 — 2026-12-18 (a plugin's own words in files, `nilda.Words`; why a processor declined, `FailureReason`; a priced record's restore asks as money)
 
 ### Added
 
