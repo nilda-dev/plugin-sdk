@@ -18,8 +18,10 @@ import (
 
 // Suppressions is a fake of the site's email suppression list as a plugin meets it (the `marketing_suppressions`
 // capability, SHOP_MARKETING.md §5): Core's /plugin-suppressions routes, answering as Core answers — oldest change
-// first after a cursor, a reason that only ever gets stronger, a lift only of an unsubscribe strictly older than the
-// consent — and Core's EventEmailSuppressed, recorded for each change with its reason and source, never the address.
+// first after a cursor; every unsubscribe a new change; a reason that only ever gets stronger, the person's unsubscribe
+// kept under it; a plugin's complaint kept as an unsubscribe; another plugin's key shown as "plugin"; a lift only of an
+// unsubscribe whose latest withdrawal is strictly older than the consent, the entry kept and marked lifted — and Core's
+// EventEmailSuppressed, recorded for each change with its reason, source and lift, never the address.
 //
 //	list := nildatest.NewSuppressions()
 //	core, host, srv := list.Core("ecommerce", "marketing_suppressions", "events")
@@ -33,22 +35,41 @@ type Suppressions struct {
 	entries map[string]*suppressed
 	events  []SuppressionEvent
 	lifts   []string
+	// liftedAt is each plugin's lifts' moments, for Core's allowance (nilda.MaxLiftsPerDay in any 24 hours).
+	liftedAt map[string][]time.Time
 }
 
 type suppressed struct {
 	reason, source string
-	at             time.Time
-	seq            int64
+	// at is the latest change's moment; withdrawn the latest withdrawal's, which a lift is compared with; unsubscribed
+	// whether the person's own unsubscribe lies under a stronger reason.
+	at, withdrawn time.Time
+	seq           int64
+	unsubscribed  bool
+	liftedBy      string
 }
 
-// SuppressionEvent is one EventEmailSuppressed Core would deliver: the change's cursor, its reason and source.
+// SuppressionEvent is one EventEmailSuppressed Core would deliver: the change's cursor, its reason and source, and
+// whether it is a lift. Its source is as Core announces it to every plugin alike: a plugin's key, the reader's own
+// included, is "plugin" (read the list for your own key in full).
 type SuppressionEvent struct {
 	Cursor, Reason, Source string
 	At                     time.Time
+	Lifted                 bool
 }
 
 // NewSuppressions builds an empty list.
-func NewSuppressions() *Suppressions { return &Suppressions{entries: map[string]*suppressed{}} }
+func NewSuppressions() *Suppressions {
+	return &Suppressions{entries: map[string]*suppressed{}, liftedAt: map[string][]time.Time{}}
+}
+
+// announced is a source as Core's event carries it, to every plugin alike: no plugin's key.
+func announced(source string) string {
+	if strings.HasPrefix(source, nilda.SuppressedByPluginPrefix) {
+		return nilda.SuppressedByPlugin
+	}
+	return source
+}
 
 // strength orders the reasons: an unsubscribe may be replaced by a stronger reason, never the reverse.
 func strength(reason string) int {
@@ -60,16 +81,34 @@ func strength(reason string) int {
 	}
 }
 
-// put is Core's one write: a new address, or a stronger reason, takes the next cursor.
+// put is Core's one write. Every unsubscribe is a withdrawal of its own: it takes the next cursor, moves the moment a
+// lift is compared with, and un-lifts a lift. A stronger reason replaces an unsubscribe and keeps it underneath; nothing
+// weakens a bounce or a complaint.
 func (s *Suppressions) put(email, reason, source string, at time.Time) (changed bool, now string) {
 	email = strings.ToLower(strings.TrimSpace(email))
-	if e, ok := s.entries[email]; ok && (e.reason != nilda.SuppressionUnsubscribe || strength(reason) <= strength(e.reason)) {
+	at = at.UTC()
+	e, ok := s.entries[email]
+	switch {
+	case !ok:
+		e = &suppressed{reason: reason, source: source}
+		s.entries[email] = e
+	case reason == nilda.SuppressionUnsubscribe && e.reason == nilda.SuppressionUnsubscribe:
+		e.source = source // a repeated unsubscribe: a new act
+	case strength(reason) > strength(e.reason):
+		e.reason, e.source = reason, source
+	default:
+		if reason == nilda.SuppressionUnsubscribe {
+			e.unsubscribed, e.withdrawn = true, at // under a bounce or a complaint: kept, no change to the list
+		}
 		return false, e.reason
 	}
+	if reason == nilda.SuppressionUnsubscribe {
+		e.unsubscribed, e.withdrawn = true, at // only an unsubscribe moves the moment a lift is compared with
+	}
 	s.seq++
-	s.entries[email] = &suppressed{reason: reason, source: source, at: at.UTC(), seq: s.seq}
-	s.events = append(s.events, SuppressionEvent{Cursor: strconv.FormatInt(s.seq, 10), Reason: reason, Source: source, At: at.UTC()})
-	return true, reason
+	e.at, e.seq, e.liftedBy = at, s.seq, ""
+	s.events = append(s.events, SuppressionEvent{Cursor: strconv.FormatInt(s.seq, 10), Reason: e.reason, Source: announced(e.source), At: at})
+	return true, e.reason
 }
 
 // Unsubscribe is a person using Core's own unsubscribe link at a moment.
@@ -86,12 +125,23 @@ func (s *Suppressions) Report(email, reason string, at time.Time) {
 	s.put(email, reason, nilda.SuppressedByProvider, at)
 }
 
-// Reason is the reason an address is on the list, "" when it is not.
+// Reason is the reason an address is kept from marketing mail, "" when it is not on the list or its unsubscribe was
+// lifted.
 func (s *Suppressions) Reason(email string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if e, ok := s.entries[strings.ToLower(strings.TrimSpace(email))]; ok {
+	if e, ok := s.entries[strings.ToLower(strings.TrimSpace(email))]; ok && e.liftedBy == "" {
 		return e.reason
+	}
+	return ""
+}
+
+// LiftedBy is the plugin that lifted an address's unsubscribe ("plugin:<key>"), "" when it is not lifted.
+func (s *Suppressions) LiftedBy(email string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if e, ok := s.entries[strings.ToLower(strings.TrimSpace(email))]; ok {
+		return e.liftedBy
 	}
 	return ""
 }
@@ -147,7 +197,7 @@ func (s *Suppressions) routes(caller string, h *Host) http.Handler {
 		}
 		switch {
 		case r.Method == http.MethodGet && path == "plugin-suppressions":
-			s.list(w, r)
+			s.list(w, r, caller)
 		case r.Method == http.MethodPost && path == "plugin-suppressions":
 			s.suppress(w, r, caller)
 		case r.Method == http.MethodPost && path == "plugin-suppressions/lift":
@@ -158,7 +208,7 @@ func (s *Suppressions) routes(caller string, h *Host) http.Handler {
 	})
 }
 
-func (s *Suppressions) list(w http.ResponseWriter, r *http.Request) {
+func (s *Suppressions) list(w http.ResponseWriter, r *http.Request, caller string) {
 	var after int64
 	if v := r.URL.Query().Get("after"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
@@ -184,8 +234,13 @@ func (s *Suppressions) list(w http.ResponseWriter, r *http.Request) {
 	var all []nilda.MarketingSuppression
 	for email, e := range s.entries {
 		if e.seq > after {
-			all = append(all, nilda.MarketingSuppression{Email: email, Reason: e.reason, Source: e.source, At: e.at,
-				Cursor: strconv.FormatInt(e.seq, 10)})
+			// Another plugin's key is not this one's to learn; its own is shown in full.
+			source := e.source
+			if strings.HasPrefix(source, nilda.SuppressedByPluginPrefix) && source != nilda.SuppressedByPluginPrefix+caller {
+				source = nilda.SuppressedByPlugin
+			}
+			all = append(all, nilda.MarketingSuppression{Email: email, Reason: e.reason, Source: source, At: e.at,
+				Cursor: strconv.FormatInt(e.seq, 10), Lifted: e.liftedBy != ""})
 		}
 	}
 	slices.SortFunc(all, func(a, b nilda.MarketingSuppression) int {
@@ -230,7 +285,8 @@ func (s *Suppressions) suppress(w http.ResponseWriter, r *http.Request, caller s
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	changed, now := s.put(email, in.Reason, nilda.SuppressedByPluginPrefix+caller, time.Now())
+	// A plugin's report only ever stops marketing mail: its complaint is kept as an unsubscribe.
+	changed, now := s.put(email, nilda.SuppressionUnsubscribe, nilda.SuppressedByPluginPrefix+caller, time.Now())
 	answer(w, http.StatusOK, nilda.SuppressResult{Suppressed: changed, Reason: now}, nil)
 }
 
@@ -243,9 +299,10 @@ func (s *Suppressions) lift(w http.ResponseWriter, r *http.Request, caller strin
 		writeError(w, invalid("the body is not JSON"))
 		return
 	}
-	at, err := time.Parse(time.RFC3339, in.ConsentedAt)
-	if err != nil || at.After(time.Now().Add(5*time.Minute)) {
-		writeError(w, invalid("consented_at is a moment, not in the future"))
+	at, err := time.Parse(time.RFC3339Nano, in.ConsentedAt)
+	at = at.UTC().Truncate(time.Microsecond) // Core keeps moments to the microsecond, so a tie stays a withdrawal
+	if err != nil || at.After(time.Now()) {
+		writeError(w, invalid("consented_at is a moment, not later than Core's clock"))
 		return
 	}
 	email := strings.ToLower(strings.TrimSpace(in.Email))
@@ -255,13 +312,42 @@ func (s *Suppressions) lift(w http.ResponseWriter, r *http.Request, caller strin
 	switch {
 	case !ok:
 		answer(w, http.StatusOK, nilda.LiftResult{}, nil)
-	case e.reason != nilda.SuppressionUnsubscribe || !e.at.Before(at):
+	case e.liftedBy != "":
+		// Already lifted (a retry whose answer was lost, or another plugin's lift): the address is not blocked. No new
+		// change, no event, no allowance spent.
+		answer(w, http.StatusOK, nilda.LiftResult{Lifted: true}, nil)
+	case e.reason != nilda.SuppressionUnsubscribe || !e.withdrawn.Before(at):
+		// A bounce or a complaint, or a withdrawal not older than the consent: it stays.
 		answer(w, http.StatusOK, nilda.LiftResult{Reason: e.reason}, nil)
+	case !s.takeLift(caller):
+		writeError(w, &apiError{http.StatusTooManyRequests, nilda.SuppressionLiftLimitCode,
+			fmt.Sprintf("a plugin lifts at most %d unsubscribes in any 24 hours", nilda.MaxLiftsPerDay)})
 	default:
-		delete(s.entries, email)
+		// The entry stays, marked lifted, as a change of its own every reader sees.
+		s.seq++
+		e.liftedBy, e.seq, e.at = nilda.SuppressedByPluginPrefix+caller, s.seq, time.Now().UTC()
+		s.events = append(s.events, SuppressionEvent{Cursor: strconv.FormatInt(s.seq, 10), Reason: e.reason, Source: announced(e.source),
+			At: e.at, Lifted: true})
 		s.lifts = append(s.lifts, caller+": "+email)
 		answer(w, http.StatusOK, nilda.LiftResult{Lifted: true}, nil)
 	}
+}
+
+// takeLift counts one lift against the caller's allowance, or answers false when it is spent (Core's 429).
+func (s *Suppressions) takeLift(caller string) bool {
+	since := time.Now().Add(-24 * time.Hour)
+	kept := s.liftedAt[caller][:0]
+	for _, t := range s.liftedAt[caller] {
+		if t.After(since) {
+			kept = append(kept, t)
+		}
+	}
+	if len(kept) >= nilda.MaxLiftsPerDay {
+		s.liftedAt[caller] = kept
+		return false
+	}
+	s.liftedAt[caller] = append(kept, time.Now())
+	return true
 }
 
 // ShopMarketing is a fake shop for a plugin that uses shop.marketing/v1 (SHOP_MARKETING.md): it keeps consents as the

@@ -46,11 +46,14 @@ func SuppressionReasons() []string {
 }
 
 // The sources Core names (MarketingSuppression.Source): its own unsubscribe link, the mail provider's bounce or
-// complaint report, a privacy erasure, and "plugin:<key>" for SuppressMarketing.
+// complaint report, a withdrawal Core does not say more about (a privacy erasure is shown so, never as what it was), and
+// a plugin's SuppressMarketing — "plugin:<your key>" for your own, "plugin" for another plugin's, whose key is not
+// yours to learn.
 const (
 	SuppressedByLink         = "link"
 	SuppressedByProvider     = "provider"
-	SuppressedByErasure      = "erasure"
+	SuppressedByWithdrawal   = "withdrawn"
+	SuppressedByPlugin       = "plugin"
 	SuppressedByPluginPrefix = "plugin:"
 )
 
@@ -59,6 +62,13 @@ const (
 	MaxSuppressionsRead     = 500
 	DefaultSuppressionsRead = 100
 )
+
+// MaxLiftsPerDay is how many unsubscribes one plugin may lift in any 24 hours; past it LiftMarketingSuppression is
+// refused with HTTP 429 and the code SuppressionLiftLimitCode. Lift again later: the refusal lifted nothing.
+const MaxLiftsPerDay = 100
+
+// SuppressionLiftLimitCode is the error code of a lift refused at MaxLiftsPerDay.
+const SuppressionLiftLimitCode = "lift_limit"
 
 // MarketingSuppression is one address on the list, as it is since its latest change.
 type MarketingSuppression struct {
@@ -69,10 +79,17 @@ type MarketingSuppression struct {
 	At time.Time `json:"at"`
 	// Cursor is this change's place in the list: read after it to get only what changed since.
 	Cursor string `json:"cursor"`
+	// Lifted says the person's own unsubscribe was lifted by their later consent, recorded by a plugin through
+	// LiftMarketingSuppression: the address is no longer kept from the site's marketing lane. The entry stays on the list
+	// as a change of its own (the list keeps each address's latest state, so a reader behind it reads only the lift);
+	// a plugin keeps mailing the address only if its OWN consent says so. Only an unsubscribe is ever lifted. The next withdrawal un-lifts it, as a new change.
+	Lifted bool `json:"lifted,omitempty"`
 }
 
 // MarketingSuppressionsPage is a page of the list, oldest change first. Next is the cursor to read after; More says
-// another page follows.
+// another page follows now. More false says nothing further is settled yet, not that the list ends: Core never hands
+// out a change while one before it is still committing, so a page may stop short. Keep Next and read again later.
+// A Core that can only read (a standby) refuses the read with HTTP 503 rather than answer wrongly.
 type MarketingSuppressionsPage struct {
 	Suppressions []MarketingSuppression `json:"suppressions"`
 	Next         string                 `json:"next"`
@@ -91,6 +108,9 @@ func (p MarketingSuppressionsPage) Validate() error {
 		}
 		if !slices.Contains(SuppressionReasons(), s.Reason) {
 			return fmt.Errorf("nilda: a suppression's reason is %v, not %q", SuppressionReasons(), s.Reason)
+		}
+		if s.Lifted && s.Reason != SuppressionUnsubscribe {
+			return errors.New("nilda: only an unsubscribe is ever lifted")
 		}
 		n, err := strconv.ParseInt(s.Cursor, 10, 64)
 		if err != nil || n <= last || s.At.IsZero() {
@@ -137,16 +157,19 @@ func (c *Core) MarketingSuppressions(ctx context.Context, after string, limit in
 	return page, page.Validate()
 }
 
-// SuppressResult is what SuppressMarketing changed: Suppressed is false when the address already was (nothing changed),
-// and Reason is the reason on the list now — a stronger one Core already had stays.
+// SuppressResult is what SuppressMarketing changed: Suppressed is true when the withdrawal was written as a change of the
+// list (every withdrawal is, unless a bounce or a complaint is already there, which stays — Suppressed false), and
+// Reason is the reason on the list now.
 type SuppressResult struct {
 	Suppressed bool   `json:"suppressed"`
 	Reason     string `json:"reason"`
 }
 
 // SuppressMarketing puts an address on the list for a withdrawal the plugin recorded: SuppressionUnsubscribe, or
-// SuppressionComplaint for a spam report at a provider. at is when the person withdrew (zero for now); Core stamps its
-// own moment and keeps the plugin as the source. Calling it again is harmless.
+// SuppressionComplaint for a spam report at a provider. A plugin's report only ever stops MARKETING mail: Core keeps a
+// plugin's complaint as an unsubscribe (Reason in the answer says what it keeps), so no plugin can stop an address's
+// password resets or receipts. at is when the person withdrew (zero for now); Core stamps its own moment and keeps the
+// plugin as the source. Every call is a withdrawal of its own: it takes a new place in the list and un-lifts a lift.
 func (c *Core) SuppressMarketing(ctx context.Context, email, reason string, at time.Time) (SuppressResult, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	if err := marketingEmail(email); err != nil {
@@ -169,8 +192,10 @@ func (c *Core) SuppressMarketing(ctx context.Context, email, reason string, at t
 	return env.Data, nil
 }
 
-// LiftResult is what LiftMarketingSuppression did: Lifted false with a Reason is an address that stays on the list —
-// a bounce or a complaint, or an unsubscribe not older than the consent.
+// LiftResult is what LiftMarketingSuppression did. Lifted true: the address's unsubscribe is lifted — by this call, or
+// already (a retry whose answer was lost, or another plugin's lift: no new change then). Lifted false with a Reason is
+// an address that stays on the list — a bounce or a complaint, or an unsubscribe not older than the consent; with no
+// Reason, an address not on the list.
 type LiftResult struct {
 	Lifted bool   `json:"lifted"`
 	Reason string `json:"reason,omitempty"`
@@ -178,13 +203,16 @@ type LiftResult struct {
 
 // LiftMarketingSuppression lifts an address's UNSUBSCRIBE because the person consented again at consentedAt, by their
 // own act (a box they ticked and confirmed, their own account page) — never for a consent somebody else recorded for
-// them. Core lifts it only when the unsubscribe is strictly older than the consent, and never a bounce or a complaint.
+// them. Core lifts it only when the latest withdrawal is strictly older than the consent, never a bounce or a complaint,
+// and never for a consent later than Core's own clock (a 422). It keeps the entry, marks it lifted, tells every plugin
+// (email.suppressed with lifted) and keeps who lifted it in its audit log; a plugin lifts at most 100 a day (a 429,
+// code lift_limit).
 func (c *Core) LiftMarketingSuppression(ctx context.Context, email string, consentedAt time.Time) (LiftResult, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	if err := marketingEmail(email); err != nil {
 		return LiftResult{}, err
 	}
-	if consentedAt.IsZero() || consentedAt.After(time.Now().Add(5*time.Minute)) {
+	if consentedAt.IsZero() || consentedAt.After(time.Now()) {
 		return LiftResult{}, errors.New("nilda: a lift names when the person consented again, which is not in the future")
 	}
 	body := map[string]string{"email": email, "consented_at": consentedAt.UTC().Format(time.RFC3339Nano)}

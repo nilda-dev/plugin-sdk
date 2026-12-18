@@ -121,6 +121,7 @@ field StubGateway.VoidResult nilda.PaymentVoidResult
 field StubGateway.Voided []nilda.PaymentVoidRequest
 field SuppressionEvent.At time.Time
 field SuppressionEvent.Cursor string
+field SuppressionEvent.Lifted bool
 field SuppressionEvent.Reason string
 field SuppressionEvent.Source string
 field TrashEntry.ExpiresAfter time.Duration
@@ -336,6 +337,7 @@ method (*StubGateway) StartPaymentWithSaved(context.Context, nilda.PaymentSessio
 method (*StubGateway) VoidPayment(context.Context, nilda.PaymentVoidRequest) (nilda.PaymentVoidResult, error)
 method (*Suppressions) Core(string, ...string) (*nilda.Core, *Host, *httptest.Server)
 method (*Suppressions) Events() ([]SuppressionEvent)
+method (*Suppressions) LiftedBy(string) (string)
 method (*Suppressions) Lifts() ([]string)
 method (*Suppressions) Reason(string) (string)
 method (*Suppressions) Report(string, string, time.Time)

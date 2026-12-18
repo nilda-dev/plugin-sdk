@@ -511,6 +511,7 @@ const MaxImportInputBytes
 const MaxImportPlanned
 const MaxImportReason
 const MaxItemOptionsBody
+const MaxLiftsPerDay
 const MaxListFilters
 const MaxLookQuoteBody
 const MaxLookQuoteDiscounts
@@ -986,12 +987,14 @@ const SupportRefund
 const SupportReprice
 const SupportSaveForLater
 const SupportSync
-const SuppressedByErasure
 const SuppressedByLink
+const SuppressedByPlugin
 const SuppressedByPluginPrefix
 const SuppressedByProvider
+const SuppressedByWithdrawal
 const SuppressionComplaint
 const SuppressionHardBounce
+const SuppressionLiftLimitCode
 const SuppressionUnsubscribe
 const TaxRowImportRegime
 const TaxRowNotice
@@ -1603,6 +1606,7 @@ field Core.RoutePrefix string
 field Core.SiteURL string
 field CoreEventData.EntityID string json:entity_id
 field CoreEventData.EntityKind string json:entity_kind
+field CoreEventData.Lifted bool json:lifted
 field CoreEventData.OccurredAt time.Time json:occurred_at
 field CoreEventData.Reason string json:reason
 field CoreEventData.Slug string json:slug
@@ -1972,6 +1976,7 @@ field MarketingResolveRequest.Contact string json:contact
 field MarketingSuppression.At time.Time json:at
 field MarketingSuppression.Cursor string json:cursor
 field MarketingSuppression.Email string json:email
+field MarketingSuppression.Lifted bool json:lifted
 field MarketingSuppression.Reason string json:reason
 field MarketingSuppression.Source string json:source
 field MarketingSuppressionsPage.More bool json:more

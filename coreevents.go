@@ -42,7 +42,11 @@ type CoreEventData struct {
 	// Slug is a content event's address slug; "" for other events.
 	Slug string `json:"slug,omitempty"`
 	// Reason and Source are EventEmailSuppressed's: why the address is on the list (SuppressionReasons) and where it
-	// came from (SuppressedByLink, SuppressedByProvider, SuppressedByErasure, "plugin:<key>"); "" for other events.
+	// came from, as Core announces it to every plugin alike (SuppressedByLink, SuppressedByProvider,
+	// SuppressedByWithdrawal, SuppressedByPlugin — never a plugin's key, your own included: read the list for that);
+	// "" for other events.
 	Reason string `json:"reason,omitempty"`
 	Source string `json:"source,omitempty"`
+	// Lifted is EventEmailSuppressed's: the change is a lift of the address's unsubscribe (MarketingSuppression.Lifted).
+	Lifted bool `json:"lifted,omitempty"`
 }
