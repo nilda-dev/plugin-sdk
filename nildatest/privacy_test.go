@@ -15,8 +15,8 @@ type memBook struct {
 	// lie makes it report the erasure and keep the rows; recount makes the second erase count again; holdUnknown
 	// holds a record it never had; leakPhone answers about another guest's phone too; byEmail names the address of a
 	// row it found by phone.
-	lie, recount, holdUnknown, leakPhone, byEmail bool
-	erases                                        int
+	lie, recount, holdUnknown, leakPhone, byEmail, relink bool
+	erases                                                int
 }
 
 type memRow struct {
@@ -77,6 +77,12 @@ func (m *memBook) ErasePersonalData(_ context.Context, req nilda.PrivacyRequest)
 	if m.recount && m.erases > 0 {
 		out.Erased++ // the second run counts a record it already erased
 	}
+	if m.relink || m.erases == 0 {
+		// What it kept about an address the request did not name (an address merged into this guest's record): counted,
+		// never a record — the first run only, unless relink keeps more each time.
+		out.Linked = append(out.Linked, nilda.PrivacyLinked{Kind: "blocklist_hash", Link: nilda.PrivacyLinkMerged, Count: 1,
+			Basis: nilda.PrivacyBasisLegalObligation})
+	}
 	m.erases++
 	if m.holdUnknown {
 		out.Held = append(out.Held, nilda.PrivacyHeld{Kind: "booking", ID: "nowhere", Basis: nilda.PrivacyBasisLegalClaims})
@@ -102,6 +108,7 @@ func TestCheckPersonalDataHolder(t *testing.T) {
 		"says erased, keeps the rows":    {&memBook{rows: newMemBook().rows, lie: true}, "still returns"},
 		"counts again on the second run": {&memBook{rows: newMemBook().rows, recount: true}, "second erase"},
 		"holds a record it never had":    {&memBook{rows: newMemBook().rows, holdUnknown: true}, "never returned"},
+		"keeps more each time it erases": {&memBook{rows: newMemBook().rows, relink: true}, "second erase"},
 	} {
 		err := CheckPersonalDataHolder(ctx, c.book, "guest@example.com")
 		if err == nil || !strings.Contains(err.Error(), c.want) {

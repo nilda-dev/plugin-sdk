@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -353,6 +354,58 @@ func TestDecimalDigitReadsEveryRuneAsItAlwaysDid(t *testing.T) {
 	} {
 		if d, ok := decimalDigit(c.r); d != c.want || ok != c.ok {
 			t.Errorf("decimalDigit(%U) = %d, %v; want %d, %v", c.r, d, ok, c.want, c.ok)
+		}
+	}
+}
+
+// WHAT AN ERASURE KEPT ABOUT ADDRESSES IT WAS NOT ASKED ABOUT (v0.93.0, the shop's CM-99 of 2026-12-19): an address the
+// owner merged into the erased customer, one the person's account typed — counted by kind, link and basis, never named.
+// Additive: the field is left out when empty, so an answer without it is the wire an older Core reads, byte for byte; and
+// an older Core, whose struct has no such field, decodes an answer that carries it.
+func TestAnErasureCountsWhatItKeptAboutAddressesItWasNotAskedAbout(t *testing.T) {
+	ok := PrivacyErasure{Erased: 1, Linked: []PrivacyLinked{
+		{Kind: "marketing_unsubscribe_pending", Link: PrivacyLinkMerged, Count: 2, Basis: PrivacyBasisLegalObligation,
+			Note: "kept until the site's unsubscribe list has taken it"},
+		{Kind: "marketing_unsubscribe_pending", Link: PrivacyLinkTypedByAccount, Count: 1, Basis: PrivacyBasisLegalObligation}}}
+	if err := ok.Validate(); err != nil {
+		t.Fatalf("a well-formed erasure was refused: %v", err)
+	}
+	b, err := json.Marshal(ok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"erased":1,"linked":[{"kind":"marketing_unsubscribe_pending","link":"merged","count":2,"basis":"legal_obligation",` +
+		`"note":"kept until the site's unsubscribe list has taken it"},{"kind":"marketing_unsubscribe_pending","link":"typed_by_account",` +
+		`"count":1,"basis":"legal_obligation"}]}`; string(b) != want {
+		t.Errorf("the linked wire:\n got %s\nwant %s", b, want)
+	}
+	if b, _ := json.Marshal(PrivacyErasure{Erased: 1}); string(b) != `{"erased":1}` {
+		t.Errorf("an erasure with nothing linked writes %s: the field must be left out", b)
+	}
+	var older struct {
+		Erased int           `json:"erased"`
+		Kept   []PrivacyKept `json:"kept,omitempty"`
+		Held   []PrivacyHeld `json:"held,omitempty"`
+	}
+	if err := json.Unmarshal(b, &older); err != nil || older.Erased != 1 {
+		t.Errorf("an older Core's answer struct does not read the new answer: %+v %v", older, err)
+	}
+	many := make([]PrivacyLinked, MaxPrivacyLinked+1)
+	for i := range many {
+		many[i] = PrivacyLinked{Kind: fmt.Sprintf("k%d", i), Link: PrivacyLinkMerged, Count: 1, Basis: PrivacyBasisLegalObligation}
+	}
+	for name, l := range map[string][]PrivacyLinked{
+		"no kind":           {{Link: PrivacyLinkMerged, Count: 1, Basis: PrivacyBasisLegalObligation}},
+		"an unknown link":   {{Kind: "x", Link: "friend", Count: 1, Basis: PrivacyBasisLegalObligation}},
+		"counting none":     {{Kind: "x", Link: PrivacyLinkMerged, Basis: PrivacyBasisLegalObligation}},
+		"no basis":          {{Kind: "x", Link: PrivacyLinkMerged, Count: 1}},
+		"an invented basis": {{Kind: "x", Link: PrivacyLinkMerged, Count: 1, Basis: "because"}},
+		"counted twice": {{Kind: "x", Link: PrivacyLinkMerged, Count: 1, Basis: PrivacyBasisLegalObligation},
+			{Kind: "x", Link: PrivacyLinkMerged, Count: 2, Basis: PrivacyBasisLegalObligation}},
+		"too many": many,
+	} {
+		if err := (PrivacyErasure{Linked: l}).Validate(); err == nil {
+			t.Errorf("%s: passed", name)
 		}
 	}
 }

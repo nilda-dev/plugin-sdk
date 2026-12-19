@@ -8,6 +8,23 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.93.0 — unreleased (what an erasure kept about addresses it was not asked about, `PrivacyErasure.Linked`)
+
+### Added
+
+- **`PrivacyErasure.Linked`, `PrivacyLinked`, `PrivacyLinkMerged`, `PrivacyLinkTypedByAccount`, `MaxPrivacyLinked`**
+  (`privacy.go`; PLUGIN_SDK.md, "Answering privacy requests"). An erasure's answer named only records Core asked about,
+  so what it had to keep about an address it was NOT asked about — an address the site's owner merged into the erased
+  customer, one the person's account typed, kept for the site's unsubscribe list until the list takes it — had no place,
+  and the commerce plugin could only log a count (its CM-99). `Linked` counts it by kind, link and basis, with a note,
+  and names no address: the answer goes into the site's privacy log, where an address nobody asked about would be a new
+  copy of what was just erased. `Validate` holds the kind, a known link, a count of 1 to `MaxPrivacyRecords`, a basis
+  Core knows, each kind, link and basis once, and at most 32 entries. Additive: left out when empty, so an answer
+  without it is byte for byte the wire an older Core reads, and an older Core ignores it (it decodes into its own
+  struct). `nildatest.CheckPersonalDataHolder` now also fails a second erase that keeps more `Linked` entries. Reaches
+  three repositories: this one, Core (to show it to the owner beside the kept and held records) and the commerce
+  plugin (to send it, only once this is tagged).
+
 ## v0.92.0 — 2026-12-18 (the catalogue effect, `EffectCatalogue`; an effect only on a field that takes a value; what a marketing plugin relays)
 
 ### Added
