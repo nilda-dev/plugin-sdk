@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.93.0 — unreleased (what an erasure kept about addresses it was not asked about, `PrivacyErasure.Linked`)
+## v0.93.0 — 2026-12-20 (what an erasure kept about addresses it was not asked about, `PrivacyErasure.Linked`)
 
 ### Added
 
