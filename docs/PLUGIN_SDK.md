@@ -2578,6 +2578,22 @@ your answer before sending it) hold you to first:
   that you did not declare held is reported to the owner as NOT erased. A kept record is anonymised, so it is no
   longer found by the address.
 - **Erasing twice changes nothing more.** The owner may press the button again.
+- **What you kept about an address Core did not ask about is counted, never named** (`Linked`, v0.93.0). Your
+  plugin may link other addresses to the person — one the site's owner merged into their record
+  (`PrivacyLinkMerged`), one their own account typed for a record (`PrivacyLinkTypedByAccount`) — and an erasure of the
+  person may have to keep something about one on a lawful basis: the entry for the site's unsubscribe list that a shop
+  keeps until the list has taken it. That is no record of the request (no export returns it, and `Kept` and `Held` name
+  only records Core asked about), so say it as `PrivacyLinked{Kind, Link, Count, Basis, Note}`: what, how it is linked,
+  how many, why, until when. It names no address on purpose — the answer is kept in the site's privacy log, and an
+  address the person did not ask about written there would be a new copy of what was just erased; the record stays in
+  your tables, where the owner reads it. At most `MaxPrivacyLinked` (32) entries, each kind, link and basis once. A
+  Core that does not know the field ignores it, so you may send it to any Core; Core shows it to the owner beside the
+  erasure's kept and held records once it reads it.
+
+  ```json
+  { "erased": 3, "linked": [ { "kind": "marketing_unsubscribe_pending", "link": "merged", "count": 2,
+                               "basis": "legal_obligation", "note": "until the site's unsubscribe list has taken it" } ] }
+  ```
 - At most `MaxPrivacyRecords` (5,000) records per answer; a kind is at most 64 characters, an id 128, a note 500.
 - A handler error is your answer "I could not": the owner is told this plugin did not answer, and it does not count
   toward switching you off.

@@ -198,12 +198,47 @@ type PrivacyHeld struct {
 	Note  string `json:"note,omitempty"`
 }
 
+// How a PrivacyLinked entry is linked to the person, though the request did not name it.
+const (
+	// PrivacyLinkMerged: an address the site's owner merged into the person's record (one person who used two
+	// addresses — a shop's duplicate customer merged into the one kept).
+	PrivacyLinkMerged = "merged"
+	// PrivacyLinkTypedByAccount: an address the person's own account typed for a record (a signed-in buyer who gave
+	// another contact address at a checkout).
+	PrivacyLinkTypedByAccount = "typed_by_account"
+)
+
+// MaxPrivacyLinked is the most PrivacyLinked entries one erasure may carry.
+const MaxPrivacyLinked = 32
+
+// PrivacyLinked is data an erasure KEPT that is no record of the request: about an address or a phone the request did not
+// name, which the plugin links to the person (Link says how), kept on a lawful basis — for example the entry a shop keeps
+// for the site's unsubscribe list of an address merged into the erased customer, until the list has taken it. Kept and
+// Held name records Core asked about; this says the rest, counted, so the owner can account for everything the erasure
+// left. It names NO address and no phone on purpose: an erasure's answer is kept in the site's privacy log, and an
+// address the person did not ask about written there would be a new copy of what was just erased. The record that keeps
+// it stays where it was, in the plugin's own tables, for the owner to read there.
+//
+// Additive (v0.93.0): a Core that does not know the field ignores it, so a plugin may send it to any Core.
+type PrivacyLinked struct {
+	// Kind is what is kept, in your words: "marketing_unsubscribe_pending".
+	Kind string `json:"kind"`
+	// Link is how it is linked to the person: PrivacyLinkMerged or PrivacyLinkTypedByAccount.
+	Link string `json:"link"`
+	// Count is how many such records the erasure kept: 1 or more.
+	Count int `json:"count"`
+	// Basis and Note are a kept record's: why the law keeps it, and until when.
+	Basis string `json:"basis"`
+	Note  string `json:"note,omitempty"`
+}
+
 // PrivacyErasure is the answer to privacy.erase. Erased counts the records whose personal data is gone entirely;
-// Kept and Held name the rest.
+// Kept and Held name the rest. Linked counts what it kept about addresses the request did not name (PrivacyLinked).
 type PrivacyErasure struct {
-	Erased int           `json:"erased"`
-	Kept   []PrivacyKept `json:"kept,omitempty"`
-	Held   []PrivacyHeld `json:"held,omitempty"`
+	Erased int             `json:"erased"`
+	Kept   []PrivacyKept   `json:"kept,omitempty"`
+	Held   []PrivacyHeld   `json:"held,omitempty"`
+	Linked []PrivacyLinked `json:"linked,omitempty"`
 }
 
 // Validate checks an erasure says, for everything it did not erase, what it is and on what basis.
@@ -242,6 +277,30 @@ func (e PrivacyErasure) Validate() error {
 		if seen[h.Kind+"\x00"+h.ID] == "kept" {
 			return fmt.Errorf("nilda: %s %s is both kept anonymised and held whole", h.Kind, h.ID)
 		}
+	}
+	if len(e.Linked) > MaxPrivacyLinked {
+		return fmt.Errorf("nilda: a privacy erasure carries %d linked entries, more than %d: count each kind once per link and basis",
+			len(e.Linked), MaxPrivacyLinked)
+	}
+	linked := map[string]bool{}
+	for i, l := range e.Linked {
+		if strings.TrimSpace(l.Kind) == "" || len(l.Kind) > maxPrivacyKind {
+			return fmt.Errorf("nilda: linked entry %d: a kind of 1 to %d characters is required", i, maxPrivacyKind)
+		}
+		if l.Link != PrivacyLinkMerged && l.Link != PrivacyLinkTypedByAccount {
+			return fmt.Errorf("nilda: linked entry %d (%s): link %q is not %q or %q", i, l.Kind, l.Link, PrivacyLinkMerged, PrivacyLinkTypedByAccount)
+		}
+		if l.Count < 1 || l.Count > MaxPrivacyRecords {
+			return fmt.Errorf("nilda: linked entry %d (%s) counts %d records: 1 to %d", i, l.Kind, l.Count, MaxPrivacyRecords)
+		}
+		if err := checkPrivacyBasis(l.Basis, l.Note); err != nil {
+			return fmt.Errorf("nilda: linked entry %d (%s): %w", i, l.Kind, err)
+		}
+		key := l.Kind + "\x00" + l.Link + "\x00" + l.Basis
+		if linked[key] {
+			return fmt.Errorf("nilda: linked entry %d: %s %s on %s is counted twice", i, l.Kind, l.Link, l.Basis)
+		}
+		linked[key] = true
 	}
 	return nil
 }

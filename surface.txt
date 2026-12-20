@@ -635,6 +635,7 @@ const MaxPaymentLines
 const MaxPickActions
 const MaxPickTools
 const MaxPriceGroupLength
+const MaxPrivacyLinked
 const MaxPrivacyRecords
 const MaxRecommendationWhy
 const MaxRecommendations
@@ -783,6 +784,8 @@ const PluginSetName
 const PrivacyBasisLegalClaims
 const PrivacyBasisLegalObligation
 const PrivacyHookBudget
+const PrivacyLinkMerged
+const PrivacyLinkTypedByAccount
 const ProductOptionsRecord
 const ProtocolVersion
 const RatesInvalid
@@ -2492,6 +2495,7 @@ field PluginMobile.Label string json:label
 field PrivacyErasure.Erased int json:erased
 field PrivacyErasure.Held []PrivacyHeld json:held
 field PrivacyErasure.Kept []PrivacyKept json:kept
+field PrivacyErasure.Linked []PrivacyLinked json:linked
 field PrivacyExport.Records []PrivacyRecord json:records
 field PrivacyHeld.Basis string json:basis
 field PrivacyHeld.ID string json:id
@@ -2502,6 +2506,11 @@ field PrivacyKept.Fields []string json:fields
 field PrivacyKept.ID string json:id
 field PrivacyKept.Kind string json:kind
 field PrivacyKept.Note string json:note
+field PrivacyLinked.Basis string json:basis
+field PrivacyLinked.Count int json:count
+field PrivacyLinked.Kind string json:kind
+field PrivacyLinked.Link string json:link
+field PrivacyLinked.Note string json:note
 field PrivacyPolicy.Path string json:path
 field PrivacyPolicy.Published bool json:published
 field PrivacyRecord.Data map[string]any json:data
@@ -4460,6 +4469,7 @@ type PrivacyErasure
 type PrivacyExport
 type PrivacyHeld
 type PrivacyKept
+type PrivacyLinked
 type PrivacyPolicy
 type PrivacyRecord
 type PrivacyRequest
