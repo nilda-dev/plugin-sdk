@@ -1375,6 +1375,21 @@ so `ViaAssistant` is true on its calls and its arguments are held to your schema
 and let it do what the assistant may not only when the kind is `site_build` — an older Core sends the build as `ai`,
 and such a call gets the assistant's answer. Init refuses a kind Core does not send (`"importr"`) or one named twice.
 
+**Asked now, or approved earlier (`RunKind`, v0.94.0).** The caller kind names the door, not the moment a person said
+yes: a step of a build or of an automation rule comes through the same door as the assistant's own call. Core says which
+it is in `CallOf(ctx).RunKind`, read with `nilda.RunKind(ctx)`:
+
+| `nilda.RunKind(ctx)` | What Core did |
+|---|---|
+| `RunKindCall` (`call`) | the call stands on its own: a person's own press or save, or the assistant's or a connected app's call put through Core's gate now. If the ability's effect always asks (`Effect.AlwaysAsks`), a person said yes to this call; an ordinary change may have run on the connected app's level, with no question |
+| `RunKindBuild` (`build`) | a step of a build whose plan was approved as a whole, or Core's site build making a new site's content |
+| `RunKindAutomation` (`automation`) | a step of a rule a person approved once, fired by an event |
+| not told (`ok` is false) | Core did not say: an older Core, one of Core's own hooks, a service-desk call, Core's importer. Read it as "not asked" |
+
+Like the caller kind it is set by Core's own code and never read from the arguments. It changes nothing Core does: a
+build and a rule still run only what a person approved. It is there for a plugin whose own rule depends on the
+difference, or that writes in its history whether a person was there.
+
 **Declare the truest `Class`, not the most convenient one.** The class is what Core's guardrails run on:
 each connector has a risk ceiling the owner sets, and an ability above it is refused before your plugin is
 ever reached. A lower class does not make your action safer — it makes it reachable by connectors the
@@ -1411,7 +1426,8 @@ never from the arguments, so a model cannot write it. It is an id and nothing mo
 what the action changed ("refunded by"). It is empty on Core's own hooks, on a service-desk call, on a visitor's
 call and from an older Core; beside it `CallOf` reads the request's id, a service-desk call's contract, asking
 plugin and idempotency key, whether the assistant asked (`ViaAssistant`, v0.41.0) and which door Core took the call
-through (`CallerKind`, v0.53.0).
+through (`CallerKind`, v0.53.0), and whether the call stands on its own or is a step of a build or a rule (`RunKind`,
+v0.94.0).
 
 `InputSchema` is required and must be a JSON Schema **object** — an agent that cannot see the shape of
 your input will call you with the wrong thing. `ObjectSchema` builds one so you do not hand-write JSON.
@@ -2087,6 +2103,13 @@ choice not offered, a field you did not declare — and never sends you those. *
 and in the Nilda app, and the site's assistant gets it too** (Core's `plugin_form` and `plugin_form_save` tools,
 over MCP as well): it saves through your same hook, after the owner's yes, so whatever the owner can change on the
 screen, the assistant can — and your check answers both. Delete stays a row action, with its confirm.
+
+**Another door of yours to the same save holds a value to the same rule** (`nilda.CheckFormValue`, v0.94.0). An ability
+that edits what a form edits has no Core form in front of it. Give each value and its `FormField` to
+`nilda.CheckFormValue(field, v)`, the rule Core's form door applies — type, bounds, length, choices, format, a picture
+being a Media id: it answers the value as your save hook gets it (whole cents, a `[]string`), or the sentence to put in a
+`FormError`. An empty value fits, so refuse one the field requires with `nilda.EmptyFormValue(v)`; read-only fields,
+conditions and each field of a repeater's rows are yours to check. Do not copy the rule: a copy does not see Core change.
 
 **A form whose save moves money says so** (`save_label`, `confirm`, v0.76.0). `"save_label": "Refund 3 items"` is the
 Save button's words (empty reads "Save"); `"confirm"` is a sentence the person confirms before the save runs (empty:

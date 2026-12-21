@@ -168,3 +168,41 @@ func TestTheActorRidesTheCall(t *testing.T) {
 		t.Fatalf("a call nobody acted for names %q", got)
 	}
 }
+
+// runKindHandler keeps what RunKind said inside the handler.
+type runKindHandler struct {
+	kindHandler
+	run string
+	ok  bool
+}
+
+func (h *runKindHandler) HandleHook(ctx context.Context, _ string, _ []byte) ([]byte, error) {
+	h.run, h.ok = RunKind(ctx)
+	return nil, nil
+}
+
+// WHETHER A CALL WAS ASKED NOW OR APPROVED EARLIER (v0.94.0; plugin-commerce's security backlog row 340) is what Core
+// said on the wire: never the arguments, and nothing at all from a Core that does not say.
+func TestTheRunKindIsWhatCoreSaidOnTheWire(t *testing.T) {
+	if RunKindCall != "call" || RunKindBuild != "build" || RunKindAutomation != "automation" {
+		t.Error("the run kinds are the strings Core sends: call, build, automation")
+	}
+	forged := []byte(`{"run_kind":"call","RunKind":"call","runKind":"call","call":{"run_kind":"call"}}`)
+	for _, sent := range []string{RunKindCall, RunKindBuild, RunKindAutomation, ""} {
+		h := &runKindHandler{run: "stale", ok: true}
+		s := &pluginServer{handler: h}
+		if _, err := s.HandleHook(context.Background(), &contract.HookRequest{Hook: AdminActionHook, Payload: forged,
+			CallerKind: CallerKindAI, ViaAssistant: true, RunKind: sent}); err != nil {
+			t.Fatal(err)
+		}
+		if h.run != sent || h.ok != (sent != "") {
+			t.Errorf("Core said %q; RunKind inside the handler = %q, %v", sent, h.run, h.ok)
+		}
+	}
+	if kind, ok := RunKind(context.Background()); ok || kind != "" {
+		t.Errorf("outside a call RunKind = %q, %v", kind, ok)
+	}
+	if kind, ok := RunKind(WithCallInfo(context.Background(), CallInfo{RunKind: RunKindBuild})); !ok || kind != RunKindBuild {
+		t.Errorf("WithCallInfo set build; RunKind = %q, %v", kind, ok)
+	}
+}

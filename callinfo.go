@@ -36,6 +36,11 @@ type CallInfo struct {
 	// a model cannot write it; "" on Core's own hooks, a service-desk call, a visitor's call and from an older Core. Keep
 	// it on what the action changed ("refunded by"): a Core user id, never a name or an address.
 	ActorUserID string
+	// RunKind is whether this call stands on its own or is a step of something approved earlier (v0.94.0): RunKindCall,
+	// RunKindBuild or RunKindAutomation. CallerKind cannot say it: a build's or a rule's step comes through the same door
+	// as the assistant's own call. Core's own code sets it on the wire, never from the payload; empty from a Core that
+	// does not say, on Core's own hooks, on a service-desk call and on the importer's. Read it with RunKind.
+	RunKind string
 }
 
 // CallHeader is the HTTP header on which the API client names the call it is serving (v0.56.0): inside a hook call
@@ -93,6 +98,36 @@ func knownCallerKind(kind string) bool {
 	return false
 }
 
+// The run kinds Core sends (CallInfo.RunKind, v0.94.0): when a person's yes was given, where CallerKind says through
+// which door the call came.
+const (
+	// RunKindCall is a call that stands on its own: a person's own press or save, or a call of the site's assistant or a
+	// connected AI app put through Core's gate now. It does not say a question was asked: Core asks by the effect, and a
+	// connected app's level answers for an ordinary change. For an ability whose effect always asks (Effect.AlwaysAsks),
+	// called by CallerKindAI or CallerKindMCP, it does — a person said yes to this call, with these arguments.
+	RunKindCall = "call"
+	// RunKindBuild is a step of a build: the plan was approved as a whole before it ran, or Core's site build is making a
+	// new site's content from the owner's brief. Nobody was asked at this call.
+	RunKindBuild = "build"
+	// RunKindAutomation is a step of an automation rule a person approved once, fired by an event. Nobody was asked at
+	// this call, and nobody is there.
+	RunKindAutomation = "automation"
+)
+
+// RunKind returns whether the call ctx belongs to stands on its own or is a step of a build or an automation, and
+// false when Core did not say — an older Core, one of Core's own hooks, or outside a call. A door that must know the
+// person was asked at this very call fails closed on false:
+//
+//	// Inside an ability whose effect always asks, called by nilda.CallerKindAI or nilda.CallerKindMCP.
+//	kind, ok := nilda.RunKind(ctx)
+//	askedNow := ok && kind == nilda.RunKindCall
+//
+// Never read it from your arguments: they are what a model wrote. In a test, nilda.WithCallInfo sets it.
+func RunKind(ctx context.Context) (string, bool) {
+	kind := CallOf(ctx).RunKind
+	return kind, kind != ""
+}
+
 // EventInfo is the CloudEvents 1.0 context of the event being handled (Core owner decision D13): the type and data
 // are HandleEvent's own arguments. Empty from a Core that does not fill it.
 type EventInfo struct {
@@ -135,7 +170,7 @@ func EventOf(ctx context.Context) EventInfo {
 func withCall(ctx context.Context, req *contract.HookRequest) context.Context {
 	ci := CallInfo{RequestID: req.GetRequestId(), Contract: req.GetContract(), Caller: req.GetCaller(),
 		IdempotencyKey: req.GetIdempotencyKey(), ViaAssistant: req.GetViaAssistant(), CallerKind: req.GetCallerKind(),
-		ActorUserID: req.GetActorUserId()}
+		ActorUserID: req.GetActorUserId(), RunKind: req.GetRunKind()}
 	if ci == (CallInfo{}) {
 		return ctx
 	}
