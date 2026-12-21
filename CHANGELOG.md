@@ -8,18 +8,19 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.94.0 — unreleased (whether a call was asked now or approved earlier, `RunKind`; one rule for a form's value, `CheckFormValue`)
+## v0.94.0 — unreleased (whether a call stands on its own or is a step, `RunKind`; one rule for a form's value, `CheckFormValue`)
 
 ### Added
 
 - **`CallInfo.RunKind`, `RunKind(ctx)`, `RunKindCall`, `RunKindBuild`, `RunKindAutomation`** (contract
-  `HookRequest.run_kind`, field 10; `callinfo.go`; PLUGIN_SDK.md, "Asked now, or approved earlier";
-  plugin-commerce's security backlog row 340). A step of a build or of an automation rule reached a plugin through the
-  same caller kind as a call Core had just asked the person about, so a plugin could not tell "asked at this call" from
-  "approved as a plan or a rule". Core now says which. Set by Core's own code, never from the payload; empty from an
-  older Core, on Core's own hooks, on a service-desk call and on the importer's, and to be read as "not asked".
-  Additive, and it changes no decision: what a build or a rule may run is Core's gate, as before. Reaches three
-  repositories: this one, Core (to set it) and the commerce plugin (to read it, once this is tagged).
+  `HookRequest.run_kind`, field 10; `callinfo.go`; PLUGIN_SDK.md, "A call of its own, or a step"; plugin-commerce's
+  security backlog row 340). A step of a build or of an automation rule reached a plugin through the same caller kind as
+  a call Core had just asked the person about, so a plugin could not tell "asked at this call" from "nobody was asked
+  here". Core now says which. Set by Core's own code, never from the payload; empty from an older Core, on Core's own
+  hooks, on a service-desk call, on the importer's and on the batches of a bulk run the assistant carries on, and to be
+  read as "not asked". `build` and `automation` do not say a person approved the run. Additive, and it changes no
+  decision: what a build or a rule may run is Core's gate, as before. Reaches three repositories: this one, Core (to set
+  it) and the commerce plugin (to read it, once this is tagged).
 - **`CheckFormValue`, `EmptyFormValue`** (`formvalue.go`; PLUGIN_SDK.md, "Another door of yours to the same save";
   plugin-commerce's security backlog row 341). The rule Core's form door holds a value to — type, bounds, length,
   choices, format, a Media id — for a plugin's own door to the same save, which had to keep a copy that a change in

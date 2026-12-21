@@ -1375,20 +1375,21 @@ so `ViaAssistant` is true on its calls and its arguments are held to your schema
 and let it do what the assistant may not only when the kind is `site_build` — an older Core sends the build as `ai`,
 and such a call gets the assistant's answer. Init refuses a kind Core does not send (`"importr"`) or one named twice.
 
-**Asked now, or approved earlier (`RunKind`, v0.94.0).** The caller kind names the door, not the moment a person said
-yes: a step of a build or of an automation rule comes through the same door as the assistant's own call. Core says which
-it is in `CallOf(ctx).RunKind`, read with `nilda.RunKind(ctx)`:
+**A call of its own, or a step (`RunKind`, v0.94.0).** The caller kind names the door, not whether anybody was asked: a
+step of a build or of an automation rule comes through the same door as the assistant's own call. Core says which it is
+in `CallOf(ctx).RunKind`, read with `nilda.RunKind(ctx)`:
 
-| `nilda.RunKind(ctx)` | What Core did |
+| `nilda.RunKind(ctx)` | What it says |
 |---|---|
-| `RunKindCall` (`call`) | the call stands on its own: a person's own press or save, or the assistant's or a connected app's call put through Core's gate now. If the ability's effect always asks (`Effect.AlwaysAsks`), a person said yes to this call; an ordinary change may have run on the connected app's level, with no question |
-| `RunKindBuild` (`build`) | a step of a build whose plan was approved as a whole, or Core's site build making a new site's content |
-| `RunKindAutomation` (`automation`) | a step of a rule a person approved once, fired by an event |
-| not told (`ok` is false) | Core did not say: an older Core, one of Core's own hooks, a service-desk call, Core's importer. Read it as "not asked" |
+| `RunKindCall` (`call`) | the call stands on its own: a person's own press or save, or the assistant's or a connected app's call put through Core's gate now. For an ability whose effect always asks (`Effect.AlwaysAsks`), a person said yes to this call; an ordinary change may have run on the connected app's level, with no question |
+| `RunKindBuild` (`build`) | a step of a build, or Core's site build making a new site's content. Nobody was asked at this call |
+| `RunKindAutomation` (`automation`) | a step of an automation rule, fired by an event. Nobody was asked at this call |
+| not told (`ok` is false) | an older Core, one of Core's own hooks, a service-desk call, Core's importer, or a batch of a bulk run the assistant carries on after the call that was asked. Read it as "not asked" |
 
-Like the caller kind it is set by Core's own code and never read from the arguments. It changes nothing Core does: a
-build and a rule still run only what a person approved. It is there for a plugin whose own rule depends on the
-difference, or that writes in its history whether a person was there.
+`build` and `automation` do not say a person approved the run: a connected app's level can answer for an ordinary plan
+or rule. Do not write "approved by" from them. Like the caller kind, the run kind is set by Core's own code and never
+read from the arguments, and it changes nothing Core does. It is there for a plugin whose own rule depends on the
+difference, or that writes in its history whether a person was asked.
 
 **Declare the truest `Class`, not the most convenient one.** The class is what Core's guardrails run on:
 each connector has a risk ceiling the owner sets, and an ability above it is refused before your plugin is

@@ -181,7 +181,7 @@ func (h *runKindHandler) HandleHook(ctx context.Context, _ string, _ []byte) ([]
 	return nil, nil
 }
 
-// WHETHER A CALL WAS ASKED NOW OR APPROVED EARLIER (v0.94.0; plugin-commerce's security backlog row 340) is what Core
+// WHETHER A CALL STANDS ON ITS OWN OR IS A STEP (v0.94.0; plugin-commerce's security backlog row 340) is what Core
 // said on the wire: never the arguments, and nothing at all from a Core that does not say.
 func TestTheRunKindIsWhatCoreSaidOnTheWire(t *testing.T) {
 	if RunKindCall != "call" || RunKindBuild != "build" || RunKindAutomation != "automation" {
