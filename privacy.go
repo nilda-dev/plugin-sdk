@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode"
 )
 
 // ANSWERING THE SITE'S PRIVACY REQUESTS ABOUT THE PEOPLE IN YOUR OWN TABLES (Core D-103; docs/PLUGIN_SDK.md,
@@ -241,7 +240,9 @@ type PrivacyErasure struct {
 	Linked []PrivacyLinked `json:"linked,omitempty"`
 }
 
-// Validate checks an erasure says, for everything it did not erase, what it is and on what basis.
+// Validate checks an erasure says, for everything it did not erase, what it is and on what basis — and never whose: a kind
+// or a note that reads as an email address, a phone number or a street address is refused (contactShape), because both
+// are kept in the site's privacy log.
 func (e PrivacyErasure) Validate() error {
 	if e.Erased < 0 {
 		return errors.New("nilda: a privacy erasure counts a negative number of records")
@@ -251,7 +252,7 @@ func (e PrivacyErasure) Validate() error {
 	}
 	seen := map[string]string{}
 	for i, k := range e.Kept {
-		if err := checkPrivacyRef(k.Kind, k.ID); err != nil {
+		if err := checkErasureRef(k.Kind, k.ID); err != nil {
 			return fmt.Errorf("nilda: kept record %d: %w", i, err)
 		}
 		if len(k.Fields) == 0 || len(k.Fields) > maxKeptFields {
@@ -268,7 +269,7 @@ func (e PrivacyErasure) Validate() error {
 		seen[k.Kind+"\x00"+k.ID] = "kept"
 	}
 	for i, h := range e.Held {
-		if err := checkPrivacyRef(h.Kind, h.ID); err != nil {
+		if err := checkErasureRef(h.Kind, h.ID); err != nil {
 			return fmt.Errorf("nilda: held record %d: %w", i, err)
 		}
 		if err := checkPrivacyBasis(h.Basis, h.Note); err != nil {
@@ -286,6 +287,9 @@ func (e PrivacyErasure) Validate() error {
 	for i, l := range e.Linked {
 		if strings.TrimSpace(l.Kind) == "" || len(l.Kind) > maxPrivacyKind {
 			return fmt.Errorf("nilda: linked entry %d: a kind of 1 to %d characters is required", i, maxPrivacyKind)
+		}
+		if err := checkNoContact("kind", l.Kind); err != nil {
+			return fmt.Errorf("nilda: linked entry %d: %w", i, err)
 		}
 		if l.Link != PrivacyLinkMerged && l.Link != PrivacyLinkTypedByAccount {
 			return fmt.Errorf("nilda: linked entry %d (%s): link %q is not %q or %q", i, l.Kind, l.Link, PrivacyLinkMerged, PrivacyLinkTypedByAccount)
@@ -321,6 +325,24 @@ func checkPrivacyBasis(basis, note string) error {
 	}
 	if len(note) > maxPrivacyNote {
 		return fmt.Errorf("a note is at most %d characters", maxPrivacyNote)
+	}
+	return checkNoContact("note", note)
+}
+
+// checkErasureRef is checkPrivacyRef for a record an erasure names: its kind is kept in the site's privacy log.
+func checkErasureRef(kind, id string) error {
+	if err := checkPrivacyRef(kind, id); err != nil {
+		return err
+	}
+	return checkNoContact("kind", kind)
+}
+
+// checkNoContact refuses a kind or a note that reads as somebody's email address, phone number or street address
+// (contactShape). The text is not repeated: the error reaches the log the rule keeps it out of.
+func checkNoContact(part, text string) error {
+	if shape := contactShape(text); shape != "" {
+		return fmt.Errorf("its %s reads as %s: say what is kept and why, never whose — the site's owner reads it and the privacy log keeps it",
+			part, shape)
 	}
 	return nil
 }
@@ -382,23 +404,4 @@ func DispatchPrivacyHook(ctx context.Context, h PersonalDataHolder, hook string,
 	}
 	b, err := json.Marshal(res)
 	return b, true, err
-}
-
-// decimalDigit is r's value when r is a decimal digit of any script (Unicode category Nd). Unicode writes every such
-// digit in a run of ten, zero first, so the value is the distance from the start of its run, modulo ten (some runs —
-// the mathematical digits — follow one another directly).
-func decimalDigit(r rune) (byte, bool) {
-	if r >= '0' && r <= '9' {
-		return byte(r - '0'), true
-	}
-	if r < 0x80 || !unicode.Is(unicode.Nd, r) {
-		return 0, false
-	}
-	start := r
-	for unicode.Is(unicode.Nd, start-1) {
-		start--
-	}
-	// An index into the ten values, not a conversion: (r-start) is never negative here (start is the lowest rune of
-	// r's run), so the remainder is 0..9 and nothing is narrowed.
-	return [10]byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}[(r-start)%10], true
 }

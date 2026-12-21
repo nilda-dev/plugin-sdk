@@ -8,6 +8,20 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.94.0 — unreleased (an erasure's words name nobody's contact)
+
+### Changed
+
+- **A kept, held or linked record's `kind` and `note` may not carry an email address, a phone number or a street address**
+  (`privacycontact.go`; PLUGIN_SDK.md, "Answering privacy requests"). Both are the plugin's own free text, shown to the
+  site's owner and kept in the site's privacy log, so a guest's contact in one is a new copy of what the erasure removed,
+  and nothing refused it. `PrivacyErasure.Validate` now does, for the three alike, naming the record and what its text
+  reads as and never repeating it: a clear email address, a phone number of 7 to 15 digits written as one, a house number
+  with a street word (in the languages Nilda ships). Dates, counts, amounts, legal citations and record numbers pass, and
+  so does every note the commerce and booking plugins send today. No exported name changes. A plugin that writes a
+  person's contact into a note must stop: `Serve` answers the erase with this error, and `nildatest.CheckPersonalDataHolder`
+  fails on it. Reaches two repositories: this one and Core, whose `checkErasure` holds the same rule.
+
 ## v0.93.0 — 2026-12-20 (what an erasure kept about addresses it was not asked about, `PrivacyErasure.Linked`)
 
 ### Added
