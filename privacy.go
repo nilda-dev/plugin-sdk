@@ -250,9 +250,9 @@ func (e PrivacyErasure) Validate() error {
 	if len(e.Kept)+len(e.Held) > MaxPrivacyRecords {
 		return fmt.Errorf("nilda: a privacy erasure names more than %d records", MaxPrivacyRecords)
 	}
-	seen := map[string]string{}
+	seen, words := map[string]string{}, contactReader{}
 	for i, k := range e.Kept {
-		if err := checkErasureRef(k.Kind, k.ID); err != nil {
+		if err := checkErasureRef(words, k.Kind, k.ID); err != nil {
 			return fmt.Errorf("nilda: kept record %d: %w", i, err)
 		}
 		if len(k.Fields) == 0 || len(k.Fields) > maxKeptFields {
@@ -266,14 +266,20 @@ func (e PrivacyErasure) Validate() error {
 		if err := checkPrivacyBasis(k.Basis, k.Note); err != nil {
 			return fmt.Errorf("nilda: kept record %d (%s %s): %w", i, k.Kind, k.ID, err)
 		}
+		if err := checkNoContact(words, "note", k.Note); err != nil {
+			return fmt.Errorf("nilda: kept record %d (%s): %w", i, k.Kind, err)
+		}
 		seen[k.Kind+"\x00"+k.ID] = "kept"
 	}
 	for i, h := range e.Held {
-		if err := checkErasureRef(h.Kind, h.ID); err != nil {
+		if err := checkErasureRef(words, h.Kind, h.ID); err != nil {
 			return fmt.Errorf("nilda: held record %d: %w", i, err)
 		}
 		if err := checkPrivacyBasis(h.Basis, h.Note); err != nil {
 			return fmt.Errorf("nilda: held record %d (%s %s): %w", i, h.Kind, h.ID, err)
+		}
+		if err := checkNoContact(words, "note", h.Note); err != nil {
+			return fmt.Errorf("nilda: held record %d (%s): %w", i, h.Kind, err)
 		}
 		if seen[h.Kind+"\x00"+h.ID] == "kept" {
 			return fmt.Errorf("nilda: %s %s is both kept anonymised and held whole", h.Kind, h.ID)
@@ -288,7 +294,7 @@ func (e PrivacyErasure) Validate() error {
 		if strings.TrimSpace(l.Kind) == "" || len(l.Kind) > maxPrivacyKind {
 			return fmt.Errorf("nilda: linked entry %d: a kind of 1 to %d characters is required", i, maxPrivacyKind)
 		}
-		if err := checkNoContact("kind", l.Kind); err != nil {
+		if err := checkNoContact(words, "kind", l.Kind); err != nil {
 			return fmt.Errorf("nilda: linked entry %d: %w", i, err)
 		}
 		if l.Link != PrivacyLinkMerged && l.Link != PrivacyLinkTypedByAccount {
@@ -298,6 +304,9 @@ func (e PrivacyErasure) Validate() error {
 			return fmt.Errorf("nilda: linked entry %d (%s) counts %d records: 1 to %d", i, l.Kind, l.Count, MaxPrivacyRecords)
 		}
 		if err := checkPrivacyBasis(l.Basis, l.Note); err != nil {
+			return fmt.Errorf("nilda: linked entry %d (%s): %w", i, l.Kind, err)
+		}
+		if err := checkNoContact(words, "note", l.Note); err != nil {
 			return fmt.Errorf("nilda: linked entry %d (%s): %w", i, l.Kind, err)
 		}
 		key := l.Kind + "\x00" + l.Link + "\x00" + l.Basis
@@ -326,21 +335,22 @@ func checkPrivacyBasis(basis, note string) error {
 	if len(note) > maxPrivacyNote {
 		return fmt.Errorf("a note is at most %d characters", maxPrivacyNote)
 	}
-	return checkNoContact("note", note)
+	return nil
 }
 
 // checkErasureRef is checkPrivacyRef for a record an erasure names: its kind is kept in the site's privacy log.
-func checkErasureRef(kind, id string) error {
+func checkErasureRef(words contactReader, kind, id string) error {
 	if err := checkPrivacyRef(kind, id); err != nil {
 		return err
 	}
-	return checkNoContact("kind", kind)
+	return checkNoContact(words, "kind", kind)
 }
 
 // checkNoContact refuses a kind or a note that reads as somebody's email address, phone number or street address
-// (contactShape). The text is not repeated: the error reaches the log the rule keeps it out of.
-func checkNoContact(part, text string) error {
-	if shape := contactShape(text); shape != "" {
+// (contactShape). The text is not repeated, and the caller names the record by its place and kind, not its id: a plugin
+// that writes a contact into its notes may key its records by one, and the error reaches the log the rule keeps it out of.
+func checkNoContact(words contactReader, part, text string) error {
+	if shape := words.shape(text); shape != "" {
 		return fmt.Errorf("its %s reads as %s: say what is kept and why, never whose — the site's owner reads it and the privacy log keeps it",
 			part, shape)
 	}

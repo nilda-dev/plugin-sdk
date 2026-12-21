@@ -3,6 +3,7 @@ package nilda
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // contactTexts are the texts the rule is held to, each with what it reads as ("" = allowed). The allowed ones include
@@ -22,6 +23,13 @@ var contactTexts = map[string][]string{
 		"Tel. 6601234567", "phone: 5551234", "Phone number 6601234567", "Telefonnummer: 1234567", "تلفن: 22334455", "phone_6601234567", "WhatsApp 436601234567",
 		"kept since 2026-01-02 for 0660 1234567", "0660 1234567 2026-01-02", "+436601234567 2026-01-02", "order 1042, 0660 1234567", "order 12 0660 1234567",
 		"guest_06601234567", "booking 0660 1234567", "555-123-4567 555-123-4568", "for Lena (0660 1234567)",
+		"06601234567", "0660/1234567", "0660-1234567", "06.12.34.56.78", "Lena Gruber 0660/1234567", "SMS sent to 06601234567 on 2026-01-02", "llamar al 612 345 678",
+		"Contact: 612 345 678", "guest_0660_1234567", "guest_555_123_4567", "+43_660_1234567", "sms_06601234567", "Tél. 612345678", "cell: 5551234567", "Mob: 6601234567",
+		"Handynr. 6601234567", "SMS to 5551234567", "Rufnummer: 06601234567", "Kontaktnummer: 6601234567", "Notfallnummer: 06601234567", "Festnetznummer: 0316/123456", "Faxnr. 0316/123456",
+		"شماره تماس ۰۹۱۲۳۴۵۶۷۸۹", "شماره مهمان ۰۹۱۲۳۴۵۶۷۸۹", "شماره واتساپ ۰۹۱۲۳۴۵۶۷۸۹", "رقم الاتصال 0501234567", "رقم التواصل: 0501234567", "رقم الواتساب: 0501234567",
+		"Contact number: 06601234567", "guest number 06601234567", "order 1042:06601234567", "#1042:06601234567", "1:0660/1234567", "ref AB12 0660 1234567",
+		"TV55 0660 1234 5678", "order 1042 555-123-4567", "order 1042 (555) 123-4567",
+		`{"phone":"6601234567"}`, "order 1042 06601234567", "0660\ufe0f1234567", "0660\u034f1234567", "Guest: 06601234567",
 	},
 	shapeStreet: {
 		"12 Main Street", "221b Baker St", "12 main street", "delivered to 1600 Pennsylvania Avenue NW", "5 Abbey Rd.", "12 Main St Springfield", "10 5th Avenue",
@@ -30,7 +38,9 @@ var contactTexts = map[string][]string{
 		"Karl-Renner-Ring 3", "Kärntner Ring 5", "Straße des 17. Juni 135", "Am Hof 5, 1010 Wien", "Hauptplatz 3, A-8010 Graz", "Via Roma 12, 00184 Roma",
 		"12 rue de la Paix", "12, rue de Rivoli", "5 bis avenue Foch", "3 place de la République", "Calle Mayor, 12", "calle mayor 12", "C/ Alcalá 5",
 		"Avda. de América nº 3", "Plaza Mayor, 1", "خیابان ولیعصر، کوچه یاس، پلاک ۱۲", "خيابان وليعصر پلاك ۱۲", "شارع الملك فهد 12", "شارع الملك فهد، مبنى ١٢", "١٢ شارع التحرير",
-		"hauptstrasse_12",
+		"hauptstrasse_12", "12 High Street", "12 High Street, London", "Hauptstraße 12/2/14", "Neubaugasse 7/1/12", "Hauptstraße Nr. 12", "12 Main  Street", "Hauptstraße  12",
+		"12B rue de Rivoli", "شارع الملك فهد، المبنى 12", "Paseo de Gracia 12", "4 Royal Crescent, Bath",
+		"خیابان آزادی، شماره ۱۲", "کوچه یاس، شماره ۵", "2045 Oak Street", "2012 Main Street, Springfield",
 	},
 	"": {
 		"", "booking", "marketing_unsubscribe_pending", "unmatched_withdrawal", "gift_card_recipient", "back_in_stock", "address", "phone", "email", "phone_number",
@@ -67,6 +77,22 @@ var contactTexts = map[string][]string{
 		"3 orders on Main Street", "a 2 way street", "12 District Court", "until 2026 High Court rules", "5 May St. Stephen", "Sitzplatz 12", "Stellplatz 7", "Käufer 12", "Catering 12",
 		"via Stripe 12", "Rechnungszeile 5", "during 14 days", "1 place VIP", "plaza 5", "Order 12, 1010 Items", "Section 5, 2026 Regulation", "Street 12", "the Hauptstraße shop",
 		"pkg@1.2.3", "@nilda", "3 @ 5.00", "guest@localhost", "30 Days Close.", "Registr. 5",
+		// What the cold review of the rule found refused.
+		"Vertragsnummer: 0123456789", "Auftragsnummer: 0123456789", "Mandatsreferenz: 0123456789", "Lieferschein: 0123456789", "Transaktion: 0123456789",
+		"Rechnungsnr.: 0123456789", "Bestellnr. 0123456789", "Contract: 0123456789", "Membership: 0123456789", "Licence: 0123456789", "Tracking: 0123456789", "PayPal: 0123456789",
+		"Contrat : 0123456789", "Suscripción: 0123456789", "کد رهگیری: ۰۱۲۳۴۵۶۷۸۹", "شماره تراکنش: ۰۱۲۳۴۵۶۷۸۹", "رقم المعاملة: 0123456789", "رقم التتبع: 0123456789",
+		"Licence key: 555-123-4567", "Voucher: 123-4567", "Gift card: 1234 5678",
+		"Rental: 24.12.2026-02.01.2027", "Period: 2026-01-01/2026-12-31", "Zeitraum: 01/2026-12/2026", "Termin: 24.12.26 18:30",
+		"Refunded to IBAN DE89 3704 0044 0532 0130 00", "to CH93 0076 2011 6238 5295 7", "to NL91 ABNA 0417 1643 00", "SIREN : 732 829 320", "ABN: 51 824 753 556", "CPF: 123.456.789-09",
+		"2026-12-000123", "Seats: 101 102 103 104", "Seats 12 13 14 15", "Opening hours: 0800-1700", "Amount: 100.000-200.000 EUR", "Balance: 123 456 789 points",
+		"Loyalty level 3, 5000 Points left", "Course 12, 1500 Credits", "Plan 3, 1200 USD a year", "2025 Donation Drive, receipts kept", "Kept for the 2026 Season Close.",
+		"12 Tennis Court, 18:00", "Table 4 roof terrace", "12 cours d'Anglais", "Paseo en barco, 4 personas", "Plaza de parking, 12", "contratos c/ clientes 5",
+		"بلیت میدان آزادی، ردیف ۳، شماره ۱۲", "Dispute opened: 2026-12-24", "Subscription period: 2026-01-15 - 2027-01-14", "Course dates: 2026-10-12, 2026-10-19, 2026-10-26",
+		"نگهداری تا: ۱۴۱۵-۱۲-۲۹", "2026-12-24T18:30:00Z",
+		"kept 7 years (BMF 2021-0.500.123)", "Gift card 1234 0567 8901 2345", "Licence key 1234 0567 8901 2345", "Tracking number: 1234 0567 8901", "Sendungsnummer 0034 0434 1234 5678 9012",
+		"SMS 1234567 sent", "SMS: 1000000 sent this year", "client number 1234567", "Newsletter 12, 5000 Empfänger", "Gruppe 3, 1500 Mitglieder", "Room 12, 1200 Guests",
+		"Zimmer 101 102 104", "Plätze 12 13 15 16", "Punkte 100 200 500", "VAT GB 123 4567 89", "VAT FR 40 303 265 045", "Konto 0532-0130-00", "iban de89 3704 0044 0532 0130 00",
+		"Paseo Marítimo, 4 personas", "Camino de Santiago, 12 etapas", "Avenida Festival, 2 entradas",
 	},
 }
 
@@ -85,10 +111,10 @@ func TestContactShapeReadsAnAddressAPhoneAndAStreetAndNothingElse(t *testing.T) 
 func TestAnErasureNamesNoContactInAKindOrANote(t *testing.T) {
 	place := map[string]func(kind, note string) PrivacyErasure{
 		"kept record 0": func(k, n string) PrivacyErasure {
-			return PrivacyErasure{Kept: []PrivacyKept{{Kind: k, ID: "b-1", Fields: []string{"amount"}, Basis: PrivacyBasisLegalObligation, Note: n}}}
+			return PrivacyErasure{Kept: []PrivacyKept{{Kind: k, ID: "id@example.com", Fields: []string{"amount"}, Basis: PrivacyBasisLegalObligation, Note: n}}}
 		},
 		"held record 0": func(k, n string) PrivacyErasure {
-			return PrivacyErasure{Held: []PrivacyHeld{{Kind: k, ID: "b-1", Basis: PrivacyBasisLegalClaims, Note: n}}}
+			return PrivacyErasure{Held: []PrivacyHeld{{Kind: k, ID: "id@example.com", Basis: PrivacyBasisLegalClaims, Note: n}}}
 		},
 		"linked entry 0": func(k, n string) PrivacyErasure {
 			return PrivacyErasure{Linked: []PrivacyLinked{{Kind: k, Link: PrivacyLinkMerged, Count: 1, Basis: PrivacyBasisLegalObligation, Note: n}}}
@@ -108,7 +134,8 @@ func TestAnErasureNamesNoContactInAKindOrANote(t *testing.T) {
 					continue
 				}
 				msg := err.Error()
-				if !strings.Contains(msg, where) || !strings.Contains(msg, "its "+part+" reads as "+shape) || strings.Contains(msg, secret) {
+				if !strings.Contains(msg, where) || !strings.Contains(msg, "its "+part+" reads as "+shape) ||
+					strings.Contains(msg, secret) || strings.Contains(msg, "id@example.com") {
 					t.Errorf("%s: %s in its %s is refused with %q", where, shape, part, msg)
 				}
 			}
@@ -116,14 +143,52 @@ func TestAnErasureNamesNoContactInAKindOrANote(t *testing.T) {
 	}
 }
 
-// A contact is found wherever it stands in a note, and an ordinary note stays ordinary beside another.
+// A contact is found wherever it stands in a note, and an ordinary note stays ordinary beside another: after a plain word
+// as after a colon, which hid two mistakes from the first version of this test.
 func TestAContactIsFoundInsideANote(t *testing.T) {
-	const before, after = "Kept whole while a dispute is open: ", ", until 2026-12-31 (order 1000045678)."
-	for want, texts := range contactTexts {
-		for _, s := range texts {
-			if got := contactShape(before + s + after); got != want {
-				t.Errorf("%q inside a note reads as %q, want %q", s, got, want)
+	// After a label the rule does not know, a number with only a phone's shape is that label's: "SIREN : 732 829 320".
+	const label = "Kept whole while a dispute is open: "
+	onlyAShape := map[string]bool{"555-1234": true, "612 345 678": true, "12 34 56 78": true, "9123 4567": true}
+	for _, before := range []string{label, "kept for ", "Kept (", "نگهداری برای "} {
+		for want, texts := range contactTexts {
+			for _, s := range texts {
+				want := want
+				if before == label && onlyAShape[s] {
+					want = ""
+				}
+				if got := contactShape(before + s + ", until 2026-12-31 (order 1000045678)."); got != want {
+					t.Errorf("%q after %q reads as %q, want %q", s, before, got, want)
+				}
 			}
 		}
 	}
+}
+
+// Every day of a year, in every form a note writes one, is a date.
+func TestNoDayOfTheYearIsAPhone(t *testing.T) {
+	for day := time.Date(2026, 1, 1, 18, 30, 0, 0, time.UTC); day.Year() < 2028; day = day.AddDate(0, 0, 1) {
+		for _, layout := range []string{"2006-01-02", "2006/01/02", "2006.01.02", "02.01.2006", "2.1.2006", "2. 1. 2006", "02/01/2006", "01/02/2006", "1/2/2006", "02-01-2006",
+			"02.01.06", "02/01/06", "20060102", "20060102-150405", "2006-01-02 15:04", "2006-01-02T15:04:05Z07:00", "02.01.2006 15:04", "02.01.06 15.04", "01/2006", "2 January 2006", "Jan 2, 2006"} {
+			d := day.Format(layout)
+			notes := []string{d, "since " + d, "Paid: " + d, "(" + d + ")", d + " chargeback opened", "from " + d + " to " + d, d + " - " + d, "order 7 " + d}
+			if !strings.Contains(layout, " ") {
+				notes = append(notes, d+"-"+d)
+			}
+			for _, note := range notes {
+				if got := contactShape(note); got != "" {
+					t.Fatalf("%q reads as %q", note, got)
+				}
+			}
+		}
+	}
+}
+
+// Nothing a plugin writes panics the check: it runs on its answer in Serve and again in Core.
+func FuzzContactShape(f *testing.F) {
+	for _, texts := range contactTexts {
+		for _, s := range texts {
+			f.Add(s)
+		}
+	}
+	f.Fuzz(func(_ *testing.T, s string) { contactShape(s) })
 }
