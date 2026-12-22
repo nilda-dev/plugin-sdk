@@ -19,6 +19,10 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   byte. It now can, with `If-Range`, and is told which part it got; Core's file route has served ranges all along. A part
   whose `Content-Range` does not say which part it is, or not the length that came, is refused rather than handed on.
   Works on any Core that has the file route.
+- **`SubscriptionQuoteRequest.PeriodStart`** (`period_start` in `renewal.quote`): the day of the renewal a reminder is about, as
+  the subscriptions plugin will place it. The shop's delivery price can change from a day (plugin-commerce's
+  `set_subscription_delivery_price`), and a pause or a skip moves a cycle's day where the shop cannot see it, so a reminder
+  could name the old price. Optional: a shop that does not know it goes on counting the day itself.
 
 ### Changed
 

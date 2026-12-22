@@ -800,6 +800,12 @@
                 "quantity"
               ]
             }
+          },
+          "period_start": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "required": [
