@@ -35,7 +35,8 @@ abilities and the plugin's.
    order's money is in and nothing holds it: not a payment that is only authorised, an open dispute, a risk hold, a
    withdrawal, a pre-order before its day, a test order. It is asked again at every list and every get, not once, and it
    stands until a report says `accepted`: `waiting` and `attention` are not yet made. An order held meanwhile reads
-   `nothing`, and `submit` again once it is let go.
+   `nothing`, and `submit` again once it is let go. **`accepted` ends `submit` for good**, whatever is reported after it:
+   an `attention` about an order in production does not ask for it a second time.
 2. **Once.** The hand-over (one for an order, a plugin and a service) and its `key` are committed before a plugin can see them, and the key never changes. The same
    lines get a new hand-over only after `refused` or `cancelled`, and by a person's act.
 3. **Nobody else's.** Core names the caller. A hand-over of another plugin's is `unknown_handover`, as one that does not
@@ -46,7 +47,8 @@ abilities and the plugin's.
    counts. Never more of a line than was handed over; a `reshipment` counts nothing twice. A parcel that left is recorded
    whatever has become of the order since: it is a fact.
 6. **A refund never waits.** The buyer is refunded at once, and the hand-over then wants `cancel`. `not_cancelled` is
-   shown to the owner.
+   shown to the owner and ends `cancel` for good. `cancelled` may still follow it, when the order was not made after all
+   (a charge at the provider that failed): the shop takes it, and the lines go back to the owner as after any `cancelled`.
 7. **Goods sent by post only.** A handed-over line cannot be picked up at the shop or delivered by it.
 8. **One service, one hand-over.** An item is assigned with the plugin's `service` that makes it (a provider, an account, a
    warehouse). An order's lines of two services are two hand-overs, each with its own key, reports and parcels.

@@ -64,7 +64,7 @@ const (
 const (
 	// FulfilmentWantsSubmit: have the lines made and sent. It stands until a report says accepted, so an order the provider
 	// has and does not make yet (waiting, attention) still wants it — and stops wanting it while something holds the order:
-	// read the hand-over again just before releasing one.
+	// read the hand-over again just before releasing one. "accepted" said once ends it for good.
 	FulfilmentWantsSubmit = "submit"
 	// FulfilmentWantsCancel: stop it, if that is still possible, and say whether it was.
 	FulfilmentWantsCancel = "cancel"
@@ -83,7 +83,8 @@ const (
 	FulfilmentRefused = "refused"
 	// FulfilmentCancelled: it was stopped. The lines are the owner's again.
 	FulfilmentCancelled = "cancelled"
-	// FulfilmentNotCancelled: a cancellation came too late; the goods will be sent.
+	// FulfilmentNotCancelled: a cancellation came too late; the goods will be sent. It is not asked for again. Should the
+	// order not be made after all, FulfilmentCancelled may still follow.
 	FulfilmentNotCancelled = "not_cancelled"
 	// FulfilmentAttention: the provider stopped and a person must look.
 	FulfilmentAttention = "attention"

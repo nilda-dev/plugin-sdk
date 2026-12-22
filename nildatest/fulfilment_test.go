@@ -195,3 +195,42 @@ func TestAWaitingHandoverIsWantedUntilItIsMade(t *testing.T) {
 	shop.Unhold(id)
 	wants(nilda.FulfilmentWantsNothing)
 }
+
+// What was said once is said for good: neither wish comes back, and an order that was not made after all may still end.
+func TestAWishThatWasAnsweredDoesNotComeBack(t *testing.T) {
+	ctx, shop := context.Background(), NewFulfilmentShop("EUR")
+	mine, _ := fulfilmentDesk(t, shop)
+	get, write := must[nilda.FulfilmentGetAnswer](t), must[nilda.FulfilmentWriteAnswer](t)
+	start := time.Now().Add(-time.Hour)
+	n := 0
+	report := func(id, state, code string, at time.Time) nilda.FulfilmentWriteAnswer {
+		t.Helper()
+		n++
+		return write(mine.ReportFulfilment(ctx, "report"+string(rune('a'+n)), nilda.FulfilmentReportRequest{ID: id, State: state, Code: code, At: at}))
+	}
+	wants := func(id, want string) {
+		t.Helper()
+		if a := get(mine.FulfilmentHandover(ctx, id)); a.Handover.Wants != want {
+			t.Fatalf("wants %s, not %s", a.Handover.Wants, want)
+		}
+	}
+	id := shop.HandOver("printer", ada, teeLine(1))
+	report(id, nilda.FulfilmentAttention, nilda.FulfilmentCodePayment, start.Add(2*time.Minute))
+	report(id, nilda.FulfilmentAccepted, "", start) // older news, and it is made all the same
+	wants(id, nilda.FulfilmentWantsNothing)
+	report(id, nilda.FulfilmentAttention, nilda.FulfilmentCodeOther, start.Add(3*time.Minute))
+	shop.Hold(id)
+	shop.Unhold(id)
+	wants(id, nilda.FulfilmentWantsNothing)
+	shop.CancelOrder(id)
+	wants(id, nilda.FulfilmentWantsCancel)
+	report(id, nilda.FulfilmentNotCancelled, "", start.Add(4*time.Minute))
+	shop.CancelOrder(id)
+	wants(id, nilda.FulfilmentWantsNothing)
+	if a := report(id, nilda.FulfilmentCancelled, "", start.Add(5*time.Minute)); a.Refused != "" {
+		t.Fatalf("cancelled after not_cancelled: %s", a.Refused)
+	}
+	if h, _ := shop.Kept(id); h.State != nilda.FulfilmentCancelled {
+		t.Fatalf("%s", h.State)
+	}
+}

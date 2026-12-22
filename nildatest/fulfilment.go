@@ -50,7 +50,9 @@ type FulfilmentShopHandover struct {
 	Reports []nilda.FulfilmentReportRequest
 	State   string
 	stateAt time.Time
-	Parcels []FulfilmentShopParcel
+	// made and tooLate: "accepted", and "not_cancelled", was said once. Neither wish comes back after it.
+	made, tooLate bool
+	Parcels       []FulfilmentShopParcel
 }
 
 // FulfilmentShopParcel is a parcel the shop keeps.
@@ -96,7 +98,7 @@ func (s *FulfilmentShop) HandOverTo(plugin, service string, to nilda.ShipAddress
 func (s *FulfilmentShop) CancelOrder(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if h := s.hand(id); h != nil && !h.over() {
+	if h := s.hand(id); h != nil && !h.over() && !h.tooLate {
 		h.Handover.Wants = nilda.FulfilmentWantsCancel
 	}
 }
@@ -114,7 +116,7 @@ func (s *FulfilmentShop) Unhold(id string) {
 func (s *FulfilmentShop) wants(id, from, to string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if h := s.hand(id); h != nil && h.Handover.Wants == from && (h.State == "" || h.State == nilda.FulfilmentWaiting || h.State == nilda.FulfilmentAttention) {
+	if h := s.hand(id); h != nil && h.Handover.Wants == from && !h.made && !h.tooLate && !h.over() {
 		h.Handover.Wants = to
 	}
 }
@@ -374,6 +376,12 @@ func (s *FulfilmentShop) ReportFulfilment(ctx context.Context, req nilda.Fulfilm
 			return "", nilda.FulfilmentClosed
 		}
 		h.Reports = append(h.Reports, req)
+		// Said once is said for good, also by a report that arrives late.
+		h.made = h.made || req.State == nilda.FulfilmentAccepted
+		h.tooLate = h.tooLate || req.State == nilda.FulfilmentNotCancelled
+		if (h.made && h.Handover.Wants == nilda.FulfilmentWantsSubmit) || (h.tooLate && h.Handover.Wants == nilda.FulfilmentWantsCancel) {
+			h.Handover.Wants = nilda.FulfilmentWantsNothing
+		}
 		if !req.At.Before(h.stateAt) {
 			h.State, h.stateAt = req.State, req.At
 			// A cancellation asked for goes on being asked for until the report answers it.
