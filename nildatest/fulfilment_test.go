@@ -160,3 +160,38 @@ func TestAPluginsProductIsADraftItsOwnerTakesOver(t *testing.T) {
 		t.Fatal("a write without a key was sent")
 	}
 }
+
+// An order the provider has and does not make yet can still be held: the plugin learns of it before it releases it.
+func TestAWaitingHandoverIsWantedUntilItIsMade(t *testing.T) {
+	ctx, shop := context.Background(), NewFulfilmentShop("EUR")
+	mine, _ := fulfilmentDesk(t, shop)
+	get, write := must[nilda.FulfilmentGetAnswer](t), must[nilda.FulfilmentWriteAnswer](t)
+	id := shop.HandOverTo("printer", "north", ada, teeLine(1))
+	if a := get(mine.FulfilmentHandover(ctx, id)); a.Handover.Service != "north" {
+		t.Fatalf("service %q", a.Handover.Service)
+	}
+	at := time.Now().Add(-time.Hour)
+	wants := func(want string) {
+		t.Helper()
+		if a := get(mine.FulfilmentHandover(ctx, id)); a.Handover.Wants != want || (a.Handover.To != nil) != (want == nilda.FulfilmentWantsSubmit) {
+			t.Fatalf("wants %s, not %s", a.Handover.Wants, want)
+		}
+	}
+	report := func(state, code string) {
+		t.Helper()
+		at = at.Add(time.Minute)
+		write(mine.ReportFulfilment(ctx, state+at.String(), nilda.FulfilmentReportRequest{ID: id, State: state, Code: code, At: at}))
+	}
+	report(nilda.FulfilmentWaiting, "")
+	wants(nilda.FulfilmentWantsSubmit)
+	shop.Hold(id)
+	wants(nilda.FulfilmentWantsNothing)
+	shop.Unhold(id)
+	report(nilda.FulfilmentAttention, nilda.FulfilmentCodePayment)
+	wants(nilda.FulfilmentWantsSubmit)
+	report(nilda.FulfilmentAccepted, "")
+	wants(nilda.FulfilmentWantsNothing)
+	shop.Hold(id)
+	shop.Unhold(id)
+	wants(nilda.FulfilmentWantsNothing)
+}

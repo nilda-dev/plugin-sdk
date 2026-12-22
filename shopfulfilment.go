@@ -62,7 +62,9 @@ const (
 
 // What a hand-over wants of its plugin.
 const (
-	// FulfilmentWantsSubmit: have the lines made and sent.
+	// FulfilmentWantsSubmit: have the lines made and sent. It stands until a report says accepted, so an order the provider
+	// has and does not make yet (waiting, attention) still wants it — and stops wanting it while something holds the order:
+	// read the hand-over again just before releasing one.
 	FulfilmentWantsSubmit = "submit"
 	// FulfilmentWantsCancel: stop it, if that is still possible, and say whether it was.
 	FulfilmentWantsCancel = "cancel"
@@ -143,11 +145,15 @@ var fulfilmentKey = regexp.MustCompile(`^[0-9a-f]{32}$`)
 type FulfilmentAssignRequest struct {
 	SKU     string `json:"sku"`
 	ItemRef string `json:"item_ref"`
+	// Service says which of the plugin's providers, accounts or warehouses makes it, in the plugin's own words; "" for a
+	// plugin with one. A hand-over holds lines of one service, so one failing holds up nothing of another's.
+	Service string `json:"service,omitempty"`
 }
 
 // Validate refuses an assignment that names no item.
 func (r FulfilmentAssignRequest) Validate() error {
-	return errors.Join(attributeText("sku", r.SKU, maxFulfilmentRef, true), attributeText("item_ref", r.ItemRef, maxFulfilmentRef, true))
+	return errors.Join(attributeText("sku", r.SKU, maxFulfilmentRef, true), attributeText("item_ref", r.ItemRef, maxFulfilmentRef, true),
+		attributeText("service", r.Service, maxFulfilmentRef, false))
 }
 
 // FulfilmentWriteAnswer is the answer of item.assign, handover.report, parcel.add and the three undos: the record and
@@ -196,6 +202,9 @@ func (m FulfilmentMoney) Validate() error {
 type FulfilmentProduct struct {
 	Ref   string `json:"ref"`
 	Title string `json:"title"`
+	// Service makes every variant of it (FulfilmentAssignRequest.Service). Ref is the plugin's one name for the product,
+	// whichever service makes it.
+	Service string `json:"service,omitempty"`
 	// Description is plain text.
 	Description string `json:"description,omitempty"`
 	// Axes are the choices' names, in order; every variant answers each one.
@@ -221,7 +230,8 @@ type FulfilmentVariant struct {
 // Validate refuses a product no shop could keep: a variant that does not answer every axis, or two that answer them
 // alike.
 func (p FulfilmentProduct) Validate() error {
-	if err := errors.Join(attributeText("ref", p.Ref, maxFulfilmentRef, true), attributeText("title", p.Title, maxFulfilmentTitle, true)); err != nil {
+	if err := errors.Join(attributeText("ref", p.Ref, maxFulfilmentRef, true), attributeText("title", p.Title, maxFulfilmentTitle, true),
+		attributeText("service", p.Service, maxFulfilmentRef, false)); err != nil {
 		return err
 	}
 	switch {
@@ -368,9 +378,11 @@ func (r FulfilmentGetRequest) Validate() error {
 	return attributeText("id", r.ID, maxFulfilmentRef, true)
 }
 
-// FulfilmentHandover is the lines of one order given to one plugin.
+// FulfilmentHandover is the lines of one order given to one plugin, for one of its services.
 type FulfilmentHandover struct {
 	ID string `json:"id"`
+	// Service is the one its items were assigned with, "" for none.
+	Service string `json:"service,omitempty"`
 	// Key is made once, kept before any plugin could read it, and never changes: 32 lower-case hexadecimal characters.
 	// Send it as the provider order's own reference and look for it before making one: that is what makes it once.
 	Key string `json:"key"`
@@ -400,7 +412,7 @@ type FulfilmentLine struct {
 // Validate refuses a hand-over a plugin could not act on, or one that shows an address nobody is to send to.
 func (h FulfilmentHandover) Validate() error {
 	if err := errors.Join(attributeText("id", h.ID, maxFulfilmentRef, true), attributeText("order_id", h.OrderID, maxFulfilmentRef, true),
-		attributeText("order_ref", h.OrderRef, maxFulfilmentRef, true), validCurrency("the hand-over's currency", h.Currency)); err != nil {
+		attributeText("order_ref", h.OrderRef, maxFulfilmentRef, true), attributeText("service", h.Service, maxFulfilmentRef, false), validCurrency("the hand-over's currency", h.Currency)); err != nil {
 		return err
 	}
 	if !fulfilmentKey.MatchString(h.Key) {

@@ -1935,6 +1935,7 @@ field FormUndo.Create AbilityUndo json:create
 field FormUndo.Resave bool json:resave
 field FulfilmentAssignRequest.ItemRef string json:item_ref
 field FulfilmentAssignRequest.SKU string json:sku
+field FulfilmentAssignRequest.Service string json:service
 field FulfilmentGetAnswer.Found bool json:found
 field FulfilmentGetAnswer.Handover *FulfilmentHandover json:handover
 field FulfilmentGetRequest.ID string json:id
@@ -1944,6 +1945,7 @@ field FulfilmentHandover.Key string json:key
 field FulfilmentHandover.Lines []FulfilmentLine json:lines
 field FulfilmentHandover.OrderID string json:order_id
 field FulfilmentHandover.OrderRef string json:order_ref
+field FulfilmentHandover.Service string json:service
 field FulfilmentHandover.To *ShipAddress json:to
 field FulfilmentHandover.Wants string json:wants
 field FulfilmentLine.ItemRef string json:item_ref
@@ -1972,6 +1974,7 @@ field FulfilmentProduct.Axes []string json:axes
 field FulfilmentProduct.Description string json:description
 field FulfilmentProduct.Images []string json:images
 field FulfilmentProduct.Ref string json:ref
+field FulfilmentProduct.Service string json:service
 field FulfilmentProduct.Title string json:title
 field FulfilmentProduct.Variants []FulfilmentVariant json:variants
 field FulfilmentProductAnswer.Items []FulfilmentProductItem json:items

@@ -78,10 +78,15 @@ func (s *FulfilmentShop) next(kind string) string {
 
 // HandOver gives lines of a paid order to a plugin and returns the hand-over's id.
 func (s *FulfilmentShop) HandOver(plugin string, to nilda.ShipAddress, lines ...nilda.FulfilmentLine) string {
+	return s.HandOverTo(plugin, "", to, lines...)
+}
+
+// HandOverTo is HandOver for one of the plugin's services.
+func (s *FulfilmentShop) HandOverTo(plugin, service string, to nilda.ShipAddress, lines ...nilda.FulfilmentLine) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id := s.next("handover")
-	h := &FulfilmentShopHandover{Plugin: plugin, address: to, Handover: nilda.FulfilmentHandover{ID: id, Key: fmt.Sprintf("%032x", s.seq),
+	h := &FulfilmentShopHandover{Plugin: plugin, address: to, Handover: nilda.FulfilmentHandover{ID: id, Service: service, Key: fmt.Sprintf("%032x", s.seq),
 		OrderID: "order-" + id, OrderRef: "NLD-" + fmt.Sprint(1000+s.seq), Wants: nilda.FulfilmentWantsSubmit, Currency: s.currency, Lines: lines}}
 	s.hands = append(s.hands, h)
 	return id
@@ -109,7 +114,7 @@ func (s *FulfilmentShop) Unhold(id string) {
 func (s *FulfilmentShop) wants(id, from, to string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if h := s.hand(id); h != nil && h.Handover.Wants == from && h.State == "" {
+	if h := s.hand(id); h != nil && h.Handover.Wants == from && (h.State == "" || h.State == nilda.FulfilmentWaiting || h.State == nilda.FulfilmentAttention) {
 		h.Handover.Wants = to
 	}
 }
@@ -373,7 +378,9 @@ func (s *FulfilmentShop) ReportFulfilment(ctx context.Context, req nilda.Fulfilm
 			h.State, h.stateAt = req.State, req.At
 			// A cancellation asked for goes on being asked for until the report answers it.
 			answers := req.State == nilda.FulfilmentRefused || req.State == nilda.FulfilmentCancelled || req.State == nilda.FulfilmentNotCancelled
-			if h.Handover.Wants == nilda.FulfilmentWantsSubmit || answers {
+			// The lines are wanted made until the provider makes them: "waiting" is not yet made.
+			begun := req.State != nilda.FulfilmentWaiting && req.State != nilda.FulfilmentAttention
+			if (h.Handover.Wants == nilda.FulfilmentWantsSubmit && begun) || answers {
 				h.Handover.Wants = nilda.FulfilmentWantsNothing
 			}
 		}

@@ -19,6 +19,9 @@
           },
           "item_ref": {
             "type": "string"
+          },
+          "service": {
+            "type": "string"
           }
         },
         "required": [
@@ -109,6 +112,9 @@
             "type": "string"
           },
           "title": {
+            "type": "string"
+          },
+          "service": {
             "type": "string"
           },
           "description": {
@@ -376,6 +382,9 @@
             ],
             "properties": {
               "id": {
+                "type": "string"
+              },
+              "service": {
                 "type": "string"
               },
               "key": {

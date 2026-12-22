@@ -33,8 +33,10 @@ abilities and the plugin's.
 
 1. **Only an order the shop would ship itself.** `submit` is listed, and `handover.get` shows an address, only while the
    order's money is in and nothing holds it: not a payment that is only authorised, an open dispute, a risk hold, a
-   withdrawal, a pre-order before its day, a test order. It is asked again at every list and every get, not once.
-2. **Once.** The hand-over and its `key` are committed before a plugin can see them, and the key never changes. The same
+   withdrawal, a pre-order before its day, a test order. It is asked again at every list and every get, not once, and it
+   stands until a report says `accepted`: `waiting` and `attention` are not yet made. An order held meanwhile reads
+   `nothing`, and `submit` again once it is let go.
+2. **Once.** The hand-over (one for an order, a plugin and a service) and its `key` are committed before a plugin can see them, and the key never changes. The same
    lines get a new hand-over only after `refused` or `cancelled`, and by a person's act.
 3. **Nobody else's.** Core names the caller. A hand-over of another plugin's is `unknown_handover`, as one that does not
    exist.
@@ -46,10 +48,12 @@ abilities and the plugin's.
 6. **A refund never waits.** The buyer is refunded at once, and the hand-over then wants `cancel`. `not_cancelled` is
    shown to the owner.
 7. **Goods sent by post only.** A handed-over line cannot be picked up at the shop or delivered by it.
-8. **What was handed over stays as it was.** While a hand-over is not over, the shop refuses an edit of its lines and of the
+8. **One service, one hand-over.** An item is assigned with the plugin's `service` that makes it (a provider, an account, a
+   warehouse). An order's lines of two services are two hand-overs, each with its own key, reports and parcels.
+9. **What was handed over stays as it was.** While a hand-over is not over, the shop refuses an edit of its lines and of the
    order's delivery address, and says why: the plugin may be sending them at that moment. The owner has it cancelled first,
    and the changed order gets a new hand-over.
-9. **Only the whole is called off by itself.** An order cancelled or refunded in full makes its hand-overs want `cancel`. A
+10. **Only the whole is called off by itself.** An order cancelled or refunded in full makes its hand-overs want `cancel`. A
    refund of part of a hand-over changes nothing at the provider, and the shop says so to the owner, who may have the whole
    hand-over cancelled and the rest handed over again.
 
@@ -59,7 +63,9 @@ abilities and the plugin's.
    again with the same key.
 2. `refused` and `cancelled` give the lines back to the owner, who may have them made again: say either only when the
    provider certainly has no order under way. When it is not known, say `attention`.
-3. Read `handover.get` just before sending. Keep the hand-over's id, its key and the provider's reference, never `to`.
+3. Read `handover.get` just before sending, and again just before releasing what the provider holds unmade: only `submit`
+   says go. A payment disputed in between is found here and nowhere else. Keep the hand-over's id, its key and the
+   provider's reference, never `to`.
 4. What costs the merchant money at the provider is a money act of the plugin's own: it asks, unless the owner switched
    that off knowing each order is then charged without a question.
 5. A buyer's data goes to the provider: name it in the manifest's `processing`.
