@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.94.0 — unreleased (whether a call stands on its own or is a step, `RunKind`; one rule for a form's value, `CheckFormValue`)
+## v0.94.0 — unreleased (whether a call stands on its own or is a step, `RunKind`; one rule for a form's value, `CheckFormValue`; an erasure's words name nobody's contact; Core's panel cards, known and never declared)
 
 ### Added
 
@@ -25,6 +25,25 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   plugin-commerce's security backlog row 341). The rule Core's form door holds a value to — type, bounds, length,
   choices, format, a Media id — for a plugin's own door to the same save, which had to keep a copy that a change in
   Core's never reached. `TestTheFormValueRuleIsCores` holds it equal to Core's source until Core's door calls it.
+- **`EffectPanelCard` and `EffectPanelSecretCard`: Core's own cards for its admin panel, which a plugin may not declare**
+  (`effect.go`; PLUGIN_SDK.md's effect table). Core confirms some of its own acts only by a person's tap on a card in
+  the site's admin panel (its D-120 A), and refuses both words in a manifest at install. The SDK now knows them, so its
+  vocabulary and rule table are Core's again (`Effects()` lists them, a rule has Core's `PanelOnly`), and refuses them
+  where Core does: on an ability and a row button at `Init`, and when a `SettingField`, `FormField` or `RowAction`
+  marshals. Nothing a plugin could install changes: the SDK refused both words before, as ones Core does not know.
+
+### Changed
+
+- **A kept, held or linked record's `kind` and `note` may not carry an email address, a phone number or a street address**
+  (`privacycontact.go`; PLUGIN_SDK.md, "Answering privacy requests"). Both are the plugin's own free text, shown to the
+  site's owner and kept in the site's privacy log, so a guest's contact in one is a new copy of what the erasure removed,
+  and nothing refused it. `PrivacyErasure.Validate` now does, for the three alike, naming the record and what its text
+  reads as and never repeating it: a clear email address, a phone number of 7 to 15 digits written as one, a house number
+  with a street word (in the languages Nilda ships). Dates, counts, amounts, legal citations and record numbers pass, and
+  so does every note the commerce and booking plugins send today. No exported name changes. A text the check
+  cannot read passes: a panic in it is logged, never the plugin's. A plugin that writes a
+  person's contact into a note must stop: `Serve` answers the erase with this error, and `nildatest.CheckPersonalDataHolder`
+  fails on it. Reaches two repositories: this one and Core, whose `checkErasure` holds the same rule.
 
 ## v0.93.0 — 2026-12-20 (what an erasure kept about addresses it was not asked about, `PrivacyErasure.Linked`)
 

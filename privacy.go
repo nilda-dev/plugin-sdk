@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
-	"unicode"
 )
 
 // ANSWERING THE SITE'S PRIVACY REQUESTS ABOUT THE PEOPLE IN YOUR OWN TABLES (Core D-103; docs/PLUGIN_SDK.md,
@@ -241,8 +241,22 @@ type PrivacyErasure struct {
 	Linked []PrivacyLinked `json:"linked,omitempty"`
 }
 
-// Validate checks an erasure says, for everything it did not erase, what it is and on what basis.
+// Validate checks an erasure says, for everything it did not erase, what it is and on what basis — and never whose: a kind
+// or a note that reads as an email address, a phone number or a street address is refused (contactShape), because both
+// are kept in the site's privacy log.
+//
+// It cannot panic on them: a text the check fails to read passes, and the failure is written to the plugin's log.
 func (e PrivacyErasure) Validate() error {
+	words := newContactReader()
+	err := e.validate(words)
+	if words.panicked != "" {
+		newLogger(os.Stderr, os.Getenv("NILDA_PLUGIN_KEY")).Error(
+			"the check that an erasure's words name no contact panicked; what it could not read was let through", "panic", words.panicked)
+	}
+	return err
+}
+
+func (e PrivacyErasure) validate(words *contactReader) error {
 	if e.Erased < 0 {
 		return errors.New("nilda: a privacy erasure counts a negative number of records")
 	}
@@ -251,7 +265,7 @@ func (e PrivacyErasure) Validate() error {
 	}
 	seen := map[string]string{}
 	for i, k := range e.Kept {
-		if err := checkPrivacyRef(k.Kind, k.ID); err != nil {
+		if err := checkErasureRef(words, k.Kind, k.ID); err != nil {
 			return fmt.Errorf("nilda: kept record %d: %w", i, err)
 		}
 		if len(k.Fields) == 0 || len(k.Fields) > maxKeptFields {
@@ -265,14 +279,20 @@ func (e PrivacyErasure) Validate() error {
 		if err := checkPrivacyBasis(k.Basis, k.Note); err != nil {
 			return fmt.Errorf("nilda: kept record %d (%s %s): %w", i, k.Kind, k.ID, err)
 		}
+		if err := checkNoContact(words, "note", k.Note); err != nil {
+			return fmt.Errorf("nilda: kept record %d (%s): %w", i, k.Kind, err)
+		}
 		seen[k.Kind+"\x00"+k.ID] = "kept"
 	}
 	for i, h := range e.Held {
-		if err := checkPrivacyRef(h.Kind, h.ID); err != nil {
+		if err := checkErasureRef(words, h.Kind, h.ID); err != nil {
 			return fmt.Errorf("nilda: held record %d: %w", i, err)
 		}
 		if err := checkPrivacyBasis(h.Basis, h.Note); err != nil {
 			return fmt.Errorf("nilda: held record %d (%s %s): %w", i, h.Kind, h.ID, err)
+		}
+		if err := checkNoContact(words, "note", h.Note); err != nil {
+			return fmt.Errorf("nilda: held record %d (%s): %w", i, h.Kind, err)
 		}
 		if seen[h.Kind+"\x00"+h.ID] == "kept" {
 			return fmt.Errorf("nilda: %s %s is both kept anonymised and held whole", h.Kind, h.ID)
@@ -287,6 +307,9 @@ func (e PrivacyErasure) Validate() error {
 		if strings.TrimSpace(l.Kind) == "" || len(l.Kind) > maxPrivacyKind {
 			return fmt.Errorf("nilda: linked entry %d: a kind of 1 to %d characters is required", i, maxPrivacyKind)
 		}
+		if err := checkNoContact(words, "kind", l.Kind); err != nil {
+			return fmt.Errorf("nilda: linked entry %d: %w", i, err)
+		}
 		if l.Link != PrivacyLinkMerged && l.Link != PrivacyLinkTypedByAccount {
 			return fmt.Errorf("nilda: linked entry %d (%s): link %q is not %q or %q", i, l.Kind, l.Link, PrivacyLinkMerged, PrivacyLinkTypedByAccount)
 		}
@@ -294,6 +317,9 @@ func (e PrivacyErasure) Validate() error {
 			return fmt.Errorf("nilda: linked entry %d (%s) counts %d records: 1 to %d", i, l.Kind, l.Count, MaxPrivacyRecords)
 		}
 		if err := checkPrivacyBasis(l.Basis, l.Note); err != nil {
+			return fmt.Errorf("nilda: linked entry %d (%s): %w", i, l.Kind, err)
+		}
+		if err := checkNoContact(words, "note", l.Note); err != nil {
 			return fmt.Errorf("nilda: linked entry %d (%s): %w", i, l.Kind, err)
 		}
 		key := l.Kind + "\x00" + l.Link + "\x00" + l.Basis
@@ -321,6 +347,25 @@ func checkPrivacyBasis(basis, note string) error {
 	}
 	if len(note) > maxPrivacyNote {
 		return fmt.Errorf("a note is at most %d characters", maxPrivacyNote)
+	}
+	return nil
+}
+
+// checkErasureRef is checkPrivacyRef for a record an erasure names: its kind is kept in the site's privacy log.
+func checkErasureRef(words *contactReader, kind, id string) error {
+	if err := checkPrivacyRef(kind, id); err != nil {
+		return err
+	}
+	return checkNoContact(words, "kind", kind)
+}
+
+// checkNoContact refuses a kind or a note that reads as somebody's email address, phone number or street address
+// (contactShape). The text is not repeated, and the caller names the record by its place and kind, not its id: a plugin
+// that writes a contact into its notes may key its records by one, and the error reaches the log the rule keeps it out of.
+func checkNoContact(words *contactReader, part, text string) error {
+	if shape := words.shape(text); shape != "" {
+		return fmt.Errorf("its %s reads as %s: say what is kept and why, never whose — the site's owner reads it and the privacy log keeps it",
+			part, shape)
 	}
 	return nil
 }
@@ -382,23 +427,4 @@ func DispatchPrivacyHook(ctx context.Context, h PersonalDataHolder, hook string,
 	}
 	b, err := json.Marshal(res)
 	return b, true, err
-}
-
-// decimalDigit is r's value when r is a decimal digit of any script (Unicode category Nd). Unicode writes every such
-// digit in a run of ten, zero first, so the value is the distance from the start of its run, modulo ten (some runs —
-// the mathematical digits — follow one another directly).
-func decimalDigit(r rune) (byte, bool) {
-	if r >= '0' && r <= '9' {
-		return byte(r - '0'), true
-	}
-	if r < 0x80 || !unicode.Is(unicode.Nd, r) {
-		return 0, false
-	}
-	start := r
-	for unicode.Is(unicode.Nd, start-1) {
-		start--
-	}
-	// An index into the ten values, not a conversion: (r-start) is never negative here (start is the lowest rune of
-	// r's run), so the remainder is 0..9 and nothing is narrowed.
-	return [10]byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}[(r-start)%10], true
 }

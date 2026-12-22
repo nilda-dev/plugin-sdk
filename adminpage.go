@@ -541,8 +541,9 @@ type RowAction struct {
 
 // Validate reports whether Core accepts the button's Effect (v0.85.0) — Core's validateRowActionEffect, rule for rule: an
 // effect Core knows; not "none" beside AlwaysAsk, which contradicts itself (none lets a connected app's grant press it);
-// and not credential, sign_in or secret_on_card, which name a value a person types — a button carries none, so declare
-// it on the settings or form field instead. It checks the effect and nothing else, so a button that declares none always
+// not panel_card or panel_secret_card, Core's own cards for its admin panel (v0.94.0); and not credential, sign_in or
+// secret_on_card, which name a value a person types — a button carries none, so declare it on the settings or form
+// field instead. It checks the effect and nothing else, so a button that declares none always
 // passes. Core refuses these on a list or report page; the SDK refuses them on every page, since a button elsewhere is
 // never pressed. MarshalJSON calls it, so a plugin.json written from Go cannot carry such an effect.
 func (a RowAction) Validate() error {
@@ -554,6 +555,9 @@ func (a RowAction) Validate() error {
 	case e == EffectNone && a.AlwaysAsk:
 		return fmt.Errorf("nilda: row action %q is \"none\", which lets a connected app's grant press it, while "+
 			"AlwaysAsk says the person is asked every time — drop one of them", a.Key)
+	case coresPanelCard(e):
+		return fmt.Errorf("nilda: row action %q declares the effect %q, which is Core's own card for its admin panel "+
+			"and not one a plugin declares — declare the effect of what the button does", a.Key, e)
 	case e == EffectCredential || e == EffectSignIn || e == EffectSecretOnCard:
 		return fmt.Errorf("nilda: row action %q declares the effect %q, which names a value a person types — a "+
 			"button carries none; declare it on the settings or form field instead", a.Key, e)
