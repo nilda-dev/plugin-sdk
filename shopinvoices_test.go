@@ -231,3 +231,27 @@ func TestAPartPaidInvoiceIsNotPaid(t *testing.T) {
 		}
 	}
 }
+
+// A credit note says what of it was given back when it was issued, in its own sign; a correction settles nothing itself.
+func TestACreditNoteSaysWhatWasGivenBackAlready(t *testing.T) {
+	line := ShopInvoiceLine{Position: 1, Kind: InvoiceLineGoods, Description: "Mug", Quantity: -1, UnitNetMinor: 100, NetMinor: -100, TaxMinor: -20, GrossMinor: -120, RateBps: 2000,
+		TaxCategory: TaxCategoryStandard, TaxReason: TaxReasonCharged}
+	for _, c := range []struct {
+		kind    string
+		prepaid int64
+		paid    bool
+		good    bool
+	}{{InvoiceKindCreditNote, -120, true, true}, {InvoiceKindCreditNote, -50, false, true}, {InvoiceKindCreditNote, 0, false, true}, {InvoiceKindCreditNote, -120, false, false},
+		{InvoiceKindCreditNote, 50, false, false}, {InvoiceKindCreditNote, -121, false, false}, {InvoiceKindCorrection, 0, false, true}, {InvoiceKindCorrection, -50, false, false},
+		{InvoiceKindCorrection, -120, true, false}} {
+		d := ShopInvoice{Sequence: 1, InvoiceID: "i", Kind: c.kind, Number: "D-1", IssueDate: "2026-12-21", IssuedAt: time.Now(), SupplyDate: "2026-12-21", OrderID: "o",
+			Currency: "EUR", NetMinor: -100, TaxMinor: -20, TotalMinor: -120, Lines: []ShopInvoiceLine{line}, TaxTotals: SumInvoiceTax([]ShopInvoiceLine{line}), KeepUntil: "2036-12-31",
+			Amends: &ShopInvoiceAmends{InvoiceID: "j", Number: "INV-1", IssueDate: "2026-12-20"}, PrepaidMinor: c.prepaid, PaidAtIssue: c.paid}
+		if c.kind == InvoiceKindCorrection {
+			d.Corrected = &ShopInvoiceCorrected{Lines: []ShopInvoiceLine{}}
+		}
+		if err := d.Validate(); (err == nil) != c.good {
+			t.Errorf("%s, %d of -120, paid %v: %v", c.kind, c.prepaid, c.paid, err)
+		}
+	}
+}

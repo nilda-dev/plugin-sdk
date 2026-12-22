@@ -53,8 +53,10 @@ seller's own country. One document may hold both, a download beside posted goods
 time zone: the year in the number, the day on the PDF and this field always agree. Use it as it is; never work it out from
 `issued_at`.
 
-`prepaid_minor` is what of an invoice's total was settled when it was issued: money that was in, and what a gift card or store
-credit was held for. What the invoice asks for is its total less that; `paid_at_issue` says it asks for nothing.
+`prepaid_minor` is what of a document's total was settled when it was issued, in the total's own sign: on an invoice the money that
+was in, and what a gift card or store credit was held for; on a credit note what had been given back already. What the document
+asks for is its total less that; `paid_at_issue` says it asks for nothing. It is kept with the document and never changes. A
+correction states a difference and settles nothing itself.
 
 Money that is only authorised is not settled and never counts. An order whose payment is held has no invoice until the money
 is captured, so no invoice asks for money a hold already covers.

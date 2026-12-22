@@ -350,9 +350,10 @@ type ShopInvoice struct {
 	Corrected   *ShopInvoiceCorrected `json:"corrected,omitempty"`
 	// RefundID is the refund (ShopInvoicePayment.ID) a credit note records, "" when it records none.
 	RefundID string `json:"refund_id,omitempty"`
-	// PaymentMethod is the order's. PrepaidMinor is what of an invoice's total was settled when it was issued: money that was in, and
-	// what a gift card or store credit was held for. TotalMinor less it is what the invoice asks for. PaidAtIssue says that is
-	// nothing; on a credit note, that its money was given back already. PrepaidMinor is 0 on any other kind of document.
+	// PaymentMethod is the order's. PrepaidMinor is what of the total was settled when the document was issued, in the total's own sign:
+	// on an invoice the money that was in and what a gift card or store credit was held for, on a credit note what had been given
+	// back already, a released gift card included. TotalMinor less it is what the document asks for; PaidAtIssue says that is
+	// nothing. A correction states a difference, whose money moves apart: 0 and false.
 	PaymentMethod string               `json:"payment_method,omitempty"`
 	PaidAtIssue   bool                 `json:"paid_at_issue"`
 	PrepaidMinor  int64                `json:"prepaid_minor"`
@@ -407,9 +408,10 @@ func (d ShopInvoice) Validate() error {
 			return err
 		}
 	}
-	if d.PrepaidMinor < 0 || (d.PrepaidMinor > 0 && (d.Kind != InvoiceKindInvoice || d.PrepaidMinor > d.TotalMinor)) ||
-		(d.Kind == InvoiceKindInvoice && d.PaidAtIssue != (d.PrepaidMinor == d.TotalMinor)) {
-		return fmt.Errorf("nilda: document %s totals %d and says %d of it was paid when it was issued (paid_at_issue %v)", d.Number, d.TotalMinor, d.PrepaidMinor, d.PaidAtIssue)
+	settles := d.Kind != InvoiceKindCorrection
+	if d.PrepaidMinor < min(0, d.TotalMinor) || d.PrepaidMinor > max(0, d.TotalMinor) || (!settles && d.PrepaidMinor != 0) ||
+		d.PaidAtIssue != (settles && d.PrepaidMinor == d.TotalMinor) {
+		return fmt.Errorf("nilda: document %s totals %d and says %d of it was settled when it was issued (paid_at_issue %v)", d.Number, d.TotalMinor, d.PrepaidMinor, d.PaidAtIssue)
 	}
 	if d.TotalMinor != d.NetMinor+d.TaxMinor {
 		return fmt.Errorf("nilda: document %s totals %d where its net and VAT come to %d", d.Number, d.TotalMinor, d.NetMinor+d.TaxMinor)

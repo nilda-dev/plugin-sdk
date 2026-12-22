@@ -65,7 +65,7 @@ func (s *ShopInvoices) Issue(d nilda.ShopInvoice, email string) (nilda.ShopInvoi
 		d.TaxMinor += d.Lines[i].TaxMinor
 	}
 	d.TotalMinor, d.TaxTotals = d.NetMinor+d.TaxMinor, nilda.SumInvoiceTax(d.Lines)
-	if d.Kind == nilda.InvoiceKindInvoice && d.PaidAtIssue {
+	if d.PaidAtIssue {
 		d.PrepaidMinor = d.TotalMinor
 	}
 	if err := d.Validate(); err != nil {
