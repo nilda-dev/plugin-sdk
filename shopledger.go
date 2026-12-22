@@ -73,8 +73,8 @@ type ShopLedgerFact struct {
 	FactID   string `json:"fact_id"`
 	Sequence int64  `json:"sequence"`
 	Kind     string `json:"kind"`
-	// MovedAt is when the shop learned that it happened: a processor's own booking can be days apart. Estimated: the shop
-	// rewrote the row before it kept such moments, and this is the nearest it still knows.
+	// MovedAt is when the shop learned that it happened, or found it (a card's last day that passed): a processor's own
+	// booking can be days apart. Estimated: the shop rewrote the row before it kept such moments, and this is the nearest it still knows.
 	MovedAt   time.Time `json:"moved_at"`
 	Estimated bool      `json:"moved_at_estimated,omitempty"`
 	// Day is MovedAt's day in the calendar the shop numbers its documents by (ShopInvoice.IssueDate). Use it as it is.
@@ -95,7 +95,7 @@ type ShopLedgerFact struct {
 	NoCreditNote     string `json:"no_credit_note,omitempty"`
 	// Gateway is who moved the money: a payment plugin's key, or gift_card, store_credit, or the way it was paid by hand. A
 	// refund's is its payment's. Instrument is what was paid with, where the shop knows it. GatewayReference is the
-	// processor's own id, or what the owner typed; of a dispute, the dispute's.
+	// processor's own id, a card's when a card paid, a dispute's of a dispute; "" for money recorded by hand.
 	Gateway          string `json:"gateway,omitempty"`
 	Instrument       string `json:"instrument,omitempty"`
 	GatewayReference string `json:"gateway_reference,omitempty"`
@@ -104,8 +104,8 @@ type ShopLedgerFact struct {
 	// CarriedBy, on a dispute_returned: the processor showed one withdrawal as two disputes, and that other dispute carries
 	// the money. NOTHING CAME BACK: this fact takes back the withdrawal that was told twice.
 	CarriedBy string `json:"carried_by,omitempty"`
-	// VoucherID is the card or credit a voucher fact is of, never its code; RefundID the refund that ended the order that
-	// bought it.
+	// VoucherID is the card or credit a voucher fact is of, never its code, or the order line when that sold several;
+	// RefundID the refund or chargeback that ended the order that bought it.
 	VoucherID string `json:"voucher_id,omitempty"`
 	RefundID  string `json:"refund_id,omitempty"`
 	// What the processor kept, and the payout the money came in. NIL OR EMPTY IS NOT KNOWN, never none: no processor tells
