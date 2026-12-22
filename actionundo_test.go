@@ -589,6 +589,7 @@ func TestInitRefusesARowButtonCoreWouldRefuse(t *testing.T) {
 		"a credential":       {Key: "act", Effect: EffectCredential},
 		"who may sign in":    {Key: "act", Effect: EffectSignIn},
 		"a secret on a card": {Key: "act", Effect: EffectSecretOnCard},
+		"a panel card":       {Key: "act", Effect: EffectPanelCard},
 	} {
 		s := &pluginServer{handler: &recordingHandler{}}
 		_, err := s.wire(InitResult{Abilities: undoActionAbilities(),

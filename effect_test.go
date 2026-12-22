@@ -232,13 +232,13 @@ func TestTheEffectRulesAreCores(t *testing.T) {
 		want := effectRule{
 			humanOnly: strings.Contains(m[2], "HumanOnly: true"), alwaysAsk: strings.Contains(m[2], "AlwaysAsk: true"),
 			onCard: strings.Contains(m[2], "OnCard: true"), asksInRun: strings.Contains(m[2], "AsksInRun: true"),
-			secretOnCard: strings.Contains(m[2], "SecretOnCard: true"), billed: strings.Contains(m[2], "Billed: true"),
+			secretOnCard: strings.Contains(m[2], "SecretOnCard: true"), panelOnly: strings.Contains(m[2], "PanelOnly: true"), billed: strings.Contains(m[2], "Billed: true"),
 			assistantOnly: strings.Contains(m[2], "AssistantOnly: true"),
 		}
 		// Every column of Core's Rule is one this guard reads: a new one fails here rather than read as false.
 		for _, col := range regexp.MustCompile(`(\w+): true`).FindAllStringSubmatch(m[2], -1) {
 			switch col[1] {
-			case "HumanOnly", "AlwaysAsk", "OnCard", "AsksInRun", "SecretOnCard", "Billed", "AssistantOnly":
+			case "HumanOnly", "AlwaysAsk", "OnCard", "AsksInRun", "SecretOnCard", "PanelOnly", "Billed", "AssistantOnly":
 			default:
 				t.Errorf("core's effectRules row %s sets %s, a column this guard does not read — teach effectRule it", m[1], col[1])
 			}
@@ -256,6 +256,7 @@ func TestTheEffectRulesAreCores(t *testing.T) {
 		"everywhere := func(x Rule) bool { return x.AlwaysAsk && !x.AssistantOnly }",
 		"neverInARun := everywhere(to) || to.HumanOnly",
 		`{r.HumanOnly, to.HumanOnly, "a person's own act"},`,
+		`{r.PanelOnly, to.PanelOnly || to.HumanOnly, "confirmed only in this site's admin panel"},`,
 		`{r.OnCard, to.OnCard || to.HumanOnly, "applied only by a person's tap on a card"},`,
 		`{r.AlwaysAsk, to.AlwaysAsk, "asks before every call"},`,
 		`{everywhere(r), neverInARun || !to.AlwaysAsk, "asks the person on their own screen too, and never runs in a build or an automation"},`,
@@ -455,8 +456,38 @@ func TestSecretOnCardIsNeverDeclaredAndOnCardIsKeptByAnInverse(t *testing.T) {
 	}
 }
 
+// Core's own cards for its admin panel (D-120 A) are words the SDK knows and no plugin declares: Core's validateEffect
+// refuses both at install (review of core #1105), so the SDK refuses them on an ability, a settings field and a form
+// field. An inverse of a panel card must be one too, or a person's own act (Core's Rule.Loses).
+func TestCoresPanelCardsAreNeverDeclared(t *testing.T) {
+	src := coreSource(t, "internal", "plugin", "schema_abilities.go")
+	if !strings.Contains(src, "case e == module.EffectPanelCard || e == module.EffectPanelSecretCard:") {
+		t.Error("core's validateEffect no longer refuses a declared panel card — re-read checkEffect")
+	}
+	for _, e := range []Effect{EffectPanelCard, EffectPanelSecretCard} {
+		if !e.Known() || !e.AlwaysAsks() {
+			t.Errorf("%q: known %v, asks %v", e, e.Known(), e.AlwaysAsks())
+		}
+		_, setting := json.Marshal(SettingField{Key: "act", Secret: true, Effect: e})
+		_, field := json.Marshal(FormField{Key: "act", Type: "text", Secret: true, Effect: e})
+		for where, err := range map[string]error{
+			"an ability": checkAbilityEffects([]Ability{{Name: "act", Effect: e}}), "a setting": setting, "a form field": field,
+		} {
+			if err == nil || !strings.Contains(err.Error(), `"act"`) || !strings.Contains(err.Error(), "Core's own card") {
+				t.Errorf("%s declaring %q: %v", where, e, err)
+			}
+		}
+	}
+	if l := ruleOf(EffectPanelCard).loses(ruleOf(EffectUnrecoverable)); strings.Join(l, ",") != "confirmed only in this site's admin panel" {
+		t.Errorf("panel_card -> unrecoverable loses %v", l)
+	}
+	if l := ruleOf(EffectPanelCard).loses(ruleOf(EffectDeletePermanent)); len(l) != 0 {
+		t.Errorf("panel_card -> delete_permanent (a person's act) loses %v", l)
+	}
+}
+
 // A row button's effect is held by a button's rules (Core's validateRowActionEffect, U5): one Core knows; not "none"
-// beside always_ask; not a value a person types (credential, sign_in, secret_on_card). RowAction.Validate says what Core
+// beside always_ask; not Core's own panel card; not a value a person types (credential, sign_in, secret_on_card). RowAction.Validate says what Core
 // refuses on a list or report page — the SDK on every page, since a button elsewhere is never pressed — and a RowAction
 // that breaks it does not marshal. Core's function is read so the two cannot drift.
 func TestARowButtonsEffectIsHeldToCoresButtonRules(t *testing.T) {
@@ -468,14 +499,15 @@ func TestARowButtonsEffectIsHeldToCoresButtonRules(t *testing.T) {
 		`case a.Effect == "":`,
 		`case !module.KnownEffect(e):`,
 		`case e == module.EffectNone && a.AlwaysAsk:`,
+		`case e == module.EffectPanelCard || e == module.EffectPanelSecretCard:`,
 		`case e == module.EffectCredential || e == module.EffectSignIn || e == module.EffectSecretOnCard:`,
 	} {
 		if !strings.Contains(fn, rule) {
 			t.Errorf("core's validateRowActionEffect no longer says %q — re-read RowAction.Validate against it", rule)
 		}
 	}
-	if n := strings.Count(fn, "case "); n != 4 {
-		t.Errorf("core's validateRowActionEffect has %d cases, RowAction.Validate mirrors 4 — re-read it", n)
+	if n := strings.Count(fn, "case "); n != 5 {
+		t.Errorf("core's validateRowActionEffect has %d cases, RowAction.Validate mirrors 5 — re-read it", n)
 	}
 
 	for why, a := range map[string]RowAction{
@@ -484,6 +516,8 @@ func TestARowButtonsEffectIsHeldToCoresButtonRules(t *testing.T) {
 		"a credential":       {Key: "a", Effect: EffectCredential},
 		"who may sign in":    {Key: "a", Effect: EffectSignIn},
 		"a secret on a card": {Key: "a", Effect: EffectSecretOnCard},
+		"a panel card":       {Key: "a", Effect: EffectPanelCard},
+		"a panel secret":     {Key: "a", Effect: EffectPanelSecretCard},
 	} {
 		if err := a.Validate(); err == nil || !strings.Contains(err.Error(), `"a"`) {
 			t.Errorf("%s: Validate = %v", why, err)

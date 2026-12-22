@@ -8,7 +8,16 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.94.0 — unreleased (an erasure's words name nobody's contact)
+## v0.94.0 — unreleased (an erasure's words name nobody's contact; Core's panel cards, known and never declared)
+
+### Added
+
+- **`EffectPanelCard` and `EffectPanelSecretCard`: Core's own cards for its admin panel, which a plugin may not declare**
+  (`effect.go`; PLUGIN_SDK.md's effect table). Core confirms some of its own acts only by a person's tap on a card in
+  the site's admin panel (its D-120 A), and refuses both words in a manifest at install. The SDK now knows them, so its
+  vocabulary and rule table are Core's again (`Effects()` lists them, a rule has Core's `PanelOnly`), and refuses them
+  where Core does: on an ability and a row button at `Init`, and when a `SettingField`, `FormField` or `RowAction`
+  marshals. Nothing a plugin could install changes: the SDK refused both words before, as ones Core does not know.
 
 ### Changed
 
