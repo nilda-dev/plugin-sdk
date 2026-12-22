@@ -348,7 +348,8 @@ func (a *API) TermContents(ctx context.Context, termIDs []string, q TermContentQ
 }
 
 // ContentTerms reads every term a content item carries, by taxonomy key — GET /content/{type}/{id}/terms,
-// `taxonomy.read`. A taxonomy the item has no term of is absent.
+// `taxonomy.read`. A taxonomy the item has no term of is absent. The key is the one Core STORES, a slug: a taxonomy your
+// manifest declares as "acme_shop_brand" is "acme-shop-brand" here.
 func (a *API) ContentTerms(ctx context.Context, contentType, id string) (map[string][]Term, error) {
 	var out struct {
 		Data map[string][]Term `json:"data"`
@@ -366,6 +367,7 @@ func (a *API) ContentTerms(ctx context.Context, contentType, id string) (map[str
 // other — `taxonomy.write`. Core's PUT /content/{type}/{id}/terms REPLACES the item's terms across EVERY taxonomy, so
 // sending one taxonomy's ids would take off the categories and tags a person gave the item in Core's editor; this
 // reads the item's terms first and sends the others back with yours. Empty termIDs takes the item out of that taxonomy.
+// taxonomy is the key as your manifest declares it or as Core stores it (ContentTerms).
 // Two writers of the same item at once can still cross (the read and the write are two calls).
 func (a *API) SetContentTerms(ctx context.Context, contentType, id, taxonomy string, termIDs []string) error {
 	current, err := a.ContentTerms(ctx, contentType, id)
@@ -383,6 +385,11 @@ func (a *API) SetContentTerms(ctx context.Context, contentType, id, taxonomy str
 	for _, t := range termIDs {
 		add(t)
 	}
+	if _, ok := current[taxonomy]; !ok {
+		// The answer is by the stored key. Left as declared, the item's old terms of this very taxonomy would be sent
+		// back as another's, and nothing could be taken off.
+		taxonomy = storedTaxonomyKey(taxonomy)
+	}
 	for key, terms := range current {
 		if key == taxonomy {
 			continue
@@ -392,6 +399,12 @@ func (a *API) SetContentTerms(ctx context.Context, contentType, id, taxonomy str
 		}
 	}
 	return a.JSON(ctx, http.MethodPut, contentPath(contentType, id)+"/terms", map[string]any{"term_ids": ids}, nil)
+}
+
+// storedTaxonomyKey is the key Core stores a declared taxonomy key under (Core's taxonomy.StoredKey, for the letters,
+// digits and underscores a manifest may use): each run of underscores a hyphen, none at the ends.
+func storedTaxonomyKey(key string) string {
+	return strings.Join(strings.FieldsFunc(key, func(r rune) bool { return r == '_' || r == '-' }), "-")
 }
 
 // ---- menus (menus.read / menus.write) --------------------------------------------------------------------------

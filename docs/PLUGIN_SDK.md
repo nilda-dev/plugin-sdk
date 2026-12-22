@@ -3974,6 +3974,11 @@ false, `Unchecked` above zero or a nil `ScannedAt` measured less than its zero s
 terms across EVERY taxonomy, so sending only your taxonomy's ids takes off the categories and tags a person gave the item
 in Core's editor. `SetContentTerms` reads the item's terms first and sends the other taxonomies' back with yours.
 
+**A taxonomy's key has two spellings.** Your manifest declares it with underscores (`acme_shop_brand`), and Core stores a
+slug of it (`acme-shop-brand`): each run of underscores a hyphen. Every answer — `ContentTerms`' map, `/taxonomies` — says
+the stored one. `SetContentTerms` takes either; a Core older than the release that carries "a taxonomy answers to its declared
+key" finds the terms (`TaxonomyTerms`, `CreateTerm`) by the stored one only, so send that while you support such a Core.
+
 **A menu's location** is one of `nilda.MenuLocationPrimary`, `MenuLocationFooter`, `MenuLocationMobile`,
 `MenuLocationSocial` (Core's list; another saves and is drawn nowhere). An entry's `Type` is `nilda.MenuItemURL`,
 `MenuItemContent`, `MenuItemTerm`, `MenuItemHome` or `MenuItemLabel`, and the field it names is required.

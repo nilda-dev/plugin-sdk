@@ -273,6 +273,24 @@ func TestTermsReadsAndWrites(t *testing.T) {
 	}
 }
 
+// Core answers an item's terms by the STORED key, a slug: a taxonomy named as the manifest declares it matched none of
+// them, so its own old terms went back with the new ones and nothing was ever taken off.
+func TestSetContentTermsTakesTheDeclaredKey(t *testing.T) {
+	api, calls := coreAPIStub(t, map[string]string{
+		"GET /content/product/c1/terms": `{"data":{"acme-shop-brand":[{"id":"b1"}],"tag":[{"id":"g1"}]}}`,
+		"PUT /content/product/c1/terms": `{"data":{"ok":true}}`,
+	})
+	for _, key := range []string{"acme_shop_brand", "acme-shop-brand"} {
+		*calls = nil
+		if err := api.SetContentTerms(context.Background(), "product", "c1", key, []string{"b2"}); err != nil {
+			t.Fatal(err)
+		}
+		if got := (*calls)[len(*calls)-1].Body["term_ids"]; !reflect.DeepEqual(got, []any{"b2", "g1"}) {
+			t.Errorf("%q sent %v, want the new brand and the tag: the old brand b1 is taken off", key, got)
+		}
+	}
+}
+
 func TestMenusReadsAndWrites(t *testing.T) {
 	ctx := context.Background()
 	api, calls := coreAPIStub(t, map[string]string{

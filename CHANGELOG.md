@@ -28,6 +28,11 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   download takes.
 - `nildatest.Site` serves a file as Core does: an `ETag`, one `Range` as 206, 416 with the length for one outside the file,
   and the whole file for an `If-Range` that names other bytes.
+- **`SetContentTerms` takes the taxonomy's key as your manifest declares it.** Core answers an item's terms by the key it
+  stores, a slug, so with the declared spelling nothing was ever taken off: the old terms were sent back as another
+  taxonomy's. PLUGIN_SDK.md says the two spellings of a key ("A taxonomy's key has two spellings").
+- `ShopOrder.Email` and ORDERS.md say who is given it: the shop answers the buyer's address only to a plugin that delivers a
+  line of that order, and "" to any other. The shop has done so since 2026-11; the text said every plugin got it.
 
 
 ## v0.94.0 — 2026-12-22 (whether a call stands on its own or is a step, `RunKind`; one rule for a form's value, `CheckFormValue`; an erasure's words name nobody's contact; Core's panel cards, known and never declared)
