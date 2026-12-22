@@ -1381,10 +1381,10 @@ in `CallOf(ctx).RunKind`, read with `nilda.RunKind(ctx)`:
 
 | `nilda.RunKind(ctx)` | What it says |
 |---|---|
-| `RunKindCall` (`call`) | the call stands on its own: a person's own press or save, or the assistant's or a connected app's call put through Core's gate now. For an ability whose effect always asks (`Effect.AlwaysAsks`), a person said yes to this call; an ordinary change may have run on the connected app's level, with no question |
-| `RunKindBuild` (`build`) | a step of a build, or Core's site build making a new site's content. Nobody was asked at this call |
+| `RunKindCall` (`call`) | the call stands on its own: a person's own press or save, or the assistant's or a connected app's call put through Core's gate now. For an ability whose effect always asks (`Effect.AlwaysAsks`), Core asked about this call and was answered yes (over `mcp` the connected app puts the question to the person, and Core takes its answer); an ordinary change may have run on the connected app's level, with no question |
+| `RunKindBuild` (`build`) | a step of a build, or Core's own code calling for a new site (its site build, its setup checklist). Nobody was asked at this call |
 | `RunKindAutomation` (`automation`) | a step of an automation rule, fired by an event. Nobody was asked at this call |
-| not told (`ok` is false) | an older Core, one of Core's own hooks, a service-desk call, Core's importer, or a batch of a bulk run the assistant carries on after the call that was asked. Read it as "not asked" |
+| not told (`ok` is false) | an older Core, one of Core's own hooks, a service-desk call, a visitor's call, Core's importer, a batch of a bulk run the assistant carries on after the call that was asked, or a save of its change across picked rows. Read it as "not asked" |
 
 `build` and `automation` do not say a person approved the run: a connected app's level can answer for an ordinary plan
 or rule. Do not write "approved by" from them. Like the caller kind, the run kind is set by Core's own code and never

@@ -723,8 +723,8 @@ type HookRequest struct {
 	// payload: "call" (a person's own press, or the assistant's or a connected AI app's call put through Core's gate now:
 	// an ability whose effect always asks was asked at this call), "build" (a step of a build) or "automation" (a step of
 	// an automation rule). Nobody was asked at a step, and it does not say a person approved the run. Empty is "not
-	// asked": a Core that does not say, Core's own hooks, a service-desk call, the importer's, and the batches of a bulk
-	// run the assistant carries on after the call that was asked.
+	// asked": a Core that does not say, Core's own hooks, a service-desk call, a visitor's, the importer's, the batches of
+	// a bulk run the assistant carries on after the call that was asked, and the saves of its change across picked rows.
 	RunKind       string `protobuf:"bytes,10,opt,name=run_kind,json=runKind,proto3" json:"run_kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

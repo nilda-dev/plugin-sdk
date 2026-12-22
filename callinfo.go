@@ -98,17 +98,18 @@ func knownCallerKind(kind string) bool {
 	return false
 }
 
-// The run kinds Core sends (CallInfo.RunKind, v0.94.0): whether Core's gate ran at this very call, where CallerKind says
-// through which door the call came.
+// The run kinds Core sends (CallInfo.RunKind, v0.94.0): whether the call stands on its own or is a step of a build or a
+// rule, where CallerKind says through which door it came. Core's gate runs at every one of them.
 const (
 	// RunKindCall is a call that stands on its own: a person's own press or save, or a call of the site's assistant or a
 	// connected AI app put through Core's gate now. It does not say a question was asked: Core asks by the effect, and a
 	// connected app's level answers for an ordinary change. For an ability whose effect always asks (Effect.AlwaysAsks),
-	// called by CallerKindAI or CallerKindMCP, it does — a person said yes to this call, with these arguments. A bulk
-	// action is asked once for all its rows, so its batches are calls of their own while the asked call works through
+	// called by CallerKindAI or CallerKindMCP, it does: Core asked about this call, with these arguments, and was answered
+	// yes. Over CallerKindMCP the connected app puts that question to the person, and Core takes its answer. A bulk action is asked once for all its rows, so its batches are calls of their own while the asked call works through
 	// them, and while the person carries the run on in the panel.
 	RunKindCall = "call"
-	// RunKindBuild is a step of a build, or a call of Core's site build making a new site's content. Nobody was asked at
+	// RunKindBuild is a step of a build, or a call Core's own code makes for a new site: its site build making the
+	// content, its setup checklist reading what is there. Nobody was asked at
 	// this call. It does not say a person approved the plan: a plan none of whose steps asks starts with no question, and
 	// a connected app's level can answer for the others — never for a step whose effect asks the assistant every time
 	// (EffectCatalogue), which starts on a person's yes alone.
@@ -119,8 +120,9 @@ const (
 )
 
 // RunKind returns whether the call ctx belongs to stands on its own or is a step of a build or an automation, and
-// false when Core did not say: an older Core, one of Core's own hooks, a service-desk call, Core's importer, the batches
-// of a bulk run the assistant carries on after the call that was asked, or outside a call. A door that must know the
+// false when Core did not say: an older Core, one of Core's own hooks, a service-desk call, a visitor's call, Core's
+// importer, the batches of a bulk run the assistant carries on after the call that was asked, a save the assistant's
+// change across picked rows makes, or outside a call. A door that must know the
 // person was asked at this very call fails closed on false:
 //
 //	// Inside an ability whose effect always asks, called by nilda.CallerKindAI or nilda.CallerKindMCP.
