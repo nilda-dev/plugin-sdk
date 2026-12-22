@@ -564,7 +564,7 @@ var shopInvoicesV1 = contractDef{
 			ShopInvoicesTotalsRequest{}, ShopInvoicesTotalsAnswer{}},
 		{ContractMethod{Name: ShopInvoicesIssued, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
 			Idempotent: true, Agent: "none", AgentReason: shopInvoicesAgentReason,
-			Description: "EXPERIMENTAL. The documents issued after a sequence, in the order they were committed, at most 50 a page; more says another page follows. How a subscriber of the document events catches up."},
+			Description: "EXPERIMENTAL. The documents issued after a sequence, in the order they were committed, at most 50 a page; more says another page follows. The buyers' emails, which no document prints, are answered only when with_contact asks for them. How a subscriber of the document events catches up."},
 			ShopIssuedRequest{}, ShopIssuedAnswer{}},
 		{ContractMethod{Name: ShopInvoiceStatusSet, AnsweredBy: "provider", RetryClass: "answer", Fallback: "block",
 			Idempotent: true, Agent: "none",

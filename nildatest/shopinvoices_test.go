@@ -86,6 +86,18 @@ func TestTheFakeShopIssuesDocuments(t *testing.T) {
 	if len(issued.Invoices) != 1 || issued.Invoices[0].Number != "INV-2" || !issued.More {
 		t.Fatalf("issued %+v", issued)
 	}
+	for _, asked := range []bool{false, true} {
+		issued = nilda.ShopIssuedAnswer{}
+		ask(nilda.ShopInvoicesIssued, nilda.ShopIssuedRequest{WithContact: asked}, &issued, nilda.ServiceCallOptions{})
+		if len(issued.Invoices) != 3 {
+			t.Fatalf("issued %+v", issued)
+		}
+		for _, d := range issued.Invoices {
+			if (d.Buyer.Email != "") != asked {
+				t.Fatalf("asked for the contact %t, %s answers %q", asked, d.Number, d.Buyer.Email)
+			}
+		}
+	}
 	h := &invoicesHeard{}
 	if err := shop.Deliver(ctx, h, page.Invoices[0]); err != nil || len(h.got) != 1 || h.got[0].Type != nilda.EventCreditNoteIssued || h.got[0].TotalMinor != -1190 {
 		t.Fatalf("delivery %+v %v", h.got, err)

@@ -3407,6 +3407,7 @@ field ShopIssuedAnswer.Invoices []ShopInvoice json:invoices
 field ShopIssuedAnswer.More bool json:more
 field ShopIssuedRequest.AfterSequence int64 json:after_sequence
 field ShopIssuedRequest.Limit int json:limit
+field ShopIssuedRequest.WithContact bool json:with_contact
 field ShopLedgerFact.AmountMinor int64 json:amount_minor
 field ShopLedgerFact.CarriedBy string json:carried_by
 field ShopLedgerFact.CorrectionNumber string json:correction_number

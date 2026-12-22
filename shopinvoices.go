@@ -174,7 +174,8 @@ type ShopInvoiceBuyer struct {
 	TaxExemptReference string `json:"tax_exempt_reference,omitempty"`
 	// CustomerUserID is Core's account id, "" for a guest: a stable key for one customer's account in the books.
 	CustomerUserID string `json:"customer_user_id,omitempty"`
-	// Email is the order's address, which no document prints: answered by invoice.get alone, and only WithContact.
+	// Email is the order's address, which no document prints: answered by invoice.get and issued.read alone, and only
+	// WithContact; "" once the order or the document has forgotten its buyer.
 	Email string `json:"email,omitempty"`
 }
 
@@ -765,6 +766,9 @@ func SumShopInvoices(docs []ShopInvoice) []ShopInvoicesTotal {
 type ShopIssuedRequest struct {
 	AfterSequence int64 `json:"after_sequence"`
 	Limit         int   `json:"limit,omitempty"`
+	// WithContact asks for each buyer's email too (Buyer.Email), as invoice.get's does. Ask only when it is needed: to reach
+	// them, or to find one person's documents among those you hold.
+	WithContact bool `json:"with_contact,omitempty"`
 }
 
 // Validate refuses a request outside the bounds.
@@ -789,8 +793,11 @@ func (a ShopIssuedAnswer) ValidateFor(r ShopIssuedRequest) error {
 	}
 	last := r.AfterSequence
 	for _, d := range a.Invoices {
-		if d.Sequence <= last || d.Buyer.Email != "" {
-			return errors.New("nilda: issued.read answered documents out of order, or a buyer's email")
+		if d.Sequence <= last {
+			return errors.New("nilda: issued.read answered documents out of order")
+		}
+		if d.Buyer.Email != "" && !r.WithContact {
+			return errors.New("nilda: issued.read answers the buyers' emails only when they are asked for")
 		}
 		last = d.Sequence
 		if err := d.Validate(); err != nil {

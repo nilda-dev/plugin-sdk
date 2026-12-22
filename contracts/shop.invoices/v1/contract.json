@@ -1369,7 +1369,7 @@
     {
       "name": "issued.read",
       "answered_by": "provider",
-      "description": "EXPERIMENTAL. The documents issued after a sequence, in the order they were committed, at most 50 a page; more says another page follows. How a subscriber of the document events catches up.",
+      "description": "EXPERIMENTAL. The documents issued after a sequence, in the order they were committed, at most 50 a page; more says another page follows. The buyers' emails, which no document prints, are answered only when with_contact asks for them. How a subscriber of the document events catches up.",
       "retry_class": "failure",
       "fallback": "block",
       "idempotent": true,
@@ -1383,6 +1383,9 @@
           },
           "limit": {
             "type": "integer"
+          },
+          "with_contact": {
+            "type": "boolean"
           }
         },
         "required": [

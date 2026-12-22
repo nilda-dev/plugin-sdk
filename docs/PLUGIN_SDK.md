@@ -4233,8 +4233,8 @@ itself:
   `Services.ShopInvoices` until `Next` is empty.
 - `invoices.totals`: `ShopInvoicesTotalsRequest` → `ShopInvoicesTotalsAnswer`, what the documents of a period add up to, a
   `ShopInvoicesTotal` per kind and currency. Ask with `Services.ShopInvoicesTotals`; `SumShopInvoices` adds up what you read.
-- `issued.read`: `ShopIssuedRequest` → `ShopIssuedAnswer`, the documents after a sequence. Ask with
-  `Services.ShopInvoicesIssued`.
+- `issued.read`: `ShopIssuedRequest` → `ShopIssuedAnswer`, the documents after a sequence, with the buyers'
+  emails only `WithContact`. Ask with `Services.ShopInvoicesIssued`.
 - `einvoice_status.set`: `EInvoiceStatusRequest` → `EInvoiceStatusAnswer`, where the electronic copy stands (`EInvoiceStatus`,
   one of `EInvoiceStates()`; what may follow what is `EInvoiceMayFollow`). Tell it with `Services.SetEInvoiceStatus`, always
   `pending` before sending.

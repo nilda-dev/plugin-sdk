@@ -87,7 +87,9 @@ does not know. Their catch-up is `issued.read`.
   row per kind and currency. The shop adds them up apart from the reads: compare `SumShopInvoices` of what you exported with it,
   and an export that is short shows. It names nobody.
 - `issued.read` `{"after_sequence"}`: every document after it, in the order they were committed, the ones issued before your
-  plugin was installed too. Keep the last `sequence` you handled.
+  plugin was installed too. Keep the last `sequence` you handled. `with_contact: true` adds each buyer's email, as
+  `invoice.get` does: how a privacy request finds one person among the documents you hold, in one pass instead of a call per
+  document. `""` for an order that was anonymised or a document that forgot its buyer.
 
 The answers are personal data. A plugin that keeps any of it declares it in `processing`, and keeps it no longer than
 `keep_until`. After the shop's records period the buyer is only a country.

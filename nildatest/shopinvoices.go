@@ -35,7 +35,8 @@ func NewShopInvoices() *ShopInvoices {
 
 // Issue keeps one document: its sequence, its totals and its tax_totals are worked out from its lines, prepaid_minor
 // from paid_at_issue where that says all of it, its days from
-// IssuedAt when they are empty. email is the order's address, which only invoice.get answers. A document the contract
+// IssuedAt when they are empty. email is the order's address, which only a read asked WithContact answers ("" for one that
+// was anonymised). A document the contract
 // refuses is refused here, as the shop's own check would.
 func (s *ShopInvoices) Issue(d nilda.ShopInvoice, email string) (nilda.ShopInvoice, error) {
 	s.mu.Lock()
@@ -106,7 +107,7 @@ func (s *ShopInvoices) seen(d nilda.ShopInvoice, contact bool) nilda.ShopInvoice
 }
 
 // page answers docs up to limit and PageBytes, and whether more are left.
-func (s *ShopInvoices) page(docs []nilda.ShopInvoice, limit int) ([]nilda.ShopInvoice, bool) {
+func (s *ShopInvoices) page(docs []nilda.ShopInvoice, limit int, contact bool) ([]nilda.ShopInvoice, bool) {
 	if limit == 0 {
 		limit = nilda.DefaultShopInvoicesPage
 	}
@@ -117,7 +118,7 @@ func (s *ShopInvoices) page(docs []nilda.ShopInvoice, limit int) ([]nilda.ShopIn
 		if len(out) == limit || (len(out) > 0 && s.PageBytes > 0 && size > s.PageBytes) {
 			return out, true
 		}
-		out = append(out, s.seen(d, false))
+		out = append(out, s.seen(d, contact))
 	}
 	return out, false
 }
@@ -147,7 +148,7 @@ func (s *ShopInvoices) ShopInvoices(_ context.Context, req nilda.ShopInvoicesReq
 			docs = append(docs, d)
 		}
 	}
-	page, more := s.page(docs, req.Limit)
+	page, more := s.page(docs, req.Limit, false)
 	a := nilda.ShopInvoicesAnswer{Invoices: page}
 	if more {
 		a.Next = strconv.FormatInt(page[len(page)-1].Sequence, 10)
@@ -178,7 +179,7 @@ func (s *ShopInvoices) ShopInvoicesIssued(_ context.Context, req nilda.ShopIssue
 			docs = append(docs, d)
 		}
 	}
-	page, more := s.page(docs, req.Limit)
+	page, more := s.page(docs, req.Limit, req.WithContact)
 	return nilda.ShopIssuedAnswer{Invoices: page, More: more}, nil
 }
 

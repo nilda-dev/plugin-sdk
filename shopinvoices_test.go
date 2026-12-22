@@ -169,6 +169,16 @@ func TestAPageIsWhatWasAskedFor(t *testing.T) {
 	if (ShopInvoiceAnswer{Found: true, Invoice: &mail}).ValidateFor(ShopInvoiceRequest{InvoiceID: "i1"}) == nil {
 		t.Error("invoice.get answered an email nobody asked for")
 	}
+	issuedMail := ShopIssuedAnswer{Invoices: []ShopInvoice{mail}}
+	if issuedMail.ValidateFor(ShopIssuedRequest{}) == nil {
+		t.Error("issued.read answered an email nobody asked for")
+	}
+	if err := issuedMail.ValidateFor(ShopIssuedRequest{WithContact: true}); err != nil {
+		t.Errorf("issued.read may not answer the email it was asked for: %v", err)
+	}
+	if err := (ShopIssuedAnswer{Invoices: []ShopInvoice{d}}).ValidateFor(ShopIssuedRequest{WithContact: true}); err != nil {
+		t.Errorf("a forgotten buyer has no email to answer: %v", err)
+	}
 	if (ShopIssuedAnswer{Invoices: []ShopInvoice{d}}).ValidateFor(ShopIssuedRequest{AfterSequence: 3}) == nil {
 		t.Error("issued.read answered a document at its own sequence")
 	}
