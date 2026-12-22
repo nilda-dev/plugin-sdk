@@ -511,11 +511,15 @@ type SubscriptionQuoteRequest struct {
 	AgreementID string                    `json:"agreement_id"`
 	Cycle       int                       `json:"cycle"`
 	Lines       []SubscriptionRenewalLine `json:"lines,omitempty"`
+	// PeriodStart is when the period the cycle pays for starts, as SubscriptionRenewalRequest.PeriodStart will say when it is
+	// placed (v0.95.0). A price can change from a day, and only the plugin knows a cycle's day once a pause or a skip moved
+	// it; absent, the shop counts it from the agreement's rhythm.
+	PeriodStart *time.Time `json:"period_start,omitempty"`
 }
 
 // Validate refuses a request no shop could price.
 func (r SubscriptionQuoteRequest) Validate() error {
-	return SubscriptionRenewalRequest{AgreementID: r.AgreementID, Cycle: r.Cycle, Lines: r.Lines}.Validate()
+	return SubscriptionRenewalRequest{AgreementID: r.AgreementID, Cycle: r.Cycle, Lines: r.Lines, PeriodStart: r.PeriodStart}.Validate()
 }
 
 // SubscriptionQuoteAnswer is the cycle's price as renewal.place would charge it now, or why it could not be placed.

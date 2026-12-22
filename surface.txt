@@ -3279,6 +3279,7 @@ field SubscriptionQuoteAnswer.TaxMinor int64 json:tax_minor
 field SubscriptionQuoteRequest.AgreementID string json:agreement_id
 field SubscriptionQuoteRequest.Cycle int json:cycle
 field SubscriptionQuoteRequest.Lines []SubscriptionRenewalLine json:lines
+field SubscriptionQuoteRequest.PeriodStart *time.Time json:period_start
 field SubscriptionRenewalAnswer.Currency string json:currency
 field SubscriptionRenewalAnswer.FailCode string json:fail_code
 field SubscriptionRenewalAnswer.OrderID string json:order_id

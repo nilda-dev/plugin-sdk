@@ -35,6 +35,7 @@ mandate's limit (`over_mandate`). One order per (agreement, cycle), held by a un
 for a cycle whose order is unpaid, the same order is charged again (a dunning retry); once it is paid, `cycle_paid`.
 Cycles may be skipped, never gone back to (`cycle_out_of_order`), and not placed more than a day before they are due
 (`too_early`). `renewal.quote` answers what a cycle would cost if it were placed now (the reminder before a charge), placing nothing.
+Send the `period_start` you will place it with (v0.95.0): a price can change from a day, and a pause or a skip moves a cycle's day where the shop cannot see it.
 `renewal.undo` cancels an unpaid cycle's order — refused `charging` while its charge is with the processor, undecided; a paid one is refunded only by the owner, through the shop's
 `refund_lines`. Events: `ecommerce.renewal.placed`, `.paid`, `.failed` (with `fail_code`), `.undone`.
 
