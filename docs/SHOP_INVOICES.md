@@ -1,0 +1,100 @@
+# The shop's issued documents — for a plugin that sends or books them (`shop.invoices/v1`)
+
+Status: EXPERIMENTAL (`WRITE_COMMANDS.md` §5). The second half of the shop's door D1. Go: `shopinvoices.go`; test kit:
+`nildatest.ShopInvoices`.
+
+## 1. What it is for
+
+A shop issues an invoice, credits it and corrects it, each once, each never changed. A plugin that sends electronic
+invoices (EN 16931) and one that books them (DATEV, BMD, Xero) need the same thing: the document's figures as data, with
+the VAT category of each line decided once, by the shop. A plugin RENDERS or BOOKS these figures. It never works one out
+again.
+
+## 2. The three documents, and how their amounts add up
+
+| `kind` | what it is | its amounts |
+|---|---|---|
+| `invoice` | the order's one invoice | positive |
+| `credit_note` | money given back; `amends` names the invoice, `refund_id` the refund | NEGATIVE |
+| `correction` | the invoice after the order was edited; `amends` names the invoice, `basis_number` an earlier correction it starts from | the DIFFERENCE, up or down; `corrected` is the invoice as it now stands, each line also says `was_` and `now_` |
+
+The sum of an order's documents is what the order was charged in the end.
+
+A line's `net_minor`, `tax_minor` and `gross_minor` are exact. `unit_net_minor` is rounded: never multiply it to get the
+net. Discounts are already inside each line. A credit note's line has `quantity` 0 when it credits money and no whole unit.
+
+## 3. What each line is
+
+`kind`: `goods`, `shipping`, `fee`, `gift_card` (a voucher sold: money owed until it is spent, never turnover), `tip`.
+`service` tells a download from posted goods; delivery and fees follow what the order held.
+
+`tax_category` is EN 16931's code (UNTDID 5305); `tax_reason` says why, and is what a bookkeeper's tax key is chosen by:
+
+| `tax_reason` | category | when |
+|---|---|---|
+| `charged` | S | the shop's own member state's VAT |
+| `charged_destination` | S | the buyer's member state's VAT (`taxed_in`), the One-Stop Shop's |
+| `zero_rate` | Z | nothing is charged and no other reason applies |
+| `buyer_exempt` | E | the owner made this buyer exempt (`buyer.tax_exempt_reason`) |
+| `seller_exempt` | E | the seller has no VAT number and says why in `exemption_note` |
+| `intra_community` | K | goods to a business in another member state |
+| `reverse_charge` | AE | a service to a business in another member state |
+| `export` | G | goods that left the EU |
+| `service_outside_eu` | O | a service to a customer outside the EU |
+| `multi_purpose_card` | O | a gift card sold (Directive (EU) 2016/1065) |
+
+`reverse_charge` and `intra_community` are never domestic: the shop gives neither to a buyer whose VAT number is of the
+seller's own country. One document may hold both, a download beside posted goods, so choose the account by line or by
+`tax_totals` row, never by `reverse_charged`.
+
+`tax_totals` is the lines summed per category, reason and rate (`SumInvoiceTax`).
+
+`issue_date` is a day in the one calendar the shop numbers its documents by, Central European time, whatever the site's own
+time zone: the year in the number, the day on the PDF and this field always agree. Use it as it is; never work it out from
+`issued_at`.
+
+`payments` is the ORDER's money as the ledger has it when you ask, not part of the document: an order paid with a gift card
+and a card has two rows, and a later refund appears there too.
+
+## 4. The events
+
+`ecommerce.invoice.issued`, `ecommerce.credit_note.issued` and `ecommerce.invoice.corrected`, each once, after the document
+is committed. The data is a `ShopInvoiceEvent`; decode it with `DecodeShopInvoiceEvent`. It carries no name, address, VAT
+number or routing: `buyer_business` lets you skip a consumer's document without reading it. Drop a repeat by `event_id`.
+
+They are NOT part of `shop.events/v1`'s `events.read`: a plugin built on an earlier SDK refuses a page holding an event it
+does not know. Their catch-up is `issued.read`.
+
+## 5. The reads
+
+- `invoice.get` `{"invoice_id"}` or `{"number"}`. `with_contact: true` adds the buyer's email, which no document prints: ask
+  only when you must reach them.
+- `invoices.list` `{"issued_from", "issued_to"}`, days in the shop's own calendar, both included; `kinds`, `only_business`,
+  `limit` at most 50. Go on with `after` = `next` until `next` is empty: A PAGE MAY BE SHORTER THAN ITS LIMIT. A range that
+  ends today can still grow.
+- `issued.read` `{"after_sequence"}`: every document after it, in the order they were committed, the ones issued before your
+  plugin was installed too. Keep the last `sequence` you handled.
+
+The answers are personal data. A plugin that keeps any of it declares it in `processing`, and keeps it no longer than
+`keep_until`. After the shop's records period the buyer is only a country.
+
+## 6. Where the electronic copy stands: `einvoice_status.set`
+
+A write command (`WRITE_COMMANDS.md`), append-only and final: the status of a legal document is evidence. It never changes
+the document.
+
+**Write `pending` BEFORE you send, and send only when the answer is not refused.** A document that is pending, sent,
+delivered or accepted refuses another `pending` (`not_next`), and one another plugin holds refuses with `other_plugin`, so
+one document leaves once, whoever sends it. `EInvoiceMayFollow` is the rule:
+
+| after | may come |
+|---|---|
+| nothing | `pending`, `exported`, `failed` |
+| `pending` | `sent`, `delivered`, `accepted`, `rejected`, `failed`, `cancelled` |
+| `sent` | `delivered`, `accepted`, `rejected`, `failed` |
+| `delivered` | `accepted`, `rejected` |
+| `accepted` | nothing |
+| `rejected`, `failed`, `cancelled`, `exported` | `pending`, `exported` |
+
+`rejected` and `failed` say why in `reason`, one plain line the owner reads: put no person's data in it. The shop emits
+`ecommerce.invoice.einvoice_status` for each.

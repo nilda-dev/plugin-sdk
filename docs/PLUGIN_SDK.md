@@ -4220,6 +4220,29 @@ currency, its `ShopEventLine`s and the visitor's `ConsentSnapshot` copied when t
 - Test against `nildatest.ShopEvents` (`NewShopEvents`): it records events as the shop would, delivers them to your
   `HandleEvent`, and answers the read.
 
+### The shop's issued documents (`shop.invoices/v1`, experimental)
+
+`docs/SHOP_INVOICES.md` is the whole of it (`shopinvoices.go`). For a plugin that sends the shop's invoices electronically
+or books them. The shop emits one event per issued document (`ShopInvoiceEventTypes()`, one per kind: `ShopInvoiceEventOf`),
+each a `ShopInvoiceEvent` with nobody's name in it: decode it with `DecodeShopInvoiceEvent` (the shop builds it with
+`ShopInvoiceEventFor`). The shop implements `ShopInvoicesProvider`; `ShopInvoicesMethods` answers, and `Serve` finds it by
+itself:
+
+- `invoice.get`: `ShopInvoiceRequest` → `ShopInvoiceAnswer`, one `ShopInvoice`. Ask with `Services.ShopInvoice`.
+- `invoices.list`: `ShopInvoicesRequest` → `ShopInvoicesAnswer`, the documents issued between two days. Ask with
+  `Services.ShopInvoices` until `Next` is empty.
+- `issued.read`: `ShopIssuedRequest` → `ShopIssuedAnswer`, the documents after a sequence. Ask with
+  `Services.ShopInvoicesIssued`.
+- `einvoice_status.set`: `EInvoiceStatusRequest` → `EInvoiceStatusAnswer`, where the electronic copy stands (`EInvoiceStatus`,
+  one of `EInvoiceStates()`; what may follow what is `EInvoiceMayFollow`). Tell it with `Services.SetEInvoiceStatus`, always
+  `pending` before sending.
+
+A `ShopInvoice` has a `ShopInvoiceSeller` (with a `ShopInvoicePayTo` while it is unpaid), a `ShopInvoiceBuyer`, each with a
+`ShopInvoiceAddress`, its `ShopInvoiceLine`s, a `ShopInvoiceTax` per category, reason and rate (`SumInvoiceTax`; a reason's
+category is `TaxCategoryOf`), a `ShopInvoiceNationalVAT` when its currency is not the seller's own, the `ShopInvoiceAmends` it
+is about, a `ShopInvoiceCorrected` on a correction, and the order's `ShopInvoicePayment`s. Test against
+`nildatest.ShopInvoices` (`NewShopInvoices`).
+
 ### The shop's marketing consent (`shop.marketing/v1`, experimental)
 
 `docs/SHOP_MARKETING.md` is the whole of it (`shopmarketing.go`). The shop implements `MarketingProvider`;

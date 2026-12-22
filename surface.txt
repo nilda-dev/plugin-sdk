@@ -222,6 +222,7 @@ const ContractShopDeliverables
 const ContractShopEvents
 const ContractShopFulfilment
 const ContractShopImport
+const ContractShopInvoices
 const ContractShopMarketing
 const ContractShopOptions
 const ContractShopOrders
@@ -239,6 +240,7 @@ const DefaultMaxRequestBody
 const DefaultMediaIdleTimeout
 const DefaultServicePoints
 const DefaultShopEventsRead
+const DefaultShopInvoicesPage
 const DefaultSuppressionsRead
 const DeliverableKey
 const DeliverableLink
@@ -255,6 +257,18 @@ const DisputeLost
 const DisputeNeedsResponse
 const DisputeUnderReview
 const DisputeWon
+const EInvoiceAccepted
+const EInvoiceCancelled
+const EInvoiceDelivered
+const EInvoiceExported
+const EInvoiceFailed
+const EInvoiceNoDocument
+const EInvoiceNotNext
+const EInvoiceOtherPlugin
+const EInvoicePending
+const EInvoiceRejected
+const EInvoiceSent
+const EInvoiceStatusRecord
 const EffectBulk
 const EffectCatalogue
 const EffectCredential
@@ -299,6 +313,8 @@ const EventContentRestored
 const EventContentTrashed
 const EventContentUnpublished
 const EventContentUpdated
+const EventCreditNoteIssued
+const EventEInvoiceStatus
 const EventEmailSuppressed
 const EventFormSubmitted
 const EventFormSubscribe
@@ -310,6 +326,8 @@ const EventFulfilmentProductPut
 const EventFulfilmentProductRemoved
 const EventFulfilmentReported
 const EventFulfilmentRequested
+const EventInvoiceCorrected
+const EventInvoiceIssued
 const EventMarketingConsentChanged
 const EventProductOptionsSet
 const EventProductOptionsUndone
@@ -470,6 +488,16 @@ const IntervalDay
 const IntervalMonth
 const IntervalWeek
 const IntervalYear
+const InvoiceKindCorrection
+const InvoiceKindCreditNote
+const InvoiceKindInvoice
+const InvoiceLineFee
+const InvoiceLineGiftCard
+const InvoiceLineGoods
+const InvoiceLineShipping
+const InvoiceLineTip
+const InvoicePaymentIn
+const InvoicePaymentRefund
 const LabelPending
 const LabelPurchased
 const LabelRejected
@@ -556,6 +584,7 @@ const MaxCommerceSearchHits
 const MaxCommerceSearchSuggestions
 const MaxCommerceSearchText
 const MaxDisputesPerSession
+const MaxEInvoiceReason
 const MaxExtraFormFields
 const MaxFulfilmentAxes
 const MaxFulfilmentHandovers
@@ -710,6 +739,7 @@ const MaxShopImportRecords
 const MaxShopImportRefs
 const MaxShopImportText
 const MaxShopImportUnmapped
+const MaxShopInvoicesPage
 const MaxSubscriptionCycles
 const MaxSubscriptionLines
 const MaxSubscriptionSKUs
@@ -989,6 +1019,10 @@ const ShopImportUpdated
 const ShopImportVariant
 const ShopImportWix
 const ShopImportWooCommerce
+const ShopInvoiceGet
+const ShopInvoiceStatusSet
+const ShopInvoicesIssued
+const ShopInvoicesList
 const ShopTipOfferedBy
 const SiteFieldChoice
 const SiteFieldFile
@@ -1072,6 +1106,23 @@ const SuppressionComplaint
 const SuppressionHardBounce
 const SuppressionLiftLimitCode
 const SuppressionUnsubscribe
+const TaxCategoryExempt
+const TaxCategoryExport
+const TaxCategoryIntraCommunity
+const TaxCategoryOutsideScope
+const TaxCategoryReverseCharge
+const TaxCategoryStandard
+const TaxCategoryZero
+const TaxReasonBuyerExempt
+const TaxReasonCharged
+const TaxReasonChargedDestination
+const TaxReasonExport
+const TaxReasonIntraCommunity
+const TaxReasonMultiPurposeCard
+const TaxReasonReverseCharge
+const TaxReasonSellerExempt
+const TaxReasonServiceOutsideEU
+const TaxReasonZeroRate
 const TaxRowImportRegime
 const TaxRowNotice
 const TaxRowRate
@@ -1723,6 +1774,18 @@ field DocumentsRequest.ProviderRef string json:provider_ref
 field DocumentsResult.Documents []DocumentRef json:documents
 field DocumentsResult.FailureCode string json:failure_code
 field DocumentsResult.FailureMessage string json:failure_message
+field EInvoiceStatus.At time.Time json:at
+field EInvoiceStatus.DocumentSHA256 string json:document_sha256
+field EInvoiceStatus.Format string json:format
+field EInvoiceStatus.MessageID string json:message_id
+field EInvoiceStatus.Network string json:network
+field EInvoiceStatus.NetworkID string json:network_id
+field EInvoiceStatus.Reason string json:reason
+field EInvoiceStatus.State string json:state
+field EInvoiceStatus.WrittenBy string json:written_by
+field EInvoiceStatusAnswer.Latest *EInvoiceStatus json:latest
+field EInvoiceStatusAnswer.Refused string json:refused
+field EInvoiceStatusRequest.InvoiceID string json:invoice_id
 field EUVATRate.Category string json:category
 field EUVATRate.CategoryLabel string json:category_label
 field EUVATRate.Country string json:country
@@ -3169,6 +3232,149 @@ field ShopImportVariantData.GTIN string json:gtin
 field ShopImportVariantData.ImageMediaID string json:image_media_id
 field ShopImportVariantData.Position int json:position
 field ShopImportVariantData.SKU string json:sku
+field ShopInvoice.Amends *ShopInvoiceAmends json:amends
+field ShopInvoice.BasisNumber string json:basis_number
+field ShopInvoice.Buyer ShopInvoiceBuyer json:buyer
+field ShopInvoice.Corrected *ShopInvoiceCorrected json:corrected
+field ShopInvoice.Currency string json:currency
+field ShopInvoice.DueDate string json:due_date
+field ShopInvoice.EInvoice *EInvoiceStatus json:einvoice
+field ShopInvoice.ExemptionNote string json:exemption_note
+field ShopInvoice.InvoiceID string json:invoice_id
+field ShopInvoice.IssueDate string json:issue_date
+field ShopInvoice.IssuedAt time.Time json:issued_at
+field ShopInvoice.KeepUntil string json:keep_until
+field ShopInvoice.Kind string json:kind
+field ShopInvoice.Lines []ShopInvoiceLine json:lines
+field ShopInvoice.NetMinor int64 json:net_minor
+field ShopInvoice.Number string json:number
+field ShopInvoice.OrderID string json:order_id
+field ShopInvoice.OrderRef string json:order_ref
+field ShopInvoice.PaidAtIssue bool json:paid_at_issue
+field ShopInvoice.PaymentMethod string json:payment_method
+field ShopInvoice.Payments []ShopInvoicePayment json:payments
+field ShopInvoice.PricesIncludeTax bool json:prices_include_tax
+field ShopInvoice.RefundID string json:refund_id
+field ShopInvoice.ReverseCharged bool json:reverse_charged
+field ShopInvoice.Seller ShopInvoiceSeller json:seller
+field ShopInvoice.Sequence int64 json:sequence
+field ShopInvoice.SupplyDate string json:supply_date
+field ShopInvoice.TaxMinor int64 json:tax_minor
+field ShopInvoice.TaxTotals []ShopInvoiceTax json:tax_totals
+field ShopInvoice.TaxedIn string json:taxed_in
+field ShopInvoice.TotalMinor int64 json:total_minor
+field ShopInvoice.VATNational *ShopInvoiceNationalVAT json:vat_national
+field ShopInvoiceAddress.City string json:city
+field ShopInvoiceAddress.Country string json:country
+field ShopInvoiceAddress.Line1 string json:line1
+field ShopInvoiceAddress.Line2 string json:line2
+field ShopInvoiceAddress.Postcode string json:postcode
+field ShopInvoiceAddress.State string json:state
+field ShopInvoiceAmends.InvoiceID string json:invoice_id
+field ShopInvoiceAmends.IssueDate string json:issue_date
+field ShopInvoiceAmends.Number string json:number
+field ShopInvoiceAnswer.Found bool json:found
+field ShopInvoiceAnswer.Invoice *ShopInvoice json:invoice
+field ShopInvoiceBuyer.Address ShopInvoiceAddress json:address
+field ShopInvoiceBuyer.Business bool json:business
+field ShopInvoiceBuyer.BuyerReference string json:buyer_reference
+field ShopInvoiceBuyer.Company string json:company
+field ShopInvoiceBuyer.CustomerUserID string json:customer_user_id
+field ShopInvoiceBuyer.DeliveryCountry string json:delivery_country
+field ShopInvoiceBuyer.Email string json:email
+field ShopInvoiceBuyer.Name string json:name
+field ShopInvoiceBuyer.PeppolID string json:peppol_id
+field ShopInvoiceBuyer.TaxExemptReason string json:tax_exempt_reason
+field ShopInvoiceBuyer.TaxExemptReference string json:tax_exempt_reference
+field ShopInvoiceBuyer.VATID string json:vat_id
+field ShopInvoiceBuyer.VATIDUnconfirmed string json:vat_id_unconfirmed
+field ShopInvoiceCorrected.Lines []ShopInvoiceLine json:lines
+field ShopInvoiceCorrected.NetMinor int64 json:net_minor
+field ShopInvoiceCorrected.TaxMinor int64 json:tax_minor
+field ShopInvoiceCorrected.TotalMinor int64 json:total_minor
+field ShopInvoiceEvent.AmendsInvoiceID string json:amends_invoice_id
+field ShopInvoiceEvent.BuyerBusiness bool json:buyer_business
+field ShopInvoiceEvent.BuyerCountry string json:buyer_country
+field ShopInvoiceEvent.Currency string json:currency
+field ShopInvoiceEvent.EventID string json:event_id
+field ShopInvoiceEvent.InvoiceID string json:invoice_id
+field ShopInvoiceEvent.IssueDate string json:issue_date
+field ShopInvoiceEvent.IssuedAt time.Time json:issued_at
+field ShopInvoiceEvent.Kind string json:kind
+field ShopInvoiceEvent.NetMinor int64 json:net_minor
+field ShopInvoiceEvent.Number string json:number
+field ShopInvoiceEvent.OrderID string json:order_id
+field ShopInvoiceEvent.OrderRef string json:order_ref
+field ShopInvoiceEvent.ReverseCharged bool json:reverse_charged
+field ShopInvoiceEvent.SellerCountry string json:seller_country
+field ShopInvoiceEvent.Sequence int64 json:sequence
+field ShopInvoiceEvent.TaxMinor int64 json:tax_minor
+field ShopInvoiceEvent.TotalMinor int64 json:total_minor
+field ShopInvoiceEvent.Type string json:type
+field ShopInvoiceLine.Description string json:description
+field ShopInvoiceLine.GrossMinor int64 json:gross_minor
+field ShopInvoiceLine.Kind string json:kind
+field ShopInvoiceLine.NetMinor int64 json:net_minor
+field ShopInvoiceLine.NowNetMinor int64 json:now_net_minor
+field ShopInvoiceLine.NowQuantity int64 json:now_quantity
+field ShopInvoiceLine.OrderLineID string json:order_line_id
+field ShopInvoiceLine.Position int json:position
+field ShopInvoiceLine.Quantity int64 json:quantity
+field ShopInvoiceLine.RateBps int json:rate_bps
+field ShopInvoiceLine.SKU string json:sku
+field ShopInvoiceLine.Service bool json:service
+field ShopInvoiceLine.TaxCategory string json:tax_category
+field ShopInvoiceLine.TaxMinor int64 json:tax_minor
+field ShopInvoiceLine.TaxReason string json:tax_reason
+field ShopInvoiceLine.UnitNetMinor int64 json:unit_net_minor
+field ShopInvoiceLine.WasNetMinor int64 json:was_net_minor
+field ShopInvoiceLine.WasQuantity int64 json:was_quantity
+field ShopInvoiceNationalVAT.Currency string json:currency
+field ShopInvoiceNationalVAT.Rate string json:rate
+field ShopInvoiceNationalVAT.RateDay string json:rate_day
+field ShopInvoiceNationalVAT.Source string json:source
+field ShopInvoiceNationalVAT.TaxMinor int64 json:tax_minor
+field ShopInvoicePayTo.BIC string json:bic
+field ShopInvoicePayTo.Bank string json:bank
+field ShopInvoicePayTo.Holder string json:holder
+field ShopInvoicePayTo.IBAN string json:iban
+field ShopInvoicePayTo.Reference string json:reference
+field ShopInvoicePayment.AmountMinor int64 json:amount_minor
+field ShopInvoicePayment.At time.Time json:at
+field ShopInvoicePayment.Currency string json:currency
+field ShopInvoicePayment.ID string json:id
+field ShopInvoicePayment.Kind string json:kind
+field ShopInvoicePayment.Method string json:method
+field ShopInvoicePayment.Reference string json:reference
+field ShopInvoiceRequest.InvoiceID string json:invoice_id
+field ShopInvoiceRequest.Number string json:number
+field ShopInvoiceRequest.WithContact bool json:with_contact
+field ShopInvoiceSeller.Address ShopInvoiceAddress json:address
+field ShopInvoiceSeller.Email string json:email
+field ShopInvoiceSeller.LegalForm string json:legal_form
+field ShopInvoiceSeller.Name string json:name
+field ShopInvoiceSeller.PayTo *ShopInvoicePayTo json:pay_to
+field ShopInvoiceSeller.Phone string json:phone
+field ShopInvoiceSeller.RegisterCourt string json:register_court
+field ShopInvoiceSeller.RegisterNo string json:register_number
+field ShopInvoiceSeller.VATID string json:vat_id
+field ShopInvoiceTax.NetMinor int64 json:net_minor
+field ShopInvoiceTax.RateBps int json:rate_bps
+field ShopInvoiceTax.TaxCategory string json:tax_category
+field ShopInvoiceTax.TaxMinor int64 json:tax_minor
+field ShopInvoiceTax.TaxReason string json:tax_reason
+field ShopInvoicesAnswer.Invoices []ShopInvoice json:invoices
+field ShopInvoicesAnswer.Next string json:next
+field ShopInvoicesRequest.After string json:after
+field ShopInvoicesRequest.IssuedFrom string json:issued_from
+field ShopInvoicesRequest.IssuedTo string json:issued_to
+field ShopInvoicesRequest.Kinds []string json:kinds
+field ShopInvoicesRequest.Limit int json:limit
+field ShopInvoicesRequest.OnlyBusiness bool json:only_business
+field ShopIssuedAnswer.Invoices []ShopInvoice json:invoices
+field ShopIssuedAnswer.More bool json:more
+field ShopIssuedRequest.AfterSequence int64 json:after_sequence
+field ShopIssuedRequest.Limit int json:limit
 field ShopOrder.Currency string json:currency
 field ShopOrder.CustomerUserID string json:customer_user_id
 field ShopOrder.Email string json:email
@@ -3638,6 +3844,7 @@ func DecodeFulfilmentRequested([]byte) (FulfilmentRequested, error)
 func DecodeItemOptionsAnswer(io.Reader) (ItemOptionsAnswer, error)
 func DecodeLookQuoteRequest(io.Reader) (LookQuoteRequest, error)
 func DecodeMarketingConsentChanged([]byte) (MarketingConsentChanged, error)
+func DecodeShopInvoiceEvent(string, []byte) (ShopInvoiceEvent, error)
 func DecodeShopOrderEvent(string, []byte) (ShopOrderEvent, error)
 func DefaultChosenAmount() (ChosenAmount)
 func DeliverablesMethods(DeliverablesProvider) ([]ServiceMethod)
@@ -3665,6 +3872,8 @@ func DisputeCanMove(string, string) (bool)
 func DisputeCarriesMoney(string, string) (bool)
 func DisputeFinal(string) (bool)
 func DocumentData(string, string, []byte) (DocumentRef)
+func EInvoiceMayFollow(string, string) (bool)
+func EInvoiceStates() ([]string)
 func Effects() ([]Effect)
 func EmptyFormValue(any) (bool)
 func EventOf(context.Context) (EventInfo)
@@ -3745,6 +3954,10 @@ func ShopEventsMethods(ShopEventsProvider) ([]ServiceMethod)
 func ShopImportKinds() ([]string)
 func ShopImportMethods(ShopImportProvider) ([]ServiceMethod)
 func ShopImportRecordOf(string, string, any) (ShopImportRecord, error)
+func ShopInvoiceEventFor(ShopInvoice, string) (ShopInvoiceEvent)
+func ShopInvoiceEventOf(string) (string)
+func ShopInvoiceEventTypes() ([]string)
+func ShopInvoicesMethods(ShopInvoicesProvider) ([]ServiceMethod)
 func ShowPricesIncludingTax(context.Context) (bool)
 func ShowsPricesIncludingTax(*http.Request) (bool)
 func SplitServiceHook(string) (string, string, bool)
@@ -3753,9 +3966,11 @@ func StartHTTPWith(http.Handler, HTTPOptions) (string, error)
 func SubscriptionEvents() ([]string)
 func SubscriptionRefusals() ([]string)
 func SubscriptionsMethods(SubscriptionsProvider) ([]ServiceMethod)
+func SumInvoiceTax([]ShopInvoiceLine) ([]ShopInvoiceTax)
 func Supports([]string, string) (bool)
 func SupportsOf(PaymentMethod) ([]string)
 func SuppressionReasons() ([]string)
+func TaxCategoryOf(string) (string)
 func TestHintFor(map[string]string, string) (string)
 func TextBody(string) (json.RawMessage)
 func TrashRestoreEffects() ([]Effect)
@@ -3877,6 +4092,10 @@ imethod ShopImportProvider.ShopImportPrices(context.Context, ShopImportActReques
 imethod ShopImportProvider.ShopImportRecords(context.Context, ShopImportListRequest) (ShopImportListAnswer, error)
 imethod ShopImportProvider.ShopImportSettings(context.Context, ShopImportSettingsRequest) (ShopImportSettingsResult, error)
 imethod ShopImportProvider.UndoShopImport(context.Context, ShopImportUndoRequest) (ShopImportActPage, error)
+imethod ShopInvoicesProvider.SetEInvoiceStatus(context.Context, EInvoiceStatusRequest) (EInvoiceStatusAnswer, error)
+imethod ShopInvoicesProvider.ShopInvoice(context.Context, ShopInvoiceRequest) (ShopInvoiceAnswer, error)
+imethod ShopInvoicesProvider.ShopInvoices(context.Context, ShopInvoicesRequest) (ShopInvoicesAnswer, error)
+imethod ShopInvoicesProvider.ShopInvoicesIssued(context.Context, ShopIssuedRequest) (ShopIssuedAnswer, error)
 imethod SubscriptionLinksProvider.MethodUpdateLink(context.Context, SubscriptionMethodLinkRequest) (SubscriptionLinkAnswer, error)
 imethod SubscriptionLinksProvider.RenewalPayLink(context.Context, SubscriptionPayLinkRequest) (SubscriptionLinkAnswer, error)
 imethod SubscriptionsProvider.PlaceRenewal(context.Context, SubscriptionRenewalRequest) (SubscriptionRenewalAnswer, error)
@@ -4061,6 +4280,7 @@ method (*Services) ReportFulfilment(context.Context, string, FulfilmentReportReq
 method (*Services) ResolveAddress(context.Context, string, AddressResolveRequest) (AddressResolveAnswer, error)
 method (*Services) ResolveMarketingContact(context.Context, string) (MarketingResolveAnswer, error)
 method (*Services) SetAttribute(context.Context, string, AttributeSetRequest) (AttributeWriteAnswer, error)
+method (*Services) SetEInvoiceStatus(context.Context, string, EInvoiceStatusRequest) (EInvoiceStatusAnswer, error)
 method (*Services) SetProductOptions(context.Context, string, OptionsSetRequest) (OptionsWriteAnswer, error)
 method (*Services) ShippingDocuments(context.Context, string, DocumentsRequest) (DocumentsResult, error)
 method (*Services) ShippingRates(context.Context, RatesRequest, ServiceCallOptions) ([]CarrierRatesAnswer, []ServiceMiss, error)
@@ -4069,6 +4289,9 @@ method (*Services) ShopEvents(context.Context, ShopEventsRequest) (ShopEventsAns
 method (*Services) ShopImportPrices(context.Context, string, ShopImportActRequest) (ShopImportPrices, error)
 method (*Services) ShopImportRecords(context.Context, string, ShopImportListRequest) (ShopImportListAnswer, error)
 method (*Services) ShopImportSettings(context.Context, string, ShopImportSettingsRequest) (ShopImportSettingsResult, error)
+method (*Services) ShopInvoice(context.Context, ShopInvoiceRequest) (ShopInvoiceAnswer, error)
+method (*Services) ShopInvoices(context.Context, ShopInvoicesRequest) (ShopInvoicesAnswer, error)
+method (*Services) ShopInvoicesIssued(context.Context, ShopIssuedRequest) (ShopIssuedAnswer, error)
 method (*Services) ShopOrder(context.Context, string) (ShopOrderResult, error)
 method (*Services) SuggestAddresses(context.Context, string, AddressSuggestRequest) (AddressSuggestAnswer, error)
 method (*Services) TrackShipment(context.Context, string, TrackRequest) (TrackResult, error)
@@ -4159,6 +4382,9 @@ method (DeliveredItem) Validate() (error)
 method (DocumentRef) Bytes() ([]byte, error)
 method (DocumentsRequest) Validate() (error)
 method (DocumentsResult) Validate() (error)
+method (EInvoiceStatus) Validate() (error)
+method (EInvoiceStatusAnswer) Validate() (error)
+method (EInvoiceStatusRequest) Validate() (error)
 method (EUVATRateSet) Reduced(string, string) ([]EUVATRate)
 method (EUVATRateSet) Standard(string) (int, bool)
 method (Effect) AlwaysAsks() (bool)
@@ -4284,6 +4510,14 @@ method (ShopImportApplyRequest) Validate() (error)
 method (ShopImportBatch) Validate() (error)
 method (ShopImportRecord) Decode(any) (error)
 method (ShopImportSettings) Validate() (error)
+method (ShopInvoice) Validate() (error)
+method (ShopInvoiceAnswer) ValidateFor(ShopInvoiceRequest) (error)
+method (ShopInvoiceEvent) Validate() (error)
+method (ShopInvoiceRequest) Validate() (error)
+method (ShopInvoicesAnswer) ValidateFor(ShopInvoicesRequest) (error)
+method (ShopInvoicesRequest) Validate() (error)
+method (ShopIssuedAnswer) ValidateFor(ShopIssuedRequest) (error)
+method (ShopIssuedRequest) Validate() (error)
 method (ShopOrder) Validate() (error)
 method (ShopOrderEvent) Validate() (error)
 method (ShopOrderRequest) Validate() (error)
@@ -4463,6 +4697,9 @@ type DeliveredItem
 type DocumentRef
 type DocumentsRequest
 type DocumentsResult
+type EInvoiceStatus
+type EInvoiceStatusAnswer
+type EInvoiceStatusRequest
 type EUVATRate
 type EUVATRateSet
 type Effect
@@ -4777,6 +5014,25 @@ type ShopImportStock
 type ShopImportTagData
 type ShopImportUndoRequest
 type ShopImportVariantData
+type ShopInvoice
+type ShopInvoiceAddress
+type ShopInvoiceAmends
+type ShopInvoiceAnswer
+type ShopInvoiceBuyer
+type ShopInvoiceCorrected
+type ShopInvoiceEvent
+type ShopInvoiceLine
+type ShopInvoiceNationalVAT
+type ShopInvoicePayTo
+type ShopInvoicePayment
+type ShopInvoiceRequest
+type ShopInvoiceSeller
+type ShopInvoiceTax
+type ShopInvoicesAnswer
+type ShopInvoicesProvider
+type ShopInvoicesRequest
+type ShopIssuedAnswer
+type ShopIssuedRequest
 type ShopOrder
 type ShopOrderEvent
 type ShopOrderLine

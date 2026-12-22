@@ -7,8 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-
-## Unreleased (lines somebody else makes and sends, `shop.fulfilment/v1`)
+## Unreleased (doors of the shop: lines somebody else makes and sends, `shop.fulfilment/v1`; its issued documents, `shop.invoices/v1`)
 
 ### Added
 
@@ -17,7 +16,12 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   handed over to it, and reports what became of them, parcel by parcel. `FulfilmentProvider` and `FulfilmentMethods` for the
   shop; `Services.FulfilmentHandovers` and its siblings for the plugin; `nildatest.FulfilmentShop` to test against. Nothing
   provides it until the shop's release that does.
-
+- **`shop.invoices/v1`** (EXPERIMENTAL, `docs/SHOP_INVOICES.md`, `shopinvoices.go`): the shop's invoices, credit notes and
+  corrected invoices as data, for a plugin that sends them electronically or books them. `invoice.get`, `invoices.list` (by the
+  day of issue), `issued.read` (after a sequence, the catch-up) and `einvoice_status.set` (where a document's electronic copy
+  stands; a document is claimed before it is sent, so it is sent once). Three events, `ecommerce.invoice.issued`,
+  `ecommerce.credit_note.issued` and `ecommerce.invoice.corrected`, with nobody's name in them. `nildatest.ShopInvoices` is the
+  test kit.
 
 ## v0.95.0 — 2026-12-22 (a download that can go on where it stopped, `OpenMediaFile`; a renewal's quote names its day, `PeriodStart`)
 

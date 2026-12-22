@@ -100,6 +100,7 @@ field ServiceCallLog.Provider string
 field ServiceCallLog.RequestID string
 field ShopEvent.Data map[string]any
 field ShopEvent.Type string
+field ShopInvoices.PageBytes int
 field SitePage.Body json.RawMessage
 field SitePage.HeadMeta *nilda.HeadMeta
 field SitePage.ID string
@@ -188,6 +189,7 @@ func NewReference() (*Reference)
 func NewSecrets() (*Secrets)
 func NewServices() (*Services)
 func NewShopEvents() (*ShopEvents)
+func NewShopInvoices() (*ShopInvoices)
 func NewShopMarketing() (*ShopMarketing)
 func NewSite() (*Site)
 func NewStorefront(nilda.Commerce) (*Storefront)
@@ -328,6 +330,14 @@ method (*ShopEvents) Record(nilda.ShopOrderEvent) (nilda.ShopOrderEvent, error)
 method (*ShopEvents) ServiceMethods() ([]nilda.ServiceMethod)
 method (*ShopEvents) ShopEvents(context.Context, nilda.ShopEventsRequest) (nilda.ShopEventsAnswer, error)
 method (*ShopEvents) String() (string)
+method (*ShopInvoices) Deliver(context.Context, nilda.Handler, nilda.ShopInvoice) (error)
+method (*ShopInvoices) Issue(nilda.ShopInvoice, string) (nilda.ShopInvoice, error)
+method (*ShopInvoices) ServiceMethods() ([]nilda.ServiceMethod)
+method (*ShopInvoices) SetEInvoiceStatus(context.Context, nilda.EInvoiceStatusRequest) (nilda.EInvoiceStatusAnswer, error)
+method (*ShopInvoices) ShopInvoice(context.Context, nilda.ShopInvoiceRequest) (nilda.ShopInvoiceAnswer, error)
+method (*ShopInvoices) ShopInvoices(context.Context, nilda.ShopInvoicesRequest) (nilda.ShopInvoicesAnswer, error)
+method (*ShopInvoices) ShopInvoicesIssued(context.Context, nilda.ShopIssuedRequest) (nilda.ShopIssuedAnswer, error)
+method (*ShopInvoices) Statuses(string) ([]nilda.EInvoiceStatus)
 method (*ShopMarketing) Consent(string, string, time.Time)
 method (*ShopMarketing) Contact(string) (nilda.MarketingContact, bool)
 method (*ShopMarketing) Events() ([]nilda.MarketingConsentChanged)
@@ -427,6 +437,7 @@ type ServiceCallLog
 type Services
 type ShopEvent
 type ShopEvents
+type ShopInvoices
 type ShopMarketing
 type Site
 type SitePage
