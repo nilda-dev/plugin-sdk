@@ -8,10 +8,23 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.94.0 — unreleased (an erasure's words name nobody's contact; Core's panel cards, known and never declared)
+## v0.94.0 — unreleased (whether a call stands on its own or is a step, `RunKind`; one rule for a form's value, `CheckFormValue`; an erasure's words name nobody's contact; Core's panel cards, known and never declared)
 
 ### Added
 
+- **`CallInfo.RunKind`, `RunKind(ctx)`, `RunKindCall`, `RunKindBuild`, `RunKindAutomation`** (contract
+  `HookRequest.run_kind`, field 10; `callinfo.go`; PLUGIN_SDK.md, "A call of its own, or a step"; plugin-commerce's
+  security backlog row 340). A step of a build or of an automation rule reached a plugin through the same caller kind as
+  a call Core had just asked the person about, so a plugin could not tell "asked at this call" from "nobody was asked
+  here". Core now says which. Set by Core's own code, never from the payload; empty from an older Core, on Core's own
+  hooks, on a service-desk call, on the importer's and on the batches of a bulk run the assistant carries on, and to be
+  read as "not asked". `build` and `automation` do not say a person approved the run. Additive, and it changes no
+  decision: what a build or a rule may run is Core's gate, as before. Reaches three repositories: this one, Core (to set
+  it) and the commerce plugin (to read it, once this is tagged).
+- **`CheckFormValue`, `EmptyFormValue`** (`formvalue.go`; PLUGIN_SDK.md, "Another door of yours to the same save";
+  plugin-commerce's security backlog row 341). The rule Core's form door holds a value to — type, bounds, length,
+  choices, format, a Media id — for a plugin's own door to the same save, which had to keep a copy that a change in
+  Core's never reached. `TestTheFormValueRuleIsCores` holds it equal to Core's source until Core's door calls it.
 - **`EffectPanelCard` and `EffectPanelSecretCard`: Core's own cards for its admin panel, which a plugin may not declare**
   (`effect.go`; PLUGIN_SDK.md's effect table). Core confirms some of its own acts only by a person's tap on a card in
   the site's admin panel (its D-120 A), and refuses both words in a manifest at install. The SDK now knows them, so its

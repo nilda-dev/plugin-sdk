@@ -187,7 +187,7 @@ func TestTheGuideSaysWhoAnAbilityIsToldActed(t *testing.T) {
 			fields = append(fields, f.Name)
 		}
 	}
-	if strings.Join(fields, ",") != "Hook,Payload,RequestId,Contract,IdempotencyKey,Caller,ViaAssistant,CallerKind,ActorUserId" {
+	if strings.Join(fields, ",") != "Hook,Payload,RequestId,Contract,IdempotencyKey,Caller,ViaAssistant,CallerKind,ActorUserId,RunKind" {
 		t.Fatalf("contract.HookRequest carries %v now — re-read the guide's \"Who that person was\"", fields)
 	}
 	// …and Core sends only that: the person as an id from its own mark, set at the doors, and no gRPC metadata beside

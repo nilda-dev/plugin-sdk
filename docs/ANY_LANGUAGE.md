@@ -194,6 +194,10 @@ this call, as Nilda's own log lines carry it), and for a call relayed by Nilda's
 `contract` (e.g. `shipping.carrier/v1`), `caller` (the asking plugin's key) and `idempotency_key` (a call
 repeated with it must have the effect of one). None of them is the person.
 
+`run_kind` (plugin-sdk v0.94.0) says whether the call stands on its own (`call`) or is a step of a `build` or an
+`automation` rule. Nobody was asked at a step, and it does not say a person approved the run. Empty means Nilda did not
+say; read that as "not asked".
+
 ### `HandleEvent(EventRequest) → EventResponse`
 
 Nothing waits for your answer, but it counts: Nilda stores each event before delivering it and, when you

@@ -718,7 +718,14 @@ type HookRequest struct {
 	// the session, never from the payload; empty on Core's own hooks, on a service-desk call and on a visitor's call. An id
 	// only — never a name or an address — the same id a route's X-Nilda-User carries, so a plugin can record who refunded
 	// an order or apply a rule of its own per person.
-	ActorUserId   string `protobuf:"bytes,9,opt,name=actor_user_id,json=actorUserId,proto3" json:"actor_user_id,omitempty"`
+	ActorUserId string `protobuf:"bytes,9,opt,name=actor_user_id,json=actorUserId,proto3" json:"actor_user_id,omitempty"`
+	// Whether this call stands on its own or is a step (plugin-sdk v0.94.0), set by Core's own code and never from the
+	// payload: "call" (a person's own press, or the assistant's or a connected AI app's call put through Core's gate now:
+	// an ability whose effect always asks was asked at this call), "build" (a step of a build) or "automation" (a step of
+	// an automation rule). Nobody was asked at a step, and it does not say a person approved the run. Empty is "not
+	// asked": a Core that does not say, Core's own hooks, a service-desk call, a visitor's, the importer's, the batches of
+	// a bulk run the assistant carries on after the call that was asked, and the saves of its change across picked rows.
+	RunKind       string `protobuf:"bytes,10,opt,name=run_kind,json=runKind,proto3" json:"run_kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -812,6 +819,13 @@ func (x *HookRequest) GetCallerKind() string {
 func (x *HookRequest) GetActorUserId() string {
 	if x != nil {
 		return x.ActorUserId
+	}
+	return ""
+}
+
+func (x *HookRequest) GetRunKind() string {
+	if x != nil {
+		return x.RunKind
 	}
 	return ""
 }
@@ -1956,7 +1970,7 @@ const file_contract_plugin_proto_rawDesc = "" +
 	"\x03bin\x18\x05 \x01(\bR\x03bin\"2\n" +
 	"\bSchedule\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04cron\x18\x02 \x01(\tR\x04cron\"\xa1\x02\n" +
+	"\x04cron\x18\x02 \x01(\tR\x04cron\"\xbc\x02\n" +
 	"\vHookRequest\x12\x12\n" +
 	"\x04hook\x18\x01 \x01(\tR\x04hook\x12\x18\n" +
 	"\apayload\x18\x02 \x01(\fR\apayload\x12\x1d\n" +
@@ -1968,7 +1982,9 @@ const file_contract_plugin_proto_rawDesc = "" +
 	"\rvia_assistant\x18\a \x01(\bR\fviaAssistant\x12\x1f\n" +
 	"\vcaller_kind\x18\b \x01(\tR\n" +
 	"callerKind\x12\"\n" +
-	"\ractor_user_id\x18\t \x01(\tR\vactorUserId\"(\n" +
+	"\ractor_user_id\x18\t \x01(\tR\vactorUserId\x12\x19\n" +
+	"\brun_kind\x18\n" +
+	" \x01(\tR\arunKind\"(\n" +
 	"\fHookResponse\x12\x18\n" +
 	"\apayload\x18\x01 \x01(\fR\apayload\"\xb5\x01\n" +
 	"\fEventRequest\x12\x12\n" +

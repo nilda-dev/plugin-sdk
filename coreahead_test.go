@@ -33,6 +33,12 @@ var aheadOfCore = map[string]struct {
 	// Core landed the basket and item options doors (v0.75.0, v0.89.0: CommerceEndpointSet's Basket and ItemOptions, kept
 	// by sameOriginOnly under the shop's route and handed to widgets on WidgetRenderRequest.Shop) in core #1295.
 
+	"call run_kind": {
+		step:  "plugin-commerce's security backlog row 340 (v0.94.0): Core says whether a call is a build's or a rule's step",
+		file:  []string{"internal", "plugin", "host.go"},
+		probe: "RunKind: ",
+	},
+
 	// Core landed the catalogue effect (v0.92.0: EffectCatalogue, Rule.AssistantOnly) in core claude/effect-catalogue.
 }
 

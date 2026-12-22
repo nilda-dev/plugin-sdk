@@ -841,6 +841,9 @@ const RiskNormal
 const RiskNotAssessed
 const RiskUnknown
 const RouteKeyHeader
+const RunKindAutomation
+const RunKindBuild
+const RunKindCall
 const SchemaBackOrder
 const SchemaDiscontinued
 const SchemaInStock
@@ -1364,6 +1367,7 @@ field CallInfo.CallerKind string
 field CallInfo.Contract string
 field CallInfo.IdempotencyKey string
 field CallInfo.RequestID string
+field CallInfo.RunKind string
 field CallInfo.ViaAssistant bool
 field CarrierDescription.Name string json:name
 field CarrierDescription.Services []CarrierService json:services
@@ -3482,6 +3486,7 @@ func CallerKind(context.Context) (string, bool)
 func CarrierMethods(Carrier) ([]ServiceMethod)
 func CatalogMethods(CatalogProvider) ([]ServiceMethod)
 func CheckBody(json.RawMessage) (error)
+func CheckFormValue(FormField, any) (any, string)
 func ColumnTypes() ([]string)
 func CommerceChoiceRefusal(http.ResponseWriter, string, string, string)
 func CommerceFacetKey(string, string) (string)
@@ -3526,6 +3531,7 @@ func DisputeCarriesMoney(string, string) (bool)
 func DisputeFinal(string) (bool)
 func DocumentData(string, string, []byte) (DocumentRef)
 func Effects() ([]Effect)
+func EmptyFormValue(any) (bool)
 func EventOf(context.Context) (EventInfo)
 func FieldTypes() ([]string)
 func FilterPeriods() ([]string)
@@ -3580,6 +3586,7 @@ func RegisterContractForTest(ServiceContract) (func())
 func ReportScreens() ([]string)
 func RewardRefusals() ([]string)
 func RewardsMethods(RewardsProvider) ([]ServiceMethod)
+func RunKind(context.Context) (string, bool)
 func ScheduleHook(string) (string)
 func SchemaAvailabilities() ([]string)
 func SchemaConditions() ([]string)
