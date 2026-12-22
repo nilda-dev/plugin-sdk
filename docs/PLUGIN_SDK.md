@@ -2605,8 +2605,8 @@ your answer before sending it) hold you to first:
 
   Dates, counts, amounts, ranges, legal citations (`BAO §132`, `Regulation (EU) 2016/679`), IBANs and record numbers pass:
   `2026-01-02`, `€1,234,567.00`, `order 1000045678`, `INV-2026-000123`. Write what a number is right before it, in a word
-  the rule knows ("order", "invoice", "contract", "tracking", …, any ending in "-nummer" but a phone's own, "Rufnummer") or as "#": a bare
-  `0123456789` reads as a phone without it. The rule catches a clear contact, not every one — a name, a town alone, a
+  the rule knows ("order", "invoice", "contract", "tracking", …, any ending in "-nummer" but a phone's own, "Rufnummer") or as "#", and
+  the number in one piece or with hyphens: a bare `0123456789` reads as a phone, and so does `order 0123 456 789`. The rule catches a clear contact, not every one — a name, a town alone, a
   street with an unusual name or bare digits with nothing beside them pass — so it is a net, not a licence: write your
   notes as fixed sentences and put no field of the record in them. A record's `id` and a kept record's `fields` are not
   read by it: never key a record by a person's address.

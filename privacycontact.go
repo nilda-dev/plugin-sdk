@@ -145,7 +145,7 @@ const (
 
 var (
 	uuidShape = regexp.MustCompile(`(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
-	ibanShape = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])[A-Z]{2}\d\d(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?`)
+	ibanShape = regexp.MustCompile(`[A-Za-z]{2}\d\d(?: ?[A-Za-z0-9]{4}){2,7}(?: ?[A-Za-z0-9]{1,3})?`)
 	timeShape = regexp.MustCompile(`(?:[01]?\d|2[0-4]):[0-5]\d(?::[0-5]\d)?`)
 	// fullDate is a date with its whole year, all a street reads as one: Hauptstraße 12/2/14 is a house, a stair and a door.
 	fullDate    = regexp.MustCompile(fullDates)
@@ -188,26 +188,48 @@ func blankTimes(t string) string {
 	})
 }
 
-// blankIBANs takes out each account number that passes its own check (ISO 13616: the first four characters moved to the
-// end, the letters read as 10 to 35, the whole leaves 1 when divided by 97), so no phone is taken for one.
+// blankIBANs takes out each account number that passes its own check, so no phone is taken for one. The pattern reads on
+// into the words behind it — "BE68 5390 0754 7034 is kept" — so a match is tried again without its last group.
 func blankIBANs(t string) string {
-	return replaceWhere(t, ibanShape, func(_, match, _ string) bool {
-		var code []rune
-		for _, r := range strings.ToUpper(match) {
-			if r >= '0' && r <= '9' || r >= 'A' && r <= 'Z' {
-				code = append(code, r)
+	var b strings.Builder
+	for {
+		m := ibanShape.FindStringIndex(t)
+		if m == nil {
+			return b.String() + t
+		}
+		iban := t[m[0]:m[1]]
+		for !isIBAN(iban) {
+			iban = iban[:max(0, strings.LastIndexByte(iban, ' '))]
+			if iban == "" {
+				break
 			}
 		}
-		rest := 0
-		for _, r := range append(code[4:], code[:4]...) {
-			if r >= 'A' {
-				rest = (rest*100 + int(r-'A') + 10) % 97
-			} else {
-				rest = (rest*10 + int(r-'0')) % 97
-			}
+		if iban == "" {
+			b.WriteString(t[:m[0]+2]) // its two letters: what follows may begin another
+			t = t[m[0]+2:]
+			continue
 		}
-		return rest == 1
-	})
+		b.WriteString(t[:m[0]] + "|")
+		t = t[m[0]+len(iban):]
+	}
+}
+
+// isIBAN is ISO 13616's check: the first four characters moved to the end and the letters read as 10 to 35, the whole
+// leaves 1 when divided by 97. The shortest has 15 characters.
+func isIBAN(s string) bool {
+	s = strings.ToUpper(strings.ReplaceAll(s, " ", ""))
+	if len(s) < 15 {
+		return false
+	}
+	rest := 0
+	for _, r := range s[4:] + s[:4] {
+		if r >= 'A' {
+			rest = (rest*100 + int(r-'A') + 10) % 97
+		} else {
+			rest = (rest*10 + int(r-'0')) % 97
+		}
+	}
+	return rest == 1
 }
 
 // replaceWhere writes "|", which joins nothing, for each match that ok says is one, given the text around it.
@@ -256,20 +278,22 @@ var (
 
 // phoneWords say the number after them is a phone's; numberWords say only "number", and towardWords "to", so the word
 // before them decides; referenceWords, and any word with one of referenceEndings, say it is a record's. contactWords
-// and personWords say it is somebody's, though not that it is a phone: "contact number" says that, "client number" not.
+// and personWords say it is somebody's, though not that it is a phone: "contact number" says that, "call no." not; a client's may be
+// either, so clientWords are read as a label this file does not know.
 var (
 	phoneWords = wordSet(`tel telnr telephone phone phones cellphone cell mob telefon telefonnr telefonnummer handy handynr handynummer
-		mobil mobilnr mobilnummer mobile fax faxnummer whatsapp واتساپ الواتساب tél téléphone teléfono telefono móvil
+		mobil mobilnr mobilnummer mobile fax faxnummer whatsapp واتساپ الواتساب الموبایل محمول المحمول تلیفون التلیفون الفاکس گوشی فکس tél téléphone teléfono telefono móvil
 		تلفن موبایل همراه هاتف الهاتف جوال الجوال فاکس`)
-	contactWords   = wordSet(`contact kontakt contacto call calls reach appeler llamar anruf تماس اتصال الاتصال التواصل`)
-	personWords    = wordSet(`guest gast client cliente buyer name مهمان نام الضیف`)
+	contactWords   = wordSet(`contact kontakt contacto تماس اتصال الاتصال التواصل`)
+	personWords    = wordSet(`guest gast buyer name call calls anruf reach appeler llamar مهمان نام الضیف`)
+	clientWords    = wordSet(`client cliente kunde kundin عمیل العمیل مشتری`)
 	towardWords    = wordSet(`to an au al à به إلى الی`)
 	numberWords    = wordSet(`no nr num number nummer numéro numero número n شماره رقم`)
 	referenceWords = wordSet(`order orders booking bookings invoice invoices receipt ref reference id ids sku ean gtin isbn vat case ticket
 		tickets payment transaction refund dispute chargeback claim subscription account customer row rows record records inv ord so wc re rg
 		contract membership member licence license reservation tracking parcel shipment certificate donation submission entry entries
 		voucher coupon card key code serial batch policy project transfer mandate paypal stripe iban bic siren siret abn cpf cnpj nif cif
-		uid zip postcode plz seat seats room rooms points table level lesson chapter plan course
+		uid zip postcode plz seat seats room rooms points tva ust mwst iva table level lesson chapter plan course
 		bestellung buchung rechnung zahlung beleg aktenzeichen az vertrag auftrag mitglied mandat lieferschein reservierung transaktion
 		sendung gutschein lizenz spende kurs zertifikat zimmer plätze punkte konto blz
 		commande facture réservation référence paiement dossier contrat adhésion abonnement suivi colis don reçu billet
@@ -277,8 +301,10 @@ var (
 		سفارش رزرو فاکتور پرداخت پیگیری رهگیری تراکنش قرارداد مرجع اشتراک عضویت بلیت مجوز کد
 		طلب الطلب حجز الحجز فاتورة الفاتورة المعاملة التتبع عقد العقد تذكرة عضوية`)
 	referenceEndings = []string{"nr", "nummer", "number", "referenz", "zeichen"}
-	// phoneStems make such a compound a phone's again: Rufnummer, Notfallnummer, Faxnr.
-	phoneStems = []string{"ruf", "fax", "telefon", "handy", "mobil", "kontakt", "notfall", "festnetz", "whatsapp"}
+	// phoneStems make such a compound a phone's again: Notfallnummer, Faxnr, phoneNumber. Rufnummer is one and
+	// Widerrufnummer is not, so "ruf" stands with what may come before it.
+	phoneStems = []string{"rückruf", "notruf", "anruf", "fax", "telefon", "phone", "handy", "mobil", "mobile", "mobilfunk", "cell",
+		"kontakt", "contact", "notfall", "festnetz", "whatsapp"}
 	// leadingNumberWords stand before the thing they number: شماره تراکنش, رقم المعاملة.
 	leadingNumberWords = wordSet(`شماره رقم کد رمز`)
 )
@@ -315,8 +341,11 @@ func isPhone(before, run, after string) bool {
 		return false // 0660123456abc: a code
 	}
 	label := readLabel(before)
-	if label == phoneLabel {
+	switch label {
+	case phoneLabel:
 		return reaches(groups, minPhoneShape)
+	case messageLabel:
+		return digits >= 9 && reaches(groups, minPhoneShape)
 	}
 	reference := label == referenceLabel
 	code := codeBefore(before)
@@ -325,7 +354,7 @@ func isPhone(before, run, after string) bool {
 		return true
 	}
 	if reference || code == strongCode { // it speaks for the number beside it: order 1042 555-123-4567
-		return strings.HasPrefix(seps[1], " ") && hasAreaCode(groups[1:], seps[1:])
+		return strings.HasPrefix(seps[1], " ") && isNorthAmerican(groups[1:], seps[1:], true)
 	}
 	if hasAreaCode(groups, seps) {
 		return true
@@ -387,6 +416,7 @@ func isAmount(groups, seps []string, before, after string) bool {
 const (
 	noLabel = iota
 	phoneLabel
+	messageLabel // "SMS to": a phone, or how many it went to
 	referenceLabel
 	otherLabel
 )
@@ -400,33 +430,53 @@ func readLabel(before string) int {
 	prev, last := strings.ToLower(m[1]), strings.ToLower(m[2])
 	numbered := numberWords[last] || leadingNumberWords[prev]
 	switch {
-	case phoneWords[last],
-		(phoneWords[prev] || prev == "sms") && (numberWords[last] || towardWords[last]),
+	case phoneWords[last], phoneWords[prev] && numberWords[last], isPhoneCompound(last),
 		contactWords[prev] && numberWords[last], contactWords[last] && leadingNumberWords[prev]:
 		return phoneLabel
-	case numbered && (personWords[prev] || personWords[last]):
+	case (phoneWords[prev] || prev == "sms") && towardWords[last]:
+		return messageLabel
+	case clientWords[last], numbered && (personWords[prev] || clientWords[prev] || personWords[last]):
 		return otherLabel
-	case referenceWords[last], numbered, referenceWords[prev] && len(m[2]) == 2 && m[2] == strings.ToUpper(m[2]): // VAT GB
+	case referenceWords[last], numbered, isReferenceCompound(last):
+		return referenceLabel
+	case len(m[2]) == 2 && m[2] == strings.ToUpper(m[2]) && // VAT no. GB
+		(referenceWords[prev] || numberWords[prev] || isReferenceCompound(prev)):
 		return referenceLabel
 	case contactWords[last], personWords[last]:
 		return noLabel
-	}
-	for _, end := range referenceEndings {
-		stem, compound := strings.CutSuffix(last, end)
-		if !compound {
-			continue
-		}
-		for _, phone := range phoneStems {
-			if strings.HasSuffix(stem, phone) {
-				return phoneLabel
-			}
-		}
-		return referenceLabel
 	}
 	if strings.HasSuffix(strings.TrimRight(before, ` "'`), ":") {
 		return otherLabel
 	}
 	return noLabel
+}
+
+// isReferenceCompound: a word that ends in "number" — Vertragsnummer, IdNr; isPhoneCompound: one whose number is a phone's.
+func isReferenceCompound(word string) bool {
+	_, compound := numberCompound(word)
+	return compound
+}
+
+func isPhoneCompound(word string) bool {
+	stem, compound := numberCompound(word)
+	if !compound {
+		return false
+	}
+	for _, phone := range phoneStems {
+		if strings.HasSuffix(stem, phone) {
+			return true
+		}
+	}
+	return stem == "ruf"
+}
+
+func numberCompound(word string) (stem string, compound bool) {
+	for _, end := range referenceEndings {
+		if stem, compound = strings.CutSuffix(word, end); compound {
+			return stem, true
+		}
+	}
+	return "", false
 }
 
 // What a number is attached to, without a space: "INV-", "b2-" make it part of a code; "guest_" may, or may not.
@@ -442,7 +492,7 @@ func codeBefore(before string) int {
 	switch {
 	case !letters:
 		return noCode
-	case strings.EqualFold(strings.Trim(token, "_#./-"), "sms"):
+	case token == "sms_": // a kind's word, where "SMS-" is a code's prefix
 		return weakCode
 	case strings.ContainsAny(token, "0123456789"), token == strings.ToUpper(token) && token != strings.ToLower(token),
 		len([]rune(strings.Trim(token, "_#./-"))) <= 3, gluedToLetter(token):
@@ -455,7 +505,7 @@ func codeBefore(before string) int {
 // wherever in the run it starts. After a record's word or in a code only one written with spaces is a phone: a record's
 // number may start with a zero, and is written in one piece or with hyphens.
 func hasTrunkPrefix(groups, seps []string, referenced bool) bool {
-	if referenced && len(groups) > 2 && inFours(groups) { // gift card 1234 0567 8901 2345
+	if referenced && inFours(groups) {
 		return false
 	}
 	for i, g := range groups {
@@ -495,13 +545,15 @@ func hasTrunkPrefix(groups, seps []string, referenced bool) bool {
 	return false
 }
 
+// inFours: a card's or a parcel's code, 1234 0567 8901 2345, whose last group may be short when there are five or more.
+// Three groups that start like a phone (0151 1234 5678, a German mobile) are none.
 func inFours(groups []string) bool {
-	for _, g := range groups {
-		if len(g) != 4 {
+	for i, g := range groups {
+		if len(g) != 4 && (len(g) > 4 || i < 4 || i < len(groups)-1) {
 			return false
 		}
 	}
-	return true
+	return len(groups) > 3 || len(groups) == 3 && groups[0][0] != '0'
 }
 
 // hasAreaCode: (316) 123456, and the North American 555-123-4567 with or without its 1.
@@ -510,7 +562,16 @@ func hasAreaCode(groups, seps []string) bool {
 		len(groups[0]) >= 2 && len(groups[0]) <= 5 && !isYear(groups[0]) && reaches(groups, minPhoneShape) {
 		return true
 	}
+	return isNorthAmerican(groups, seps, false)
+}
+
+// isNorthAmerican finds 555-123-4567 in a run; marked asks for a mark between its parts, because a tracking number is
+// written 1234 567 890 1234 with spaces alone.
+func isNorthAmerican(groups, seps []string, marked bool) bool {
 	for i := 0; i+2 < len(groups); i++ {
+		if marked && !strings.ContainsAny(seps[i+1]+seps[i+2], "-.)") {
+			continue
+		}
 		if len(groups[i]) == 3 && len(groups[i+1]) == 3 && len(groups[i+2]) == 4 && groups[i][0] >= '2' &&
 			!strings.ContainsAny(seps[i+2], "([/") && (i == 0 || groups[i-1] == "1" || len(groups[i-1]) == 4) {
 			return true
@@ -596,19 +657,26 @@ var (
 		regexp.MustCompile(wordStart + `\d{1,4}(?: ?(?:bis|ter|[A-Da-d]))?,? (?i:place|square|route) (?:(?:de la|des|du) |de l['’]|d['’])\p{Lu}`),
 		// es: Calle Mayor, 12, C/ Alcalá 5, Avda. de América nº 3, Plaza Mayor, 1
 		regexp.MustCompile(wordStart + `(?:(?i:calle) |C/ ?)[\p{L}\p{M}'’ .-]{2,40},? ?(?:n[º°.]+ ?|núm\. ?)?` + house + wordEnd),
-		regexp.MustCompile(wordStart + `(?i:avenida|avda\.?|paseo|carrer|camino|carretera) (?:(?:de|del|de la|de los|de las) )?\p{Lu}[\p{L}\p{M}'’ .-]{1,40},? ?(?:n[º°.]+ ?|núm\. ?)?` + house + houseEnd),
+		regexp.MustCompile(wordStart + `(?i:avenida|avda\.?|paseo|carrer) (?:(?:de|del|de la|de los|de las) )?\p{Lu}[\p{L}\p{M}'’ .-]{1,40} ?(?:n[º°.]+ ?|núm\. ?)?` + house + wordEnd),
+		regexp.MustCompile(wordStart + `(?i:camino|carretera) (?:(?:de|del|de la|de los|de las) )?\p{Lu}[\p{L}\p{M}'’ .-]{1,40} ?(?:n[º°.]+ ?|núm\. ?)?` + house + houseEnd),
+		regexp.MustCompile(wordStart + `(?i:avenida|avda\.?|paseo|carrer|camino|carretera) (?:(?:de|del|de la|de los|de las) )?\p{Lu}[\p{L}\p{M}'’ .-]{1,40}, ?(?:n[º°.]+ ?|núm\. ?)?` + house + houseEnd),
 		regexp.MustCompile(wordStart + `[Pp]laza (?:(?:de|del|de la|de los|de las) )?\p{Lu}[\p{L}\p{M}'’ .-]{1,40}, ?(?:n[º°.]+ ?)?` + house + houseEnd),
 		// fa: خیابان ولیعصر، کوچه یاس، پلاک ۱۲
 		regexp.MustCompile(wordStart + `(?:خیابان|بلوار|کوچه|میدان|بزرگراه|بنبست)` + wordEnd + `.{0,80}?پلاک ?:? ?\d{1,5}` + wordEnd),
-		regexp.MustCompile(wordStart + `(?:خیابان|کوچه)` + wordEnd + `.{0,80}?شماره ?:? ?\d{1,5}` + wordEnd),
 		// ar: شارع الملك فهد، مبنى 12 and 12 شارع التحرير
 		regexp.MustCompile(wordStart + `شارع(?: [\p{L}\p{M}]+){1,5}[ ,]+(?:(?:ال)?(?:رقم|مبنى|بنایة|عمارة|منزل) ?:? ?)?\d{1,5}` + wordEnd),
 		regexp.MustCompile(wordStart + `\d{1,5} ?,? شارع [\p{L}\p{M}]`),
 	}
+	// persianNumber: خیابان آزادی، شماره ۱۲ — "number", so the word before it says whose: فاکتور شماره ۱۰۴۲ is an invoice.
+	persianNumber = regexp.MustCompile(wordStart + `(?:خیابان|بلوار|کوچه)` + wordEnd + `.{0,80}?([\p{L}\p{M}]*)[ ,]*شماره ?:? ?\d{1,5}` + wordEnd)
+	eventYear     = regexp.MustCompile(`20\d\d`)
+	yearBefore    = regexp.MustCompile(`(?i)(?:^|[^\p{L}])(?:the|in|since|until|by|of) ?$`)
 	// Am Hof 5, 1010 Wien; Via Roma 12, 00184 Roma: a name, a number, a postcode, a town. A round
-	// postcode counts something as often: Newsletter 12, 5000 Empfänger.
+	// figure counts something as often — Newsletter 12, 5000 Empfänger — unless the name is a street's or the postcode has
+	// its country's letters.
 	postalLine = regexp.MustCompile(wordStart + `(\p{Lu}[\p{L}\p{M}.'’-]+(?: [\p{L}\p{M}.'’-]+){0,3}) ` + house +
-		` ?, ?(?:[A-Z]{1,2}-)?(\d{4,5}) (?:[A-Z]{2} )?(\p{Lu}[\p{L}\p{M}]+)`)
+		` ?, ?([A-Z]{1,2}-)?(\d{4,5}) (?:[A-Z]{2} )?(\p{Lu}[\p{L}\p{M}]+)`)
+	squareName = regexp.MustCompile(`(?i)(?:platz|markt|weg|gasse|ring|hof|ufer|damm|steig|zeile|kai)$|^(?:am|an|auf|im|zum|zur|via|viale|piazza|corso) `)
 )
 
 // notAStreetName are the words that stand between a number and "Street", or in a town's place, without naming one: what
@@ -624,13 +692,20 @@ var (
 )
 
 func hasStreet(t string) bool {
+	noYears := blank(t, eventYear, false) // Avenida Festival 2026
 	for _, re := range streets {
-		if re.MatchString(t) {
+		if re.MatchString(noYears) {
 			return true
 		}
 	}
-	for _, m := range englishStreet.FindAllStringSubmatch(t, -1) {
-		if isStreetName(m[2], m[3]) {
+	for _, m := range persianNumber.FindAllStringSubmatch(t, -1) {
+		if !referenceWords[m[1]] {
+			return true
+		}
+	}
+	for _, m := range englishStreet.FindAllStringSubmatchIndex(t, -1) {
+		number, name, street := t[m[2]:m[3]], t[m[4]:m[5]], t[m[6]:m[7]]
+		if isStreetName(name, street) && !(inThe2000s(number) && yearBefore.MatchString(t[:m[2]])) {
 			return true
 		}
 	}
@@ -641,14 +716,24 @@ func hasStreet(t string) bool {
 		}
 	}
 	for _, m := range postalLine.FindAllStringSubmatch(t, -1) {
-		names := strings.Fields(strings.ToLower(m[1]))
-		last := strings.Trim(names[len(names)-1], ".")
-		if !referenceWords[last] && !numberWords[last] && !notAStreetName[last] && !notAStreetName[strings.ToLower(m[3])] &&
-			!isYear(m[2]) && !strings.HasSuffix(m[2], "00") {
+		if isPostalLine(m[1], m[2], m[3], m[4]) {
 			return true
 		}
 	}
 	return false
+}
+
+func isPostalLine(name, country, postcode, town string) bool {
+	words := strings.Fields(strings.ToLower(name))
+	last := strings.Trim(words[len(words)-1], ".")
+	if referenceWords[last] || numberWords[last] || notAStreetName[last] || notAStreetName[strings.ToLower(town)] {
+		return false
+	}
+	if country != "" {
+		return true
+	}
+	counted := strings.HasSuffix(postcode, "00") || strings.HasSuffix(postcode, "50")
+	return !isYear(postcode) && (!counted || squareName.MatchString(name))
 }
 
 // inThe2000s: "the 2026 Season Close" counts a year, not a house.

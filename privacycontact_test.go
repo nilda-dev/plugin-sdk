@@ -1,6 +1,7 @@
 package nilda
 
 import (
+	"math/rand/v2"
 	"strings"
 	"testing"
 	"time"
@@ -25,7 +26,9 @@ var contactTexts = map[string][]string{
 		"guest_06601234567", "booking 0660 1234567", "555-123-4567 555-123-4568", "for Lena (0660 1234567)",
 		"06601234567", "0660/1234567", "0660-1234567", "06.12.34.56.78", "Lena Gruber 0660/1234567", "SMS sent to 06601234567 on 2026-01-02", "llamar al 612 345 678",
 		"Contact: 612 345 678", "guest_0660_1234567", "guest_555_123_4567", "+43_660_1234567", "sms_06601234567", "Tél. 612345678", "cell: 5551234567", "Mob: 6601234567",
-		"Handynr. 6601234567", "SMS to 5551234567", "Rufnummer: 06601234567", "Kontaktnummer: 6601234567", "Notfallnummer: 06601234567", "Festnetznummer: 0316/123456", "Faxnr. 0316/123456",
+		"Handynr. 6601234567", "SMS to 5551234567", "phoneNumber: 06601234567", `{"phoneNumber":"06601234567"}`, "mobileNumber: 6601234567", "contactNumber: 06601234567",
+		"phonenumber: 555-123-4567", "Mobilfunknummer: 06601234567", "Rückrufnummer: 6601234567", "رقم الموبايل: 01012345678", "رقم المحمول 01012345678", "رقم الفاكس 0112345678",
+		"شماره گوشی ۰۹۱۲۳۴۵۶۷۸۹", "booking 0151 1234 5678", "AB12 0660 1234567 BE68 5390 0754 7034", "Rufnummer: 06601234567", "Kontaktnummer: 6601234567", "Notfallnummer: 06601234567", "Festnetznummer: 0316/123456", "Faxnr. 0316/123456",
 		"شماره تماس ۰۹۱۲۳۴۵۶۷۸۹", "شماره مهمان ۰۹۱۲۳۴۵۶۷۸۹", "شماره واتساپ ۰۹۱۲۳۴۵۶۷۸۹", "رقم الاتصال 0501234567", "رقم التواصل: 0501234567", "رقم الواتساب: 0501234567",
 		"Contact number: 06601234567", "guest number 06601234567", "order 1042:06601234567", "#1042:06601234567", "1:0660/1234567", "ref AB12 0660 1234567",
 		"TV55 0660 1234 5678", "order 1042 555-123-4567", "order 1042 (555) 123-4567",
@@ -40,7 +43,8 @@ var contactTexts = map[string][]string{
 		"Avda. de América nº 3", "Plaza Mayor, 1", "خیابان ولیعصر، کوچه یاس، پلاک ۱۲", "خيابان وليعصر پلاك ۱۲", "شارع الملك فهد 12", "شارع الملك فهد، مبنى ١٢", "١٢ شارع التحرير",
 		"hauptstrasse_12", "12 High Street", "12 High Street, London", "Hauptstraße 12/2/14", "Neubaugasse 7/1/12", "Hauptstraße Nr. 12", "12 Main  Street", "Hauptstraße  12",
 		"12B rue de Rivoli", "شارع الملك فهد، المبنى 12", "Paseo de Gracia 12", "4 Royal Crescent, Bath",
-		"خیابان آزادی، شماره ۱۲", "کوچه یاس، شماره ۵", "2045 Oak Street", "2012 Main Street, Springfield",
+		"خیابان آزادی، شماره ۱۲", "بلوار کشاورز، شماره ۱۲", "Hauptplatz 3, A-9500 Villach", "Bahnhofplatz 1, CH-8000 Zürich",
+		"Rathausplatz 1, 3100 Sankt Pölten", "Kornmarkt 2, 6900 Bregenz", "delivered to Paseo de Gracia 12 and invoiced", "Avenida de América 12 piso 3", "کوچه یاس، شماره ۵", "2045 Oak Street", "2012 Main Street, Springfield",
 	},
 	"": {
 		"", "booking", "marketing_unsubscribe_pending", "unmatched_withdrawal", "gift_card_recipient", "back_in_stock", "address", "phone", "email", "phone_number",
@@ -92,6 +96,14 @@ var contactTexts = map[string][]string{
 		"kept 7 years (BMF 2021-0.500.123)", "Gift card 1234 0567 8901 2345", "Licence key 1234 0567 8901 2345", "Tracking number: 1234 0567 8901", "Sendungsnummer 0034 0434 1234 5678 9012",
 		"SMS 1234567 sent", "SMS: 1000000 sent this year", "client number 1234567", "Newsletter 12, 5000 Empfänger", "Gruppe 3, 1500 Mitglieder", "Room 12, 1200 Guests",
 		"Zimmer 101 102 104", "Plätze 12 13 15 16", "Punkte 100 200 500", "VAT GB 123 4567 89", "VAT FR 40 303 265 045", "Konto 0532-0130-00", "iban de89 3704 0044 0532 0130 00",
+		"BE68 5390 0754 7034 is kept", "BE68 5390 0754 7034 for 7 years", "Remboursé sur BE68 5390 0754 7034 pour la commande 1042", "IBAN SE45 5000 0000 0583 9825 7466 was refunded",
+		"LT12 1000 0111 0100 1000 kept", "VAT no. GB 123 4567 89", "VAT number: GB 123 4567 89", "TVA FR 40 303 265 045", "N° TVA : FR 40 303 265 045", "USt-IdNr. BE 0123.456.789",
+		"VAT number IT 01234567890", "Tracking number 1234 567 890 1234", "Kontonummer 12 345 678 9012", "Seats 1042 200 300 4000", "Rechnung 1042 (14) 202600",
+		"Widerrufnummer: 1000456", "Abrufnummer 4500012345", "Aufrufnummer: 1000456", "فروشگاه خیابان آزادی، فاکتور شماره ۱۰۴۲", "تحویل در خیابان آزادی، سفارش شماره ۱۲۳۴",
+		"Tracking number 9400 1118 0922 3033 0054 23", "Sendungsnummer 0034 0434 1234 5678 90", "SMS to 1000000 subscribers", "SMS an 1234567 Empfänger", "Call no. 1000456 logged",
+		"Anruf Nr. 1000456", "le numéro de client 123 456 789", "número de cliente: 123 456 789", "SMS-0123456789", "Avenida Festival 2026", "Camino de Santiago 2026",
+		"Kept for the 2026 Wall Street Conference", "Newsletter 12, 5250 Empfänger", "Gruppe 3, 1250 Mitglieder",
+		"ref \u212a\u212a11\u212a\u212a\u212a\u212a\u212a\u212a\u212a\u212a",
 		"Paseo Marítimo, 4 personas", "Camino de Santiago, 12 etapas", "Avenida Festival, 2 entradas",
 	},
 }
@@ -191,4 +203,26 @@ func FuzzContactShape(f *testing.F) {
 		}
 	}
 	f.Fuzz(func(_ *testing.T, s string) { contactShape(s) })
+}
+
+// The same over texts built of the pieces the patterns look for, which random bytes seldom reach: a letter that folds to
+// an ASCII one stopped the first version of the IBAN check.
+func TestNoMixOfItsOwnPiecesPanicsTheContactRule(t *testing.T) {
+	pieces := strings.Split("0|00|0660|1234567|555|12|2026|01|1042|+|(|)|-|.|/|–|_| | |,|:|#|@|a|AB|AB12|BE68|\u212a|\u212a\u212a11|\u212a\u212a\u212a\u212a|KK11|\u017f|İ|ß|order|tel|no.|شماره|خیابان|پلاک|رقم|ال|"+
+		"Main|Street|Straße|Calle|C/|Avenida|A-|Wien|EUR|€|\u200b|\xff|٠|۹|𝟗|\n|\"", "|")
+	rnd := rand.New(rand.NewPCG(1, 2))
+	for range 60_000 {
+		var b strings.Builder
+		for range 1 + rnd.IntN(14) {
+			b.WriteString(pieces[rnd.IntN(len(pieces))])
+		}
+		func() {
+			defer func() {
+				if p := recover(); p != nil {
+					t.Fatalf("%q: %v", b.String(), p)
+				}
+			}()
+			contactShape(b.String())
+		}()
+	}
 }
