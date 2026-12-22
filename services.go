@@ -238,9 +238,9 @@ func Serves[In, Out any](contract, method string, fn func(ctx context.Context, i
 // serviceProviderOf is what answers a plugin's service hooks: its own ServiceMethods, or — for a plugin that
 // implements Carrier, CatalogProvider, OrdersProvider, DeliverablesProvider, AttributeProvider, AttributeValuesProvider,
 // ShopEventsProvider, AdIdentifiersProvider, RewardsProvider, SubscriptionsProvider, AccountSectionsProvider, ShopImportProvider,
-// OptionsProvider, MarketingProvider, FulfilmentProvider or ShopInvoicesProvider and wrote no ServiceMethods — their methods (CarrierMethods, CatalogMethods,
+// OptionsProvider, MarketingProvider, FulfilmentProvider, ShopInvoicesProvider or ShopLedgerProvider and wrote no ServiceMethods — their methods (CarrierMethods, CatalogMethods,
 // OrdersMethods, DeliverablesMethods, AttributeMethods, AttributeValuesMethods, ShopEventsMethods, RewardsMethods,
-// SubscriptionsMethods, AccountSectionsMethods, ShopImportMethods, OptionsMethods, MarketingMethods, FulfilmentMethods, ShopInvoicesMethods), so a provider that forgot the one line is still answered rather than failing
+// SubscriptionsMethods, AccountSectionsMethods, ShopImportMethods, OptionsMethods, MarketingMethods, FulfilmentMethods, ShopInvoicesMethods, ShopLedgerMethods), so a provider that forgot the one line is still answered rather than failing
 // every call. A plugin may be several.
 func serviceProviderOf(h Handler) ServiceProvider {
 	if sp, is := h.(ServiceProvider); is {
@@ -294,6 +294,9 @@ func serviceProviderOf(h Handler) ServiceProvider {
 	}
 	if c, is := h.(ShopInvoicesProvider); is {
 		methods = append(methods, ShopInvoicesMethods(c)...)
+	}
+	if c, is := h.(ShopLedgerProvider); is {
+		methods = append(methods, ShopLedgerMethods(c)...)
 	}
 	if methods == nil {
 		return nil

@@ -223,6 +223,7 @@ const ContractShopEvents
 const ContractShopFulfilment
 const ContractShopImport
 const ContractShopInvoices
+const ContractShopLedger
 const ContractShopMarketing
 const ContractShopOptions
 const ContractShopOrders
@@ -506,6 +507,17 @@ const LayoutSection
 const LayoutWidget
 const LayoutWrittenToPage
 const LayoutWrittenToWorkingVersion
+const LedgerDisputeReturned
+const LedgerDisputeWithdrawn
+const LedgerIn
+const LedgerOut
+const LedgerPayment
+const LedgerPaymentReturned
+const LedgerRefund
+const LedgerRefundReturned
+const LedgerVoucherAdjusted
+const LedgerVoucherExpired
+const LedgerVoucherIssued
 const LicenceActive
 const LicenceGrace
 const LicenceLapsed
@@ -740,6 +752,8 @@ const MaxShopImportRefs
 const MaxShopImportText
 const MaxShopImportUnmapped
 const MaxShopInvoicesPage
+const MaxShopLedgerPage
+const MaxShopLedgerText
 const MaxSubscriptionCycles
 const MaxSubscriptionLines
 const MaxSubscriptionSKUs
@@ -1023,6 +1037,9 @@ const ShopInvoiceGet
 const ShopInvoiceStatusSet
 const ShopInvoicesIssued
 const ShopInvoicesList
+const ShopLedgerList
+const ShopLedgerRead
+const ShopLedgerTotals
 const ShopTipOfferedBy
 const SiteFieldChoice
 const SiteFieldFile
@@ -3378,6 +3395,51 @@ field ShopIssuedAnswer.Invoices []ShopInvoice json:invoices
 field ShopIssuedAnswer.More bool json:more
 field ShopIssuedRequest.AfterSequence int64 json:after_sequence
 field ShopIssuedRequest.Limit int json:limit
+field ShopLedgerFact.AmountMinor int64 json:amount_minor
+field ShopLedgerFact.CarriedBy string json:carried_by
+field ShopLedgerFact.CorrectionNumber string json:correction_number
+field ShopLedgerFact.CreditNoteNumber string json:credit_note_number
+field ShopLedgerFact.Currency string json:currency
+field ShopLedgerFact.Day string json:day
+field ShopLedgerFact.Direction string json:direction
+field ShopLedgerFact.Estimated bool json:moved_at_estimated
+field ShopLedgerFact.FactID string json:fact_id
+field ShopLedgerFact.FeeCurrency string json:fee_currency
+field ShopLedgerFact.FeeMinor *int64 json:fee_minor
+field ShopLedgerFact.Gateway string json:gateway
+field ShopLedgerFact.GatewayReference string json:gateway_reference
+field ShopLedgerFact.Instrument string json:instrument
+field ShopLedgerFact.InvoiceNumber string json:invoice_number
+field ShopLedgerFact.Kind string json:kind
+field ShopLedgerFact.MovedAt time.Time json:moved_at
+field ShopLedgerFact.NoCreditNote string json:no_credit_note
+field ShopLedgerFact.OrderID string json:order_id
+field ShopLedgerFact.OrderRef string json:order_ref
+field ShopLedgerFact.ParentID string json:parent_id
+field ShopLedgerFact.PayoutAt *time.Time json:payout_at
+field ShopLedgerFact.PayoutID string json:payout_id
+field ShopLedgerFact.RefundID string json:refund_id
+field ShopLedgerFact.Sequence int64 json:sequence
+field ShopLedgerFact.VoucherID string json:voucher_id
+field ShopLedgerFacts.Complete bool json:complete
+field ShopLedgerFacts.Facts []ShopLedgerFact json:facts
+field ShopLedgerFacts.More bool json:more
+field ShopLedgerListRequest.AfterSequence int64 json:after_sequence
+field ShopLedgerListRequest.From string json:from
+field ShopLedgerListRequest.Limit int json:limit
+field ShopLedgerListRequest.To string json:to
+field ShopLedgerReadRequest.AfterSequence int64 json:after_sequence
+field ShopLedgerReadRequest.Limit int json:limit
+field ShopLedgerTotal.Count int json:count
+field ShopLedgerTotal.Currency string json:currency
+field ShopLedgerTotal.Gateway string json:gateway
+field ShopLedgerTotal.InMinor int64 json:in_minor
+field ShopLedgerTotal.Kind string json:kind
+field ShopLedgerTotal.OutMinor int64 json:out_minor
+field ShopLedgerTotalsAnswer.Complete bool json:complete
+field ShopLedgerTotalsAnswer.Totals []ShopLedgerTotal json:totals
+field ShopLedgerTotalsRequest.From string json:from
+field ShopLedgerTotalsRequest.To string json:to
 field ShopOrder.Currency string json:currency
 field ShopOrder.CustomerUserID string json:customer_user_id
 field ShopOrder.Email string json:email
@@ -3894,6 +3956,7 @@ func HTTPClient(time.Duration) (*http.Client)
 func HashEmailForAds(string, string) (string, error)
 func HostPluginMap() (map[int]plugin.PluginSet)
 func LabelIn(map[string]string, string) (string)
+func LedgerDirectionOf(string) (string)
 func LicenceStates() ([]LicenceState)
 func LimitDatastorePool(*sql.DB) (*sql.DB)
 func LoadWords(fs.FS, string) (*Words, error)
@@ -3961,8 +4024,10 @@ func ShopInvoiceEventFor(ShopInvoice, string) (ShopInvoiceEvent)
 func ShopInvoiceEventOf(string) (string)
 func ShopInvoiceEventTypes() ([]string)
 func ShopInvoicesMethods(ShopInvoicesProvider) ([]ServiceMethod)
+func ShopLedgerMethods(ShopLedgerProvider) ([]ServiceMethod)
 func ShowPricesIncludingTax(context.Context) (bool)
 func ShowsPricesIncludingTax(*http.Request) (bool)
+func SortShopLedgerTotals([]ShopLedgerTotal)
 func SplitServiceHook(string) (string, string, bool)
 func StartHTTP(http.Handler) (string, error)
 func StartHTTPWith(http.Handler, HTTPOptions) (string, error)
@@ -3970,6 +4035,7 @@ func SubscriptionEvents() ([]string)
 func SubscriptionRefusals() ([]string)
 func SubscriptionsMethods(SubscriptionsProvider) ([]ServiceMethod)
 func SumInvoiceTax([]ShopInvoiceLine) ([]ShopInvoiceTax)
+func SumShopLedger([]ShopLedgerFact) ([]ShopLedgerTotal)
 func Supports([]string, string) (bool)
 func SupportsOf(PaymentMethod) ([]string)
 func SuppressionReasons() ([]string)
@@ -4099,6 +4165,9 @@ imethod ShopInvoicesProvider.SetEInvoiceStatus(context.Context, EInvoiceStatusRe
 imethod ShopInvoicesProvider.ShopInvoice(context.Context, ShopInvoiceRequest) (ShopInvoiceAnswer, error)
 imethod ShopInvoicesProvider.ShopInvoices(context.Context, ShopInvoicesRequest) (ShopInvoicesAnswer, error)
 imethod ShopInvoicesProvider.ShopInvoicesIssued(context.Context, ShopIssuedRequest) (ShopIssuedAnswer, error)
+imethod ShopLedgerProvider.ShopLedger(context.Context, ShopLedgerReadRequest) (ShopLedgerFacts, error)
+imethod ShopLedgerProvider.ShopLedgerPeriod(context.Context, ShopLedgerListRequest) (ShopLedgerFacts, error)
+imethod ShopLedgerProvider.ShopLedgerSums(context.Context, ShopLedgerTotalsRequest) (ShopLedgerTotalsAnswer, error)
 imethod SubscriptionLinksProvider.MethodUpdateLink(context.Context, SubscriptionMethodLinkRequest) (SubscriptionLinkAnswer, error)
 imethod SubscriptionLinksProvider.RenewalPayLink(context.Context, SubscriptionPayLinkRequest) (SubscriptionLinkAnswer, error)
 imethod SubscriptionsProvider.PlaceRenewal(context.Context, SubscriptionRenewalRequest) (SubscriptionRenewalAnswer, error)
@@ -4295,6 +4364,9 @@ method (*Services) ShopImportSettings(context.Context, string, ShopImportSetting
 method (*Services) ShopInvoice(context.Context, ShopInvoiceRequest) (ShopInvoiceAnswer, error)
 method (*Services) ShopInvoices(context.Context, ShopInvoicesRequest) (ShopInvoicesAnswer, error)
 method (*Services) ShopInvoicesIssued(context.Context, ShopIssuedRequest) (ShopIssuedAnswer, error)
+method (*Services) ShopLedger(context.Context, ShopLedgerReadRequest) (ShopLedgerFacts, error)
+method (*Services) ShopLedgerPeriod(context.Context, ShopLedgerListRequest) (ShopLedgerFacts, error)
+method (*Services) ShopLedgerSums(context.Context, ShopLedgerTotalsRequest) (ShopLedgerTotalsAnswer, error)
 method (*Services) ShopOrder(context.Context, string) (ShopOrderResult, error)
 method (*Services) SuggestAddresses(context.Context, string, AddressSuggestRequest) (AddressSuggestAnswer, error)
 method (*Services) TrackShipment(context.Context, string, TrackRequest) (TrackResult, error)
@@ -4521,6 +4593,13 @@ method (ShopInvoicesAnswer) ValidateFor(ShopInvoicesRequest) (error)
 method (ShopInvoicesRequest) Validate() (error)
 method (ShopIssuedAnswer) ValidateFor(ShopIssuedRequest) (error)
 method (ShopIssuedRequest) Validate() (error)
+method (ShopLedgerFact) Validate() (error)
+method (ShopLedgerFacts) ValidateForList(ShopLedgerListRequest) (error)
+method (ShopLedgerFacts) ValidateForRead(ShopLedgerReadRequest) (error)
+method (ShopLedgerListRequest) Validate() (error)
+method (ShopLedgerReadRequest) Validate() (error)
+method (ShopLedgerTotalsAnswer) Validate() (error)
+method (ShopLedgerTotalsRequest) Validate() (error)
 method (ShopOrder) Validate() (error)
 method (ShopOrderEvent) Validate() (error)
 method (ShopOrderRequest) Validate() (error)
@@ -5036,6 +5115,14 @@ type ShopInvoicesProvider
 type ShopInvoicesRequest
 type ShopIssuedAnswer
 type ShopIssuedRequest
+type ShopLedgerFact
+type ShopLedgerFacts
+type ShopLedgerListRequest
+type ShopLedgerProvider
+type ShopLedgerReadRequest
+type ShopLedgerTotal
+type ShopLedgerTotalsAnswer
+type ShopLedgerTotalsRequest
 type ShopOrder
 type ShopOrderEvent
 type ShopOrderLine

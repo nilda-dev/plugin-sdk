@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## Unreleased (doors of the shop: lines somebody else makes and sends, `shop.fulfilment/v1`; its issued documents, `shop.invoices/v1`)
+## Unreleased (doors of the shop: lines somebody else makes and sends, `shop.fulfilment/v1`; its issued documents, `shop.invoices/v1`; its money movements, `shop.ledger/v1`)
 
 ### Added
 
@@ -22,6 +22,12 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   stands; a document is claimed before it is sent, so it is sent once). Three events, `ecommerce.invoice.issued`,
   `ecommerce.credit_note.issued` and `ecommerce.invoice.corrected`, with nobody's name in them. `nildatest.ShopInvoices` is the
   test kit.
+- **`shop.ledger/v1`** (EXPERIMENTAL, `docs/SHOP_LEDGER.md`, `shopledger.go`): the shop's money movements as facts that never
+  change, for a plugin that keeps books: payments, refunds, refunds a bank sent back, disputed money taken and given back, and
+  gift cards and store credit that belong to no order's invoice. `facts.read` (after a sequence), `facts.list` (a period) and
+  `facts.totals` (the period's sums, to prove a reader holds every fact); `complete` says when the shop's past is not numbered
+  yet. `ShopLedgerProvider` and `ShopLedgerMethods` for the shop; `Services.ShopLedger`, `.ShopLedgerPeriod` and
+  `.ShopLedgerSums` for the plugin; `nildatest.ShopLedger` is the test kit.
 
 ## v0.95.0 — 2026-12-22 (a download that can go on where it stopped, `OpenMediaFile`; a renewal's quote names its day, `PeriodStart`)
 

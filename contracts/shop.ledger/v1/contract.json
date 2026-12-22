@@ -1,0 +1,377 @@
+{
+  "name": "shop.ledger/v1",
+  "description": "The shop's money movements as facts that never change (SHOP_LEDGER.md): payments, refunds, refunds a bank sent back, disputed money taken and given back, and gift cards and store credit that belong to no order's invoice; each with its own day, its direction and the document it settles, after a sequence, by period, and summed. They name orders, never a person.",
+  "methods": [
+    {
+      "name": "facts.read",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. The money movements after a sequence, in rising sequence, at most 100 a page; more says another page follows, and complete false that some movements have no sequence yet.",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner reads an order's money through the shop's own abilities (list_orders, sales_report); this is how a plugin that keeps books reads every movement once",
+      "input": {
+        "type": "object",
+        "properties": {
+          "after_sequence": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "after_sequence"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "facts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "fact_id": {
+                  "type": "string"
+                },
+                "sequence": {
+                  "type": "integer"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "moved_at": {
+                  "type": "string"
+                },
+                "moved_at_estimated": {
+                  "type": "boolean"
+                },
+                "day": {
+                  "type": "string"
+                },
+                "amount_minor": {
+                  "type": "integer"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "direction": {
+                  "type": "string"
+                },
+                "order_id": {
+                  "type": "string"
+                },
+                "order_ref": {
+                  "type": "string"
+                },
+                "invoice_number": {
+                  "type": "string"
+                },
+                "credit_note_number": {
+                  "type": "string"
+                },
+                "correction_number": {
+                  "type": "string"
+                },
+                "no_credit_note": {
+                  "type": "string"
+                },
+                "gateway": {
+                  "type": "string"
+                },
+                "instrument": {
+                  "type": "string"
+                },
+                "gateway_reference": {
+                  "type": "string"
+                },
+                "parent_id": {
+                  "type": "string"
+                },
+                "carried_by": {
+                  "type": "string"
+                },
+                "voucher_id": {
+                  "type": "string"
+                },
+                "refund_id": {
+                  "type": "string"
+                },
+                "fee_minor": {
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "fee_currency": {
+                  "type": "string"
+                },
+                "payout_id": {
+                  "type": "string"
+                },
+                "payout_at": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "fact_id",
+                "sequence",
+                "kind",
+                "moved_at",
+                "day",
+                "amount_minor",
+                "currency",
+                "direction"
+              ]
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "facts",
+          "more",
+          "complete"
+        ]
+      }
+    },
+    {
+      "name": "facts.list",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. The money movements whose day is in a period, both days included, in rising sequence, at most 100 a page; go on after the last one's sequence while more is true.",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner reads an order's money through the shop's own abilities (list_orders, sales_report); this is how a plugin that keeps books reads every movement once",
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "after_sequence": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "facts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "fact_id": {
+                  "type": "string"
+                },
+                "sequence": {
+                  "type": "integer"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "moved_at": {
+                  "type": "string"
+                },
+                "moved_at_estimated": {
+                  "type": "boolean"
+                },
+                "day": {
+                  "type": "string"
+                },
+                "amount_minor": {
+                  "type": "integer"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "direction": {
+                  "type": "string"
+                },
+                "order_id": {
+                  "type": "string"
+                },
+                "order_ref": {
+                  "type": "string"
+                },
+                "invoice_number": {
+                  "type": "string"
+                },
+                "credit_note_number": {
+                  "type": "string"
+                },
+                "correction_number": {
+                  "type": "string"
+                },
+                "no_credit_note": {
+                  "type": "string"
+                },
+                "gateway": {
+                  "type": "string"
+                },
+                "instrument": {
+                  "type": "string"
+                },
+                "gateway_reference": {
+                  "type": "string"
+                },
+                "parent_id": {
+                  "type": "string"
+                },
+                "carried_by": {
+                  "type": "string"
+                },
+                "voucher_id": {
+                  "type": "string"
+                },
+                "refund_id": {
+                  "type": "string"
+                },
+                "fee_minor": {
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "fee_currency": {
+                  "type": "string"
+                },
+                "payout_id": {
+                  "type": "string"
+                },
+                "payout_at": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "fact_id",
+                "sequence",
+                "kind",
+                "moved_at",
+                "day",
+                "amount_minor",
+                "currency",
+                "direction"
+              ]
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "facts",
+          "more",
+          "complete"
+        ]
+      }
+    },
+    {
+      "name": "facts.totals",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. A period's money movements counted and summed per currency, kind and gateway, worked out apart from the pages, so a reader can prove it holds them all.",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner reads an order's money through the shop's own abilities (list_orders, sales_report); this is how a plugin that keeps books reads every movement once",
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "totals": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "currency": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "gateway": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                },
+                "in_minor": {
+                  "type": "integer"
+                },
+                "out_minor": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "currency",
+                "kind",
+                "count",
+                "in_minor",
+                "out_minor"
+              ]
+            }
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "totals",
+          "complete"
+        ]
+      }
+    }
+  ],
+  "status": "experimental"
+}

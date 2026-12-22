@@ -101,6 +101,8 @@ field ServiceCallLog.RequestID string
 field ShopEvent.Data map[string]any
 field ShopEvent.Type string
 field ShopInvoices.PageBytes int
+field ShopLedger.Numbering bool
+field ShopLedger.Page int
 field SitePage.Body json.RawMessage
 field SitePage.HeadMeta *nilda.HeadMeta
 field SitePage.ID string
@@ -190,6 +192,7 @@ func NewSecrets() (*Secrets)
 func NewServices() (*Services)
 func NewShopEvents() (*ShopEvents)
 func NewShopInvoices() (*ShopInvoices)
+func NewShopLedger() (*ShopLedger)
 func NewShopMarketing() (*ShopMarketing)
 func NewSite() (*Site)
 func NewStorefront(nilda.Commerce) (*Storefront)
@@ -339,6 +342,12 @@ method (*ShopInvoices) ShopInvoice(context.Context, nilda.ShopInvoiceRequest) (n
 method (*ShopInvoices) ShopInvoices(context.Context, nilda.ShopInvoicesRequest) (nilda.ShopInvoicesAnswer, error)
 method (*ShopInvoices) ShopInvoicesIssued(context.Context, nilda.ShopIssuedRequest) (nilda.ShopIssuedAnswer, error)
 method (*ShopInvoices) Statuses(string) ([]nilda.EInvoiceStatus)
+method (*ShopLedger) Move(nilda.ShopLedgerFact) (nilda.ShopLedgerFact, error)
+method (*ShopLedger) ServiceMethods() ([]nilda.ServiceMethod)
+method (*ShopLedger) Settle(int64, string, string, string)
+method (*ShopLedger) ShopLedger(context.Context, nilda.ShopLedgerReadRequest) (nilda.ShopLedgerFacts, error)
+method (*ShopLedger) ShopLedgerPeriod(context.Context, nilda.ShopLedgerListRequest) (nilda.ShopLedgerFacts, error)
+method (*ShopLedger) ShopLedgerSums(context.Context, nilda.ShopLedgerTotalsRequest) (nilda.ShopLedgerTotalsAnswer, error)
 method (*ShopMarketing) Consent(string, string, time.Time)
 method (*ShopMarketing) Contact(string) (nilda.MarketingContact, bool)
 method (*ShopMarketing) Events() ([]nilda.MarketingConsentChanged)
@@ -439,6 +448,7 @@ type Services
 type ShopEvent
 type ShopEvents
 type ShopInvoices
+type ShopLedger
 type ShopMarketing
 type Site
 type SitePage

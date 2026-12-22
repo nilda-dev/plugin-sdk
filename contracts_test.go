@@ -235,7 +235,7 @@ const deliverablesAgentReason = "what was delivered is shown to its buyer; the o
 // contractDefs is every contract this module defines.
 var contractDefs = []contractDef{paymentsV1, shippingCarrierV1, shopCatalogV1, shopOrdersV1,
 	shopDeliverablesV1, siteReaderV1, shopAttributesV1, shopAttributeValuesV1, shopEventsV1, shopRewardsV1, shopSubscriptionsV1,
-	shopAccountSectionsV1, shopImportV1, shopOptionsV1, shopMarketingV1, shopFulfilmentV1, shopInvoicesV1}
+	shopAccountSectionsV1, shopImportV1, shopOptionsV1, shopMarketingV1, shopFulfilmentV1, shopInvoicesV1, shopLedgerV1}
 
 // shopOptionsV1 is door D3's option prices (SHOP_OPTIONS.md): an options plugin writes its groups onto the shop's products,
 // the shop stores, draws, checks and prices them. One shop answers, so a failure blocks; every write is a write command.
@@ -575,6 +575,34 @@ var shopInvoicesV1 = contractDef{
 
 const shopInvoicesAgentReason = "the owner reads invoices, credit notes and corrections through the shop's own abilities " +
 	"(list_invoices, order_invoice); this is how a plugin that sends or books them reads their figures"
+
+// shopLedgerV1 is the shop's money movements (SHOP_LEDGER.md): the half of a bookkeeping plugin's reads that no document
+// states. Experimental until its first plugin ships.
+var shopLedgerV1 = contractDef{
+	name:   ContractShopLedger,
+	status: ContractExperimental,
+	description: "The shop's money movements as facts that never change (SHOP_LEDGER.md): payments, refunds, refunds a bank sent " +
+		"back, disputed money taken and given back, and gift cards and store credit that belong to no order's invoice; each with " +
+		"its own day, its direction and the document it settles, after a sequence, by period, and summed. They name orders, never " +
+		"a person.",
+	methods: []methodDef{
+		{ContractMethod{Name: ShopLedgerRead, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: shopLedgerAgentReason,
+			Description: "EXPERIMENTAL. The money movements after a sequence, in rising sequence, at most 100 a page; more says another page follows, and complete false that some movements have no sequence yet."},
+			ShopLedgerReadRequest{}, ShopLedgerFacts{}},
+		{ContractMethod{Name: ShopLedgerList, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: shopLedgerAgentReason,
+			Description: "EXPERIMENTAL. The money movements whose day is in a period, both days included, in rising sequence, at most 100 a page; go on after the last one's sequence while more is true."},
+			ShopLedgerListRequest{}, ShopLedgerFacts{}},
+		{ContractMethod{Name: ShopLedgerTotals, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: shopLedgerAgentReason,
+			Description: "EXPERIMENTAL. A period's money movements counted and summed per currency, kind and gateway, worked out apart from the pages, so a reader can prove it holds them all."},
+			ShopLedgerTotalsRequest{}, ShopLedgerTotalsAnswer{}},
+	},
+}
+
+const shopLedgerAgentReason = "the owner reads an order's money through the shop's own abilities (list_orders, sales_report); this is how " +
+	"a plugin that keeps books reads every movement once"
 
 // render builds a contract file from its definition.
 func (d contractDef) render(t *testing.T) []byte {

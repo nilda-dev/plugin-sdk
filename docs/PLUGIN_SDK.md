@@ -4243,6 +4243,20 @@ category is `TaxCategoryOf`), a `ShopInvoiceNationalVAT` when its currency is no
 is about, a `ShopInvoiceCorrected` on a correction, and the order's `ShopInvoicePayment`s. Test against
 `nildatest.ShopInvoices` (`NewShopInvoices`).
 
+### The shop's money movements (`shop.ledger/v1`, experimental)
+
+`docs/SHOP_LEDGER.md` is the whole of it (`shopledger.go`). For a plugin that keeps books: every payment, refund, chargeback
+and voucher movement as a `ShopLedgerFact` that never changes, on the day it happened. The shop implements
+`ShopLedgerProvider`; `ShopLedgerMethods` answers, and `Serve` finds it by itself:
+
+- `facts.read`: `ShopLedgerReadRequest` → `ShopLedgerFacts`, what came after a sequence. Ask with `Services.ShopLedger`.
+- `facts.list`: `ShopLedgerListRequest` → `ShopLedgerFacts`, a period's. Ask with `Services.ShopLedgerPeriod` while `More` is
+  true.
+- `facts.totals`: `ShopLedgerTotalsRequest` → `ShopLedgerTotalsAnswer`. Ask with `Services.ShopLedgerSums` and compare with
+  `SumShopLedger` of what you read: a `ShopLedgerTotal` per currency, kind and gateway, both in `SortShopLedgerTotals`' order.
+
+`Complete` false means some movements are not told yet: do not close a period on it. `LedgerDirectionOf` is the way a kind goes.
+
 ### The shop's marketing consent (`shop.marketing/v1`, experimental)
 
 `docs/SHOP_MARKETING.md` is the whole of it (`shopmarketing.go`). The shop implements `MarketingProvider`;
