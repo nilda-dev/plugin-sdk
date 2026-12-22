@@ -13,7 +13,8 @@ import (
 // A plugin that delivers what an order bought — a licence key, a gift card's code, an event ticket — hears the shop's
 // ecommerce.order_paid, ecommerce.order_refunded and ecommerce.order_cancelled events, which carry only the order's
 // id. It then reads the order here: its lines (which SKUs, how many, how many came back), the buyer's email and the
-// language the shop writes to them in. The shop PROVIDES shop.orders/v1; such a plugin REQUIRES it.
+// language the shop writes to them in — the email only for a plugin that delivers a line of that order (ShopOrder.Email).
+// The shop PROVIDES shop.orders/v1; such a plugin REQUIRES it.
 //
 // What the plugin delivered comes back to the buyer through shop.deliverables/v1, which the plugin PROVIDES and the
 // shop USES: the shop shows the items on its thank-you page and in the buyer's account, and treats the SKUs the
@@ -74,10 +75,11 @@ type ShopOrder struct {
 	// delivery is owed.
 	Status string `json:"status"`
 	Paid   bool   `json:"paid"`
-	// Email is the buyer's; Locale the language the shop writes to them in. Email is here to DELIVER what the order
-	// bought — a licence key, a ticket — and for nothing else: never send it, hashed or not, to an ad network or an
-	// analytics service unless the order's consent says the buyer allowed it (shop.events/v1's
-	// ConsentSnapshot.AdUserDataGranted).
+	// Email is the buyer's; Locale the language the shop writes to them in. The shop gives Email only to a plugin that
+	// delivers a line of this order (its shop.deliverables/v1 describe names the SKU) and answers "" to any other: it is
+	// here to DELIVER what the order bought — a licence key, a ticket — and for nothing else. Never send it, hashed or
+	// not, to an ad network or an analytics service: a plugin that needs an address for ads asks ad_identifiers.get
+	// (shop.events/v1), which answers it hashed, and only where the order's consent allows it.
 	Email  string `json:"email"`
 	Locale string `json:"locale"`
 	// CustomerUserID is Core's account id of the buyer who was signed in when the order was placed; "" for a guest.

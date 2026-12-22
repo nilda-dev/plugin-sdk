@@ -12,11 +12,13 @@ The plugin reads the rest here.
 
 | Method | Asks | Answers |
 |---|---|---|
-| `order.get` | `ShopOrderRequest`: the order's id | `ShopOrderResult`: `found`, and the `ShopOrder` — reference, status, `paid`, the buyer's email and the language the shop writes to them in, currency, total, and each line's SKU, title, quantity and `quantity_refunded` |
+| `order.get` | `ShopOrderRequest`: the order's id | `ShopOrderResult`: `found`, and the `ShopOrder` — reference, status, `paid`, the buyer's email (only for a plugin that delivers a line of the order, "" for any other) and the language the shop writes to them in, currency, total, and each line's SKU, title, quantity and `quantity_refunded` |
 
 One shop answers; nobody answering is an error (fallback `block`), and the plugin tries again at its next pass. The
 buyer's email is personal data: a plugin that requires this contract says in its manifest's `processing` what it does
-with it.
+with it. The shop gives the address only to a plugin that delivers a line of that order — one whose
+`shop.deliverables/v1` `describe` names the line's SKU — and answers an empty `email` to any other, whatever contract it
+declared. An ad or analytics plugin asks `ad_identifiers.get` instead (`SHOP_EVENTS.md`).
 
 ## `shop.deliverables/v1` — a delivering plugin provides, the shop uses
 

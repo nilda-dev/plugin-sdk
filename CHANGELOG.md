@@ -8,6 +8,33 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.95.0 — unreleased (a download that can go on where it stopped, `OpenMediaFile`)
+
+### Added
+
+- **`API.OpenMediaFile`, `MediaOpen`, `ErrMediaStalled`, `DefaultMediaIdleTimeout`**, `MediaBytes.Status`, `.ETag`,
+  `.AcceptRanges`, `.ContentRange`, `.Offset` and `.Total`, and `APIError.ContentRange` (`mediastream.go`; PLUGIN_SDK.md,
+  "A download that can go on"; plugin-commerce's security backlog row 29). `MediaFile` has had no total timeout since
+  v0.62.0, but a plugin could not pass a visitor's `Range` on, so a cut download of a big file began again at the first
+  byte. It now can, with `If-Range`, and is told which part it got; Core's file route has served ranges all along. A part
+  whose `Content-Range` does not say which part it is, or not the length that came, is refused rather than handed on.
+  Works on any Core that has the file route.
+
+### Changed
+
+- **`MediaFile` stops waiting for a Core that went silent.** Only the caller's `ctx` bounded a read, so one with no deadline
+  waited for ever when Core, or its storage, stopped sending midway. After 60 seconds with no byte the read now fails with
+  `ErrMediaStalled`. The clock runs only while a read waits: a visitor on a slow line never meets it, however long their
+  download takes.
+- `nildatest.Site` serves a file as Core does: an `ETag`, one `Range` as 206, 416 with the length for one outside the file,
+  and the whole file for an `If-Range` that names other bytes.
+- **`SetContentTerms` takes the taxonomy's key as your manifest declares it.** Core answers an item's terms by the key it
+  stores, a slug, so with the declared spelling nothing was ever taken off: the old terms were sent back as another
+  taxonomy's. PLUGIN_SDK.md says the two spellings of a key ("A taxonomy's key has two spellings").
+- `ShopOrder.Email` and ORDERS.md say who is given it: the shop answers the buyer's address only to a plugin that delivers a
+  line of that order, and "" to any other. The shop has done so since 2026-11; the text said every plugin got it.
+
+
 ## v0.94.0 — 2026-12-22 (whether a call stands on its own or is a step, `RunKind`; one rule for a form's value, `CheckFormValue`; an erasure's words name nobody's contact; Core's panel cards, known and never declared)
 
 ### Added

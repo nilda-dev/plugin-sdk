@@ -1,6 +1,8 @@
 package nildatest
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -714,7 +716,7 @@ func (s *Site) serve(h *Host, w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Cache-Control", "private, no-store")
 		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": m.item.Filename}))
-		serveMediaBytes(w, m)
+		serveMediaBytes(w, r, m)
 	case "PATCH media/*":
 		m, ok := s.media[parts[1]]
 		if !ok {
@@ -756,7 +758,7 @@ func (s *Site) serve(h *Host, w http.ResponseWriter, r *http.Request) {
 		default:
 			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": m.item.Filename}))
 		}
-		serveMediaBytes(w, m)
+		serveMediaBytes(w, r, m)
 	default:
 		writeError(w, notFound("no such route: %s %s", r.Method, r.URL.Path))
 	}
@@ -796,10 +798,17 @@ func (s *Site) upload(w http.ResponseWriter, r *http.Request) {
 	answer(w, http.StatusCreated, item, nil)
 }
 
-func serveMediaBytes(w http.ResponseWriter, m *siteMedia) {
+// serveMediaBytes writes a file as Core's writeFile does: an ETag of its bytes, If-None-Match, and one range — 206 with
+// its place, 416 with the length for one outside the file, and the whole file for a list of ranges or an If-Range that
+// names other bytes.
+func serveMediaBytes(w http.ResponseWriter, r *http.Request, m *siteMedia) {
 	w.Header().Set("Content-Type", m.item.MimeType)
-	w.Header().Set("Content-Length", strconv.Itoa(len(m.data)))
-	_, _ = w.Write(m.data)
+	w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(m.data)))
+	if v := r.Header.Get("Range"); len(m.data) == 0 || !strings.HasPrefix(v, "bytes=") || strings.Contains(v, ",") {
+		r = r.Clone(r.Context())
+		r.Header.Del("Range")
+	}
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(m.data))
 }
 
 // allowed reports whether the capabilities granted now carry scope.

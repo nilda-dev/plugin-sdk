@@ -348,7 +348,8 @@ func (a *API) TermContents(ctx context.Context, termIDs []string, q TermContentQ
 }
 
 // ContentTerms reads every term a content item carries, by taxonomy key — GET /content/{type}/{id}/terms,
-// `taxonomy.read`. A taxonomy the item has no term of is absent.
+// `taxonomy.read`. A taxonomy the item has no term of is absent. The key is the one Core STORES, a slug: a taxonomy your
+// manifest declares as "acme_shop_brand" is "acme-shop-brand" here.
 func (a *API) ContentTerms(ctx context.Context, contentType, id string) (map[string][]Term, error) {
 	var out struct {
 		Data map[string][]Term `json:"data"`
@@ -366,6 +367,7 @@ func (a *API) ContentTerms(ctx context.Context, contentType, id string) (map[str
 // other — `taxonomy.write`. Core's PUT /content/{type}/{id}/terms REPLACES the item's terms across EVERY taxonomy, so
 // sending one taxonomy's ids would take off the categories and tags a person gave the item in Core's editor; this
 // reads the item's terms first and sends the others back with yours. Empty termIDs takes the item out of that taxonomy.
+// taxonomy is the key as your manifest declares it or as Core stores it (ContentTerms).
 // Two writers of the same item at once can still cross (the read and the write are two calls).
 func (a *API) SetContentTerms(ctx context.Context, contentType, id, taxonomy string, termIDs []string) error {
 	current, err := a.ContentTerms(ctx, contentType, id)
@@ -383,6 +385,11 @@ func (a *API) SetContentTerms(ctx context.Context, contentType, id, taxonomy str
 	for _, t := range termIDs {
 		add(t)
 	}
+	if _, ok := current[taxonomy]; !ok {
+		// The answer is by the stored key. Left as declared, the item's old terms of this very taxonomy would be sent
+		// back as another's, and nothing could be taken off.
+		taxonomy = storedTaxonomyKey(taxonomy)
+	}
 	for key, terms := range current {
 		if key == taxonomy {
 			continue
@@ -392,6 +399,12 @@ func (a *API) SetContentTerms(ctx context.Context, contentType, id, taxonomy str
 		}
 	}
 	return a.JSON(ctx, http.MethodPut, contentPath(contentType, id)+"/terms", map[string]any{"term_ids": ids}, nil)
+}
+
+// storedTaxonomyKey is the key Core stores a declared taxonomy key under (Core's taxonomy.StoredKey, for the letters,
+// digits and underscores a manifest may use): each run of underscores a hyphen, none at the ends.
+func storedTaxonomyKey(key string) string {
+	return strings.Join(strings.FieldsFunc(key, func(r rune) bool { return r == '_' || r == '-' }), "-")
 }
 
 // ---- menus (menus.read / menus.write) --------------------------------------------------------------------------
@@ -679,12 +692,25 @@ type MediaBytes struct {
 	Item MediaItem
 	// ContentType is the type Core served the bytes as (Content-Type).
 	ContentType string
-	// Size is the length Core sent (Content-Length), -1 when it sent none.
+	// Size is the length Core sent (Content-Length), -1 when it sent none: the whole file's, or the part's when
+	// Status is 206.
 	Size int64
 	// Disposition is Core's Content-Disposition — "attachment" with the file's name for a file a browser must not
 	// show inline (an SVG, a document), "" for one it shows (an image). A plugin offering a download sets its own
 	// attachment header when this is empty.
 	Disposition string
+	// Status is what Core answered: 200 for the whole file, 206 for the part MediaOpen.Range asked for.
+	Status int
+	// ETag names these exact bytes: a visitor sends it back as If-Range to go on with a download. "" when Core sent none.
+	ETag string
+	// AcceptRanges is Core's Accept-Ranges, "bytes" for a file that can be read in parts.
+	AcceptRanges string
+	// ContentRange is a 206's Content-Range ("bytes 100-199/500"), "" for the whole file.
+	ContentRange string
+	// Offset is where in the file the bytes start: 0 for the whole file.
+	Offset int64
+	// Total is the whole file's length, whichever part this is; -1 when Core did not say it.
+	Total int64
 }
 
 // MediaFile opens a media item's bytes — `media.read`. It reads the item (GET /media/{id}), then the ORIGINAL file
@@ -692,31 +718,11 @@ type MediaBytes struct {
 // the one a plugin sells. Close what it answers. A file Core will not serve is an *APIError.
 //
 // The bytes are read with no total timeout: ctx is what bounds the read, so a large file a buyer downloads slowly
-// arrives whole. A handler streaming it on lifts its own response's write deadline too (see StartHTTP).
+// arrives whole. A Core that sends nothing for DefaultMediaIdleTimeout while the file is read fails the read with
+// ErrMediaStalled. A handler streaming it on lifts its own response's write deadline too (see StartHTTP). To pass a
+// visitor's Range on, so a download that was cut goes on where it stopped, use OpenMediaFile.
 func (a *API) MediaFile(ctx context.Context, id string) (*MediaBytes, error) {
-	if a == nil {
-		return nil, errNoAPI
-	}
-	m, err := a.Media(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	path := "/media/" + url.PathEscape(id) + "/file"
-	// The stream client: no total timeout, so a large file read slowly is not cut mid-download. ctx bounds it — pass
-	// the request's own context when you stream to a visitor, and the download ends when they leave.
-	client := a.stream
-	if client == nil {
-		client = a.http
-	}
-	res, err := a.doWith(ctx, client, http.MethodGet, path, nil, "")
-	if err != nil {
-		return nil, err
-	}
-	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return nil, a.readResponse(res, http.MethodGet, path, nil)
-	}
-	return &MediaBytes{ReadCloser: res.Body, Item: m, ContentType: res.Header.Get("Content-Type"),
-		Size: res.ContentLength, Disposition: res.Header.Get("Content-Disposition")}, nil
+	return a.OpenMediaFile(ctx, id, MediaOpen{})
 }
 
 // SetMediaPrivate makes a media item private, or public again — PATCH /media/{id}, `media.write`. A private item is
