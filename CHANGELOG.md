@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.94.0 — unreleased (whether a call stands on its own or is a step, `RunKind`; one rule for a form's value, `CheckFormValue`; an erasure's words name nobody's contact; Core's panel cards, known and never declared)
+## v0.94.0 — 2026-12-22 (whether a call stands on its own or is a step, `RunKind`; one rule for a form's value, `CheckFormValue`; an erasure's words name nobody's contact; Core's panel cards, known and never declared)
 
 ### Added
 
