@@ -19,13 +19,13 @@ var contactTexts = map[string][]string{
 		"+43 660 1234567", "+436601234567", "+43 (0) 660 123 45 67", "(+43) 660 1234567", "+1 (555) 123-4567", "+1-555-123-4567", "+44 20 7946 0958",
 		"0043 660 1234567", "00436601234567", "0660 1234567", "0660/1234567", "0660 / 123 45 67", "0316-123456", "(0316) 123456", "06601234567",
 		"01 23 45 67 89", "01.23.45.67.89", "020 7946 0958", "0 532 123 45 67", "09123456789", "۰۹۱۲ ۳۴۵ ۶۷۸۹", "٠٩١٢٣٤٥٦٧٨٩", "+۹۸ ۹۱۲ ۳۴۵ ۶۷۸۹",
-		"(555) 123-4567", "555-123-4567", "555.123.4567", "1 555 123 4567", "555-1234", "612 345 678", "12 34 56 78", "9123 4567",
+		"(555) 123-4567", "555-123-4567", "555.123.4567", "1 555 123 4567", "for 555-1234", "Contact: 612 345 678", "pour 12 34 56 78", "call 9123 4567",
 		"0660\u00a01234567", "0660\u20111234567", "0660\u20131234567", "＋43 660 1234567", "06\u200b60 1234567",
 		"Tel. 6601234567", "phone: 5551234", "Phone number 6601234567", "Telefonnummer: 1234567", "تلفن: 22334455", "phone_6601234567", "WhatsApp 436601234567",
 		"kept since 2026-01-02 for 0660 1234567", "0660 1234567 2026-01-02", "+436601234567 2026-01-02", "order 1042, 0660 1234567", "order 12 0660 1234567",
 		"guest_06601234567", "booking 0660 1234567", "555-123-4567 555-123-4568", "for Lena (0660 1234567)",
 		"06601234567", "0660/1234567", "0660-1234567", "06.12.34.56.78", "Lena Gruber 0660/1234567", "SMS sent to 06601234567 on 2026-01-02", "llamar al 612 345 678",
-		"Contact: 612 345 678", "guest_0660_1234567", "guest_555_123_4567", "+43_660_1234567", "sms_06601234567", "Tél. 612345678", "cell: 5551234567", "Mob: 6601234567",
+		"guest_0660_1234567", "guest_555_123_4567", "+43_660_1234567", "sms_06601234567", "Tél. 612345678", "cell: 5551234567", "Mob: 6601234567",
 		"Handynr. 6601234567", "SMS to 5551234567", "phoneNumber: 06601234567", `{"phoneNumber":"06601234567"}`, "mobileNumber: 6601234567", "contactNumber: 06601234567",
 		"phonenumber: 555-123-4567", "Mobilfunknummer: 06601234567", "Rückrufnummer: 6601234567", "رقم الموبايل: 01012345678", "رقم المحمول 01012345678", "رقم الفاكس 0112345678",
 		"شماره گوشی ۰۹۱۲۳۴۵۶۷۸۹", "booking 0151 1234 5678", "AB12 0660 1234567 BE68 5390 0754 7034", "Rufnummer: 06601234567", "Kontaktnummer: 6601234567", "Notfallnummer: 06601234567", "Festnetznummer: 0316/123456", "Faxnr. 0316/123456",
@@ -81,7 +81,24 @@ var contactTexts = map[string][]string{
 		"3 orders on Main Street", "a 2 way street", "12 District Court", "until 2026 High Court rules", "5 May St. Stephen", "Sitzplatz 12", "Stellplatz 7", "Käufer 12", "Catering 12",
 		"via Stripe 12", "Rechnungszeile 5", "during 14 days", "1 place VIP", "plaza 5", "Order 12, 1010 Items", "Section 5, 2026 Regulation", "Street 12", "the Hauptstraße shop",
 		"pkg@1.2.3", "@nilda", "3 @ 5.00", "guest@localhost", "30 Days Close.", "Registr. 5",
-		// What the cold review of the rule found refused.
+		// Only a phone's shape, and no word that says whose.
+		"555-1234", "612 345 678", "12 34 56 78", "9123 4567",
+		// What the cold reviews of the rule found refused.
+		"Rental 01.07-15.07.2026, deposit returned.", "Alquiler 01/07-15/07/2026, fianza devuelta.", "Seminar 10-12.07.2026, drei Tage.", "Workshop 04/05.12.2026, paid.",
+		"Newsletter 12, 4812 Empfänger", "Gruppe 3, 1234 Mitglieder.", "Spendenlauf 2026, 4812 Teilnehmer.", "Campaign 12, 4812 Sent, 2201 Opened.",
+		"Rechnungen 998-1003 bleiben sieben Jahre.", "Bestellungen 10456 10460 anonymisiert.", "Gutscheincode 1234-5678-9012 eingelöst.", "Lizenzschlüssel 4821-7733-1290 gesperrt",
+		"Carte cadeau 1234-5678-9012", "Tarjeta regalo 1234-5678-9012", "کارت هدیه 1234-5678-9012", "بطاقة هدية 1234-5678-9012", "Credit note 0123456789", "UPC 012345678905",
+		"Barcode 0123456789012", "Gutschrift 0123456789", "Stornorechnung 0123456789", "Quittung 0123456789", "Avoir n° 0123456789", "Bon de livraison 0123456789",
+		"Numéro de série 0123456789", "Numéro de suivi : 0123456789", "Número de seguimiento: 0123456789", "Albarán 0123456789", "شناسه ۰۱۲۳۴۵۶۷۸۹", "رسید ۰۱۲۳۴۵۶۷۸۹", "بلیط ۰۱۲۳۴۵۶۷۸۹",
+		"إيصال 0123456789", "الاشتراك 0123456789", "الشحنة 0123456789", "Aufbewahrt nach GoBD (BMF IV A 4 - S 0316/19/10003 :001).",
+		"Booking of 1 bowling lane for 6 players on 12 June.", "1 swimming lane for 2 hours", "1 carbon road bike rental", "2 off road tours", "10 km road race entry.",
+		"4 vegan street food menus", "Order line: 1 External Hard Drive, EUR 89.00", "Item: 1 Test Drive, no charge", "1 Parking Place, 3 days.", "2 Pickleball Court, 90 minutes",
+		"Donation receipt issued under EIN 12-3456789.", "Held since 2026-01-15 18:30:00.123456789 +0100 CET m=+0.012345678",
+		"Kept with the address replaced by deleted-1042@anonymised.invalid.", "Commande de 3 BD Astérix, expédiée.", "1 place du Festival, tarif réduit.",
+		"Teatro de calle para 12 personas, 120 €.", "Waschstraße 2, Termin 14:30", "Consent given in Chrome 120.0.6099.109 on Windows.", "Windows 10.0.19045.3803",
+		"Exported to export_2026-01-15_18-30-00.csv", "export_2026_01_15_18_30_00", "Marketplace sale on eBay 12-34567-89012", "UPS parcel 1Z 999 AA1 01 2345 6784",
+		"FedEx 7712 3456 7890", "Customs tariff 0901.21.00, 2 kg coffee.", "Gift card balance 125 000 000 Toman", "Société RCS Paris 732 829 320", "CUIT 30-12345678-9",
+		"RUT 12.345.678-9", "KBO 0123.456.789", "Chambres 101 102 104, 3 nuits.", "شعبه خیابان آزادی، نوبت شماره ۱۲.",
 		"Vertragsnummer: 0123456789", "Auftragsnummer: 0123456789", "Mandatsreferenz: 0123456789", "Lieferschein: 0123456789", "Transaktion: 0123456789",
 		"Rechnungsnr.: 0123456789", "Bestellnr. 0123456789", "Contract: 0123456789", "Membership: 0123456789", "Licence: 0123456789", "Tracking: 0123456789", "PayPal: 0123456789",
 		"Contrat : 0123456789", "Suscripción: 0123456789", "کد رهگیری: ۰۱۲۳۴۵۶۷۸۹", "شماره تراکنش: ۰۱۲۳۴۵۶۷۸۹", "رقم المعاملة: 0123456789", "رقم التتبع: 0123456789",
@@ -158,15 +175,14 @@ func TestAnErasureNamesNoContactInAKindOrANote(t *testing.T) {
 // A contact is found wherever it stands in a note, and an ordinary note stays ordinary beside another: after a plain word
 // as after a colon, which hid two mistakes from the first version of this test.
 func TestAContactIsFoundInsideANote(t *testing.T) {
-	// After a label the rule does not know, a number with only a phone's shape is that label's: "SIREN : 732 829 320".
-	const label = "Kept whole while a dispute is open: "
+	// "for" says whose a number with only a phone's shape is; "is open:" says nothing.
 	onlyAShape := map[string]bool{"555-1234": true, "612 345 678": true, "12 34 56 78": true, "9123 4567": true}
-	for _, before := range []string{label, "kept for ", "Kept (", "نگهداری برای "} {
+	for before, whose := range map[string]bool{"Kept whole while a dispute is open: ": false, "kept for ": true, "Kept (": false, "نگهداری برای ": true} {
 		for want, texts := range contactTexts {
 			for _, s := range texts {
 				want := want
-				if before == label && onlyAShape[s] {
-					want = ""
+				if whose && onlyAShape[s] {
+					want = shapePhone
 				}
 				if got := contactShape(before + s + ", until 2026-12-31 (order 1000045678)."); got != want {
 					t.Errorf("%q after %q reads as %q, want %q", s, before, got, want)
@@ -224,5 +240,40 @@ func TestNoMixOfItsOwnPiecesPanicsTheContactRule(t *testing.T) {
 			}()
 			contactShape(b.String())
 		}()
+	}
+}
+
+// A panic in the rule never reaches the plugin, whose erasure is done by then: the text it was reading passes, a refusal
+// for any other reason still stands, and the first panic is kept once, without the text.
+func TestAPanicInTheContactRuleLetsTheTextPass(t *testing.T) {
+	calls := 0
+	words := newContactReader()
+	words.read = func(text string) string {
+		if strings.Contains(text, "unreadable") {
+			calls++
+			var none []int
+			_ = none[calls]
+		}
+		return contactShape(text)
+	}
+	held := func(id, note string) PrivacyHeld {
+		return PrivacyHeld{Kind: "booking", ID: id, Basis: PrivacyBasisLegalClaims, Note: note}
+	}
+	answer := PrivacyErasure{Held: []PrivacyHeld{held("1", "unreadable lena"), held("2", "unreadable lena"), held("3", "unreadable too")}}
+	if err := answer.validate(words); err != nil {
+		t.Fatalf("a text the rule panicked on was refused: %v", err)
+	}
+	if calls != 2 {
+		t.Errorf("the rule read two texts %d times", calls)
+	}
+	if !strings.HasPrefix(words.panicked, "runtime error: index out of range [1]") || strings.Contains(words.panicked, "lena") {
+		t.Errorf("kept %.120q, want the first panic without the text", words.panicked)
+	}
+	answer.Held = append(answer.Held, held("4", "kept for guest@example.com"))
+	if err := answer.validate(words); err == nil || !strings.Contains(err.Error(), "held record 3 (booking): its note reads as an email address") {
+		t.Errorf("after a panic, an address in another note: %v", err)
+	}
+	if fresh := newContactReader(); fresh.shape("kept for guest@example.com") != shapeEmail || fresh.panicked != "" {
+		t.Error("a reader does not read with the rule")
 	}
 }

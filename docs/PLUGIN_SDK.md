@@ -2599,7 +2599,8 @@ your answer before sending it) hold you to first:
   of a kept, held or linked record that reads as one refuses your WHOLE answer, saying which record and what it reads as:
   - an email address, anybody's — a masked one (`g***@example.com`) and an authority's too: name the authority instead;
   - a phone number of 7 to 15 digits written as one: `+43 660 1234567`, `0043…`, `0660 1234567`, `06601234567`,
-    `(555) 123-4567`, `555-123-4567`, `612 345 678`, or any after a word such as "Tel.", in the digits of any script;
+    `(555) 123-4567`, `555-123-4567`, any after a word such as "Tel.", and `612 345 678` after one that says whose ("for", "Contact:"), in
+    the digits of any script;
   - a street address with its house number: `12 Main Street`, `Hauptstraße 12`, `12 rue de la Paix`, `Calle Mayor, 12`,
     `Am Hof 5, 1010 Wien`, `خیابان ولیعصر، پلاک ۱۲`, `شارع الملك فهد 12`.
 

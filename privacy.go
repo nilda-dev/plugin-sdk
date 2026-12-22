@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 )
@@ -243,14 +244,26 @@ type PrivacyErasure struct {
 // Validate checks an erasure says, for everything it did not erase, what it is and on what basis — and never whose: a kind
 // or a note that reads as an email address, a phone number or a street address is refused (contactShape), because both
 // are kept in the site's privacy log.
+//
+// It cannot panic on them: a text the check fails to read passes, and the failure is written to the plugin's log.
 func (e PrivacyErasure) Validate() error {
+	words := newContactReader()
+	err := e.validate(words)
+	if words.panicked != "" {
+		newLogger(os.Stderr, os.Getenv("NILDA_PLUGIN_KEY")).Error(
+			"the check that an erasure's words name no contact panicked; what it could not read was let through", "panic", words.panicked)
+	}
+	return err
+}
+
+func (e PrivacyErasure) validate(words *contactReader) error {
 	if e.Erased < 0 {
 		return errors.New("nilda: a privacy erasure counts a negative number of records")
 	}
 	if len(e.Kept)+len(e.Held) > MaxPrivacyRecords {
 		return fmt.Errorf("nilda: a privacy erasure names more than %d records", MaxPrivacyRecords)
 	}
-	seen, words := map[string]string{}, contactReader{}
+	seen := map[string]string{}
 	for i, k := range e.Kept {
 		if err := checkErasureRef(words, k.Kind, k.ID); err != nil {
 			return fmt.Errorf("nilda: kept record %d: %w", i, err)
@@ -339,7 +352,7 @@ func checkPrivacyBasis(basis, note string) error {
 }
 
 // checkErasureRef is checkPrivacyRef for a record an erasure names: its kind is kept in the site's privacy log.
-func checkErasureRef(words contactReader, kind, id string) error {
+func checkErasureRef(words *contactReader, kind, id string) error {
 	if err := checkPrivacyRef(kind, id); err != nil {
 		return err
 	}
@@ -349,7 +362,7 @@ func checkErasureRef(words contactReader, kind, id string) error {
 // checkNoContact refuses a kind or a note that reads as somebody's email address, phone number or street address
 // (contactShape). The text is not repeated, and the caller names the record by its place and kind, not its id: a plugin
 // that writes a contact into its notes may key its records by one, and the error reaches the log the rule keeps it out of.
-func checkNoContact(words contactReader, part, text string) error {
+func checkNoContact(words *contactReader, part, text string) error {
 	if shape := words.shape(text); shape != "" {
 		return fmt.Errorf("its %s reads as %s: say what is kept and why, never whose — the site's owner reads it and the privacy log keeps it",
 			part, shape)
