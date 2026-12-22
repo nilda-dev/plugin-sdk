@@ -1740,7 +1740,9 @@ addr, err := nilda.StartHTTPWith(s.router(), nilda.HTTPOptions{MaxBodyBytes: 200
 
 One handler that streams a long download — a paid file to a buyer on a slow line — lifts the deadline for its own
 response only, with `http.NewResponseController(w).SetWriteDeadline(time.Time{})`, and reads the file with
-`core.API().MediaFile(r.Context(), id)`, which has no total timeout of its own: the visitor leaving is what ends it.
+`core.API().MediaFile(r.Context(), id)`, which has no total timeout of its own: the visitor leaving is what ends it, or
+Core sending nothing for a minute (`nilda.ErrMediaStalled`). To let a cut download go on where it stopped, pass the
+visitor's `Range` on with `OpenMediaFile` ("A media file", below).
 
 ### Where a visitor is, the tax tables and the seller (`VisitorCountry`, `Reference`)
 
@@ -3954,7 +3956,7 @@ JSON. Each answers Core's `{"data": …}` unwrapped into structs carrying only f
 | `HoldingPages(ctx, widget)` → `[]nilda.HoldingPage`, published first, at most 50 (30 asks a minute) | `GET /layouts/holding?widget=` | `content.read` |
 | `SetLayout(ctx, contentType, id, tree, basedOn)` → `nilda.LayoutWrite` | `PUT /content/{type}/{id}/layout` | `content.write` |
 | `PublishContent(ctx, contentType, id)` → `nilda.PublishResult` | `POST /content/{type}/{id}/publish` | `content.write` |
-| `Media(ctx, id)` → `nilda.MediaItem`; `MediaFile(ctx, id)` → `*nilda.MediaBytes`, the bytes open with Core's headers | `GET /media/{id}`, then `GET /media/{id}/file` | `media.read` |
+| `Media(ctx, id)` → `nilda.MediaItem`; `MediaFile(ctx, id)` → `*nilda.MediaBytes`, the bytes open with Core's headers; `OpenMediaFile(ctx, id, nilda.MediaOpen{…})` → the same, with a visitor's `Range` passed on | `GET /media/{id}`, then `GET /media/{id}/file` | `media.read` |
 | `SetMediaPrivate(ctx, id, private)` → `nilda.MediaItem` | `PATCH /media/{id}` | `media.write` |
 | `StartSiteAudit(ctx)` → `nilda.SiteAuditRun`; `SiteAuditRun(ctx, id)` → `nilda.SiteAuditRun` | `POST /site-audit/runs`, `GET /site-audit/runs/{id}` | `site_audit.read` — one run at a time: a second start answers the running one, or the snapshot still fresh (`NextStartAfter`) |
 | `RenderPDF(ctx, html)` → `[]byte`, the PDF | `POST /render/pdf` | `render.pdf` — one attempt, no retry; bounded by `ctx`, not the client's 30 s |
@@ -3999,6 +4001,45 @@ user's `social_links` is left out on purpose: Core sends it as base64.
 (`GET /media/{id}/file`) with your token. What it answers is a `nilda.MediaBytes`: the open bytes (read, then `Close`),
 the `Item`, the `ContentType` and `Size` Core served, and its `Disposition` — always `attachment` with the file's name.
 A plugin that hands the file on to its own visitor (a paid download) copies those three headers.
+
+**A download that can go on (`OpenMediaFile`, from v0.95.0).** A big file on a poor line is cut sooner or later, and a
+browser asks for the rest with `Range` and `If-Range`. `OpenMediaFile` passes both on to Core, and `MediaFile` is it with
+none:
+
+```go
+f, err := core.API().OpenMediaFile(r.Context(), id, nilda.MediaOpen{
+	Range: r.Header.Get("Range"), IfRange: r.Header.Get("If-Range")})
+var refused *nilda.APIError
+if errors.As(err, &refused) && refused.Status == http.StatusRequestedRangeNotSatisfiable {
+	w.Header().Set("Content-Range", refused.ContentRange) // "bytes */<size>": where the file ends
+	w.WriteHeader(refused.Status)
+	return
+}
+// … any other err; then:
+defer f.Close()
+_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
+for name, v := range map[string]string{"Content-Type": f.ContentType, "Content-Disposition": f.Disposition,
+	"ETag": f.ETag, "Accept-Ranges": f.AcceptRanges, "Content-Range": f.ContentRange} {
+	if v != "" {
+		w.Header().Set(name, v)
+	}
+}
+if f.Size >= 0 {
+	w.Header().Set("Content-Length", strconv.FormatInt(f.Size, 10))
+}
+w.WriteHeader(f.Status) // 200, or 206 for a part: never the one the request hoped for
+_, err = io.Copy(w, f)
+```
+
+- **Answer `f.Status`, not the request.** Core serves one range; it answers a list of ranges, another unit, or an `If-Range`
+  that names a file changed since with the WHOLE file. `f.Offset` is where the bytes start and `f.Total` the whole file's
+  length, whichever part this is — what a plugin that counts downloads counts by.
+- **What bounds the read** is your `ctx` (its deadline, or the visitor leaving), 30 seconds for the answer to start, and
+  `MediaOpen.IdleTimeout`: how long Core may send nothing while you wait for a byte (`nilda.DefaultMediaIdleTimeout`, one
+  minute; below 0 is none). Never a total. A visitor who reads slowly does not count against it. A silence fails the read
+  with `nilda.ErrMediaStalled`, and what was read before is good.
+- **A visitor who stops reading** is Core's to cut: its server drops a connection that takes nothing for a minute, and
+  your `r.Context()` ends with it. A server you run without Core's proxy in front bounds its own writes.
 
 **A file you sell is private.** A library file is public: anyone holding `/api/v1/media/{id}/file` opens it, no sign-in,
 because that is how a page shows a picture. So before you deliver a file for money, `SetMediaPrivate(ctx, id, true)`:

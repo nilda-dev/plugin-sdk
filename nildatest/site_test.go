@@ -321,6 +321,29 @@ func TestSitePagesLayoutsAndMedia(t *testing.T) {
 		file.Disposition != "attachment; filename=guide.pdf" || file.Item.Filename != "guide.pdf" {
 		t.Errorf("the file read as %q with %+v", data, file)
 	}
+	// A part of it, as Core serves one; a file changed since comes whole; a range outside it is a 416 with the length.
+	for _, c := range []struct {
+		open   nilda.MediaOpen
+		status int
+		body   string
+	}{
+		{nilda.MediaOpen{Range: "bytes=5-", IfRange: file.ETag}, http.StatusPartialContent, "1.7"},
+		{nilda.MediaOpen{Range: "bytes=5-", IfRange: `"other"`}, http.StatusOK, "%PDF-1.7"},
+		{nilda.MediaOpen{Range: "bytes=0-1,5-6"}, http.StatusOK, "%PDF-1.7"},
+	} {
+		part, err := api.OpenMediaFile(ctx, id, c.open)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(part)
+		_ = part.Close()
+		if part.Status != c.status || string(b) != c.body || part.Total != 8 {
+			t.Errorf("%+v answered %d %q of %d", c.open, part.Status, b, part.Total)
+		}
+	}
+	if _, err := api.OpenMediaFile(ctx, id, nilda.MediaOpen{Range: "bytes=8-"}); apiStatus(err) != http.StatusRequestedRangeNotSatisfiable {
+		t.Errorf("a range past the end answered %v", err)
+	}
 	pic := site.SetMediaFile("", "cup.png", "image/png", []byte("PNG"))
 	if img, err := api.MediaFile(ctx, pic); err != nil || img.Disposition != "attachment; filename=cup.png" {
 		t.Errorf("a picture came as %+v (%v), want the original as a download, as Core's API file route sends it", img, err)

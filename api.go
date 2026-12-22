@@ -264,6 +264,12 @@ func (a *API) do(ctx context.Context, method, path string, payload []byte, conte
 
 // doWith is do on a chosen client: a.http for an answer read whole, a.stream for one read as a stream.
 func (a *API) doWith(ctx context.Context, client *http.Client, method, path string, payload []byte, contentType string) (*http.Response, error) {
+	return a.doHeader(ctx, client, method, path, payload, contentType, nil)
+}
+
+// doHeader is doWith with more headers of the SDK's own (a media file's Range), set first: none of them replaces what
+// the request must carry.
+func (a *API) doHeader(ctx context.Context, client *http.Client, method, path string, payload []byte, contentType string, header http.Header) (*http.Response, error) {
 	if a == nil {
 		return nil, errNoAPI
 	}
@@ -277,6 +283,9 @@ func (a *API) doWith(ctx context.Context, client *http.Client, method, path stri
 	req, err := http.NewRequestWithContext(ctx, method, a.baseURL+path, r)
 	if err != nil {
 		return nil, err
+	}
+	for name, values := range header {
+		req.Header[name] = values
 	}
 	req.Header.Set("Authorization", "Bearer "+a.token)
 	if payload != nil {
@@ -386,11 +395,15 @@ func (a *API) readResponse(res *http.Response, method, path string, out any) err
 
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		payload, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
-		return &APIError{
+		apiErr := &APIError{
 			Status: res.StatusCode, Method: method, Path: path, Body: string(payload),
 			Code:       errorCodeOf(payload),
 			RetryAfter: parseRetryAfter(res.Header.Get("Retry-After")),
 		}
+		if res.StatusCode == http.StatusRequestedRangeNotSatisfiable {
+			apiErr.ContentRange = res.Header.Get("Content-Range")
+		}
+		return apiErr
 	}
 	if out == nil {
 		_, _ = io.Copy(io.Discard, res.Body)
@@ -516,6 +529,9 @@ type APIError struct {
 	// RetryAfter is the server's own instruction, from the Retry-After header. Honoured by the retry loop;
 	// exposed so a plugin doing its own scheduling can honour it too.
 	RetryAfter time.Duration
+	// ContentRange is the Content-Range of a 416 ("bytes */<size>"): the file's length, for the plugin that passed a
+	// visitor's Range on (OpenMediaFile) to answer its own 416 with. "" for any other answer.
+	ContentRange string
 }
 
 func (e *APIError) Error() string {

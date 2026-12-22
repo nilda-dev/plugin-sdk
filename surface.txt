@@ -234,6 +234,7 @@ const DatastoreMaxConns
 const DefaultHTTPWriteTimeout
 const DefaultMarketingContacts
 const DefaultMaxRequestBody
+const DefaultMediaIdleTimeout
 const DefaultServicePoints
 const DefaultShopEventsRead
 const DefaultSuppressionsRead
@@ -1075,6 +1076,7 @@ const WordsDir
 const WordsSource
 field APIError.Body string
 field APIError.Code string
+field APIError.ContentRange string
 field APIError.Method string
 field APIError.Path string
 field APIError.RetryAfter time.Duration
@@ -2013,10 +2015,16 @@ field MarketingWithdrawRequest.At *time.Time json:at
 field MarketingWithdrawRequest.Email string json:email
 field MarketingWithdrawRequest.Provider string json:provider
 field MarketingWithdrawRequest.Reason string json:reason
+field MediaBytes.AcceptRanges string
+field MediaBytes.ContentRange string
 field MediaBytes.ContentType string
 field MediaBytes.Disposition string
+field MediaBytes.ETag string
 field MediaBytes.Item MediaItem
+field MediaBytes.Offset int64
 field MediaBytes.Size int64
+field MediaBytes.Status int
+field MediaBytes.Total int64
 field MediaItem.Alt string json:alt_text
 field MediaItem.Blurhash string json:blurhash
 field MediaItem.Caption string json:caption
@@ -2044,6 +2052,9 @@ field MediaItem.Tags []string json:tags
 field MediaItem.Title string json:title
 field MediaItem.URL string json:url
 field MediaItem.Width *int json:width
+field MediaOpen.IdleTimeout time.Duration
+field MediaOpen.IfRange string
+field MediaOpen.Range string
 field MediaParent.ID string json:id
 field MediaParent.Restricted bool json:restricted
 field MediaParent.Title string json:title
@@ -3765,6 +3776,7 @@ method (*API) Media(context.Context, string) (MediaItem, error)
 method (*API) MediaFile(context.Context, string) (*MediaBytes, error)
 method (*API) Menu(context.Context, string) (MenuTree, error)
 method (*API) Menus(context.Context) ([]Menu, error)
+method (*API) OpenMediaFile(context.Context, string, MediaOpen) (*MediaBytes, error)
 method (*API) PageBySlug(context.Context, string, string) (PublishedPage, error)
 method (*API) Patch(context.Context, string, any, any) (error)
 method (*API) Payments() (*Payments)
@@ -4376,6 +4388,7 @@ type MarketingWithdrawAnswer
 type MarketingWithdrawRequest
 type MediaBytes
 type MediaItem
+type MediaOpen
 type MediaParent
 type MediaUsageRequest
 type MediaUsageResult
@@ -4691,6 +4704,7 @@ var AccountVocabulary
 var ErrAddressSuggestLimited
 var ErrCycleNotHeld
 var ErrImportAnswer
+var ErrMediaStalled
 var ErrNotABody
 var ErrTemplateOff
 var Handshake
