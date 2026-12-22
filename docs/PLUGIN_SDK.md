@@ -1082,7 +1082,8 @@ tell a Refund from a Resend, so a button that declares nothing asks; so does eve
 `EffectPublish` and `EffectSpend` included, and `EffectDeletePermanent` is a person's own act. Declare `none` only
 where nobody would want to be asked. A button never declares `EffectCredential`, `EffectSignIn` or
 `EffectSecretOnCard`: each names a value a person types, and a button carries none, so declare it on the settings or
-form field instead. Nor does it declare `none` beside `AlwaysAsk`, or an effect Core does not know. Core refuses these
+form field instead. Nor does it declare `EffectPanelCard` or `EffectPanelSecretCard`, Core's own cards for its admin
+panel (v0.94.0), `none` beside `AlwaysAsk`, or an effect Core does not know. Core refuses these
 on a list or report page. The SDK refuses them on every page, since a button elsewhere is never pressed:
 `RowAction.Validate` says so (v0.85.0), a `RowAction` that breaks it does not marshal, and `Init` refuses one among
 `InitResult.AdminPages`, naming its page.
@@ -1110,6 +1111,7 @@ writes it) and `SettingField.Effect` to one of `nilda.Effects()`:
 | `EffectUnrecoverable` | takes what no recycle bin or undo brings back; the assistant prepares it and only a person's tap on a card applies it, never a connection's own answer and never a build (v0.85.0; Core's 2026-12-08 rule — a Core before it refuses the plugin at install) | yes, on a card |
 | `EffectEndpoint` | an address the server itself connects to and hands its own credentials; applied only by a person's tap on a card (v0.85.0; Core's security review of 2026-12-08 — a Core before it refuses the plugin at install) | yes, on a card |
 | `EffectSecretOnCard` | Core's reading of a call that leaves a secret for the person to type on the card (Core's D1 as amended 2026-12-10) — **never declared**: `Serve` refuses it on an ability, and a field with it does not marshal (v0.85.0) | yes, on a card |
+| `EffectPanelCard`, `EffectPanelSecretCard` | Core's own acts confirmed only by a person's tap on a card in the site's admin panel, such as its licence, its updates or an account's password (Core's D-120 A) — **never declared**: Core refuses them at install, `Serve` refuses them on an ability or a button, and a field or a button with one does not marshal (v0.94.0). Declare the effect of what the call does | yes, on a card |
 | `EffectSpend` | spends the owner's AI credit or a paid provider (a build asks before running it) | no |
 | `EffectOutward` | fetches from or sends to an address outside the site (a build asks before running it) | no |
 | `EffectPublish` | makes something visible to the public (the class's own preview is the question) | no |
