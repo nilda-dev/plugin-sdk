@@ -21,7 +21,7 @@ func issuedInvoice() ShopInvoice {
 		IssuedAt: at, SupplyDate: "2026-12-20", OrderID: "o1", OrderRef: "NLD-1", Currency: "EUR", NetMinor: 7500, TaxMinor: 475,
 		TotalMinor: 7975, Seller: ShopInvoiceSeller{Name: "Shop", VATID: "DE123456789", Address: ShopInvoiceAddress{Country: "DE"}},
 		Buyer: ShopInvoiceBuyer{Name: "Buyer", Business: true, Address: ShopInvoiceAddress{Country: "DE"}}, Lines: lines,
-		TaxTotals: SumInvoiceTax(lines), PaidAtIssue: true, KeepUntil: "2036-12-31", Payments: []ShopInvoicePayment{
+		TaxTotals: SumInvoiceTax(lines), PaidAtIssue: true, PrepaidMinor: 7975, KeepUntil: "2036-12-31", Payments: []ShopInvoicePayment{
 			{ID: "t1", Kind: InvoicePaymentIn, Method: "stripe", AmountMinor: 7975, Currency: "EUR", At: at}}}
 }
 
@@ -184,5 +184,50 @@ func TestAPageIsWhatWasAskedFor(t *testing.T) {
 	}
 	if (ShopInvoiceRequest{}).Validate() == nil || (ShopInvoiceRequest{InvoiceID: "a", Number: "b"}).Validate() == nil {
 		t.Error("invoice.get names one document, once")
+	}
+}
+
+// What a period adds up to is refused when it cannot be: a row twice, of nothing, or whose net and VAT are not its total.
+func TestTotalsThatDoNotAddUpAreRefused(t *testing.T) {
+	ok := ShopInvoicesTotal{Kind: InvoiceKindInvoice, Currency: "EUR", Documents: 2, NetMinor: 100, TaxMinor: 20, TotalMinor: 120}
+	req := ShopInvoicesTotalsRequest{IssuedFrom: "2026-12-01", IssuedTo: "2026-12-31"}
+	change := func(f func(*ShopInvoicesTotal)) []ShopInvoicesTotal { c := ok; f(&c); return []ShopInvoicesTotal{c} }
+	for name, c := range map[string]struct {
+		rows []ShopInvoicesTotal
+		good bool
+	}{
+		"right": {[]ShopInvoicesTotal{ok}, true}, "none": {nil, true}, "twice": {[]ShopInvoicesTotal{ok, ok}, false},
+		"of nothing": {change(func(t *ShopInvoicesTotal) { t.Documents = 0 }), false}, "off by one": {change(func(t *ShopInvoicesTotal) { t.TotalMinor++ }), false},
+		"no kind": {change(func(t *ShopInvoicesTotal) { t.Kind = "receipt" }), false}, "no currency": {change(func(t *ShopInvoicesTotal) { t.Currency = "eur" }), false},
+	} {
+		if err := (ShopInvoicesTotalsAnswer{Totals: c.rows}).ValidateFor(req); (err == nil) != c.good {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if (ShopInvoicesTotalsRequest{IssuedFrom: "2026-12-31", IssuedTo: "2026-12-01"}).Validate() == nil {
+		t.Error("days out of order were taken")
+	}
+	docs := []ShopInvoice{{Kind: InvoiceKindInvoice, Currency: "EUR", NetMinor: 60, TaxMinor: 12, TotalMinor: 72}, {Kind: InvoiceKindInvoice, Currency: "EUR", NetMinor: 40, TaxMinor: 8, TotalMinor: 48},
+		{Kind: InvoiceKindCreditNote, Currency: "EUR", NetMinor: -40, TaxMinor: -8, TotalMinor: -48}}
+	if got := SumShopInvoices(docs); len(got) != 2 || got[1] != ok || got[0].TotalMinor != -48 {
+		t.Errorf("%+v", got)
+	}
+}
+
+// An invoice says what of it was paid when it was issued, and "paid" only when that was all of it.
+func TestAPartPaidInvoiceIsNotPaid(t *testing.T) {
+	line := ShopInvoiceLine{Position: 1, Kind: InvoiceLineGoods, Description: "Mug", Quantity: 1, UnitNetMinor: 100, NetMinor: 100, TaxMinor: 20, GrossMinor: 120, RateBps: 2000,
+		TaxCategory: TaxCategoryStandard, TaxReason: TaxReasonCharged}
+	for _, c := range []struct {
+		prepaid int64
+		paid    bool
+		good    bool
+	}{{120, true, true}, {50, false, true}, {0, false, true}, {50, true, false}, {120, false, false}, {121, false, false}, {-1, false, false}} {
+		d := ShopInvoice{Sequence: 1, InvoiceID: "i", Kind: InvoiceKindInvoice, Number: "INV-1", IssueDate: "2026-12-21", IssuedAt: time.Now(), SupplyDate: "2026-12-21", OrderID: "o",
+			Currency: "EUR", NetMinor: 100, TaxMinor: 20, TotalMinor: 120, Lines: []ShopInvoiceLine{line}, TaxTotals: SumInvoiceTax([]ShopInvoiceLine{line}), KeepUntil: "2036-12-31",
+			PrepaidMinor: c.prepaid, PaidAtIssue: c.paid}
+		if err := d.Validate(); (err == nil) != c.good {
+			t.Errorf("%d of 120, paid %v: %v", c.prepaid, c.paid, err)
+		}
 	}
 }

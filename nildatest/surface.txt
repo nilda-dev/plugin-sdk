@@ -341,6 +341,7 @@ method (*ShopInvoices) SetEInvoiceStatus(context.Context, nilda.EInvoiceStatusRe
 method (*ShopInvoices) ShopInvoice(context.Context, nilda.ShopInvoiceRequest) (nilda.ShopInvoiceAnswer, error)
 method (*ShopInvoices) ShopInvoices(context.Context, nilda.ShopInvoicesRequest) (nilda.ShopInvoicesAnswer, error)
 method (*ShopInvoices) ShopInvoicesIssued(context.Context, nilda.ShopIssuedRequest) (nilda.ShopIssuedAnswer, error)
+method (*ShopInvoices) ShopInvoicesTotals(context.Context, nilda.ShopInvoicesTotalsRequest) (nilda.ShopInvoicesTotalsAnswer, error)
 method (*ShopInvoices) Statuses(string) ([]nilda.EInvoiceStatus)
 method (*ShopLedger) Move(nilda.ShopLedgerFact) (nilda.ShopLedgerFact, error)
 method (*ShopLedger) ServiceMethods() ([]nilda.ServiceMethod)

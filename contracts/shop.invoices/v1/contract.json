@@ -212,6 +212,9 @@
                   "vat_id_unconfirmed": {
                     "type": "string"
                   },
+                  "vat_id_missing": {
+                    "type": "boolean"
+                  },
                   "business": {
                     "type": "boolean"
                   },
@@ -517,6 +520,9 @@
               "paid_at_issue": {
                 "type": "boolean"
               },
+              "prepaid_minor": {
+                "type": "integer"
+              },
               "payments": {
                 "type": [
                   "null",
@@ -621,6 +627,7 @@
               "lines",
               "tax_totals",
               "paid_at_issue",
+              "prepaid_minor",
               "payments",
               "keep_until"
             ]
@@ -859,6 +866,9 @@
                     "vat_id_unconfirmed": {
                       "type": "string"
                     },
+                    "vat_id_missing": {
+                      "type": "boolean"
+                    },
                     "business": {
                       "type": "boolean"
                     },
@@ -1164,6 +1174,9 @@
                 "paid_at_issue": {
                   "type": "boolean"
                 },
+                "prepaid_minor": {
+                  "type": "integer"
+                },
                 "payments": {
                   "type": [
                     "null",
@@ -1268,6 +1281,7 @@
                 "lines",
                 "tax_totals",
                 "paid_at_issue",
+                "prepaid_minor",
                 "payments",
                 "keep_until"
               ]
@@ -1279,6 +1293,76 @@
         },
         "required": [
           "invoices"
+        ]
+      }
+    },
+    {
+      "name": "invoices.totals",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. What the documents issued from one day to another, both included, add up to, per kind and currency: how many, net, VAT and total. The proof that an export missed none.",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner reads invoices, credit notes and corrections through the shop's own abilities (list_invoices, order_invoice); this is how a plugin that sends or books them reads their figures",
+      "input": {
+        "type": "object",
+        "properties": {
+          "issued_from": {
+            "type": "string"
+          },
+          "issued_to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "issued_from",
+          "issued_to"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "totals": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "documents": {
+                  "type": "integer"
+                },
+                "net_minor": {
+                  "type": "integer"
+                },
+                "tax_minor": {
+                  "type": "integer"
+                },
+                "total_minor": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "currency",
+                "documents",
+                "net_minor",
+                "tax_minor",
+                "total_minor"
+              ]
+            }
+          }
+        },
+        "required": [
+          "totals"
         ]
       }
     },
@@ -1491,6 +1575,9 @@
                     "vat_id_unconfirmed": {
                       "type": "string"
                     },
+                    "vat_id_missing": {
+                      "type": "boolean"
+                    },
                     "business": {
                       "type": "boolean"
                     },
@@ -1796,6 +1883,9 @@
                 "paid_at_issue": {
                   "type": "boolean"
                 },
+                "prepaid_minor": {
+                  "type": "integer"
+                },
                 "payments": {
                   "type": [
                     "null",
@@ -1900,6 +1990,7 @@
                 "lines",
                 "tax_totals",
                 "paid_at_issue",
+                "prepaid_minor",
                 "payments",
                 "keep_until"
               ]

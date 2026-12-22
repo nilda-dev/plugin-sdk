@@ -33,7 +33,8 @@ func NewShopInvoices() *ShopInvoices {
 		keys: map[string]nilda.EInvoiceStatusAnswer{}}
 }
 
-// Issue keeps one document: its sequence, its totals and its tax_totals are worked out from its lines, its days from
+// Issue keeps one document: its sequence, its totals and its tax_totals are worked out from its lines, prepaid_minor
+// from paid_at_issue where that says all of it, its days from
 // IssuedAt when they are empty. email is the order's address, which only invoice.get answers. A document the contract
 // refuses is refused here, as the shop's own check would.
 func (s *ShopInvoices) Issue(d nilda.ShopInvoice, email string) (nilda.ShopInvoice, error) {
@@ -64,6 +65,9 @@ func (s *ShopInvoices) Issue(d nilda.ShopInvoice, email string) (nilda.ShopInvoi
 		d.TaxMinor += d.Lines[i].TaxMinor
 	}
 	d.TotalMinor, d.TaxTotals = d.NetMinor+d.TaxMinor, nilda.SumInvoiceTax(d.Lines)
+	if d.Kind == nilda.InvoiceKindInvoice && d.PaidAtIssue {
+		d.PrepaidMinor = d.TotalMinor
+	}
 	if err := d.Validate(); err != nil {
 		return nilda.ShopInvoice{}, err
 	}
@@ -149,6 +153,19 @@ func (s *ShopInvoices) ShopInvoices(_ context.Context, req nilda.ShopInvoicesReq
 		a.Next = strconv.FormatInt(page[len(page)-1].Sequence, 10)
 	}
 	return a, nil
+}
+
+// ShopInvoicesTotals answers invoices.totals.
+func (s *ShopInvoices) ShopInvoicesTotals(_ context.Context, req nilda.ShopInvoicesTotalsRequest) (nilda.ShopInvoicesTotalsAnswer, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var docs []nilda.ShopInvoice
+	for _, d := range s.docs {
+		if d.IssueDate >= req.IssuedFrom && d.IssueDate <= req.IssuedTo {
+			docs = append(docs, d)
+		}
+	}
+	return nilda.ShopInvoicesTotalsAnswer{Totals: nilda.SumShopInvoices(docs)}, nil
 }
 
 // ShopInvoicesIssued answers issued.read.

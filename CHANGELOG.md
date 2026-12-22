@@ -18,7 +18,7 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   provides it until the shop's release that does.
 - **`shop.invoices/v1`** (EXPERIMENTAL, `docs/SHOP_INVOICES.md`, `shopinvoices.go`): the shop's invoices, credit notes and
   corrected invoices as data, for a plugin that sends them electronically or books them. `invoice.get`, `invoices.list` (by the
-  day of issue), `issued.read` (after a sequence, the catch-up) and `einvoice_status.set` (where a document's electronic copy
+  day of issue), `invoices.totals` (what a period's documents add up to, the proof an export is whole), `issued.read` (after a sequence, the catch-up) and `einvoice_status.set` (where a document's electronic copy
   stands; a document is claimed before it is sent, so it is sent once). Three events, `ecommerce.invoice.issued`,
   `ecommerce.credit_note.issued` and `ecommerce.invoice.corrected`, with nobody's name in them. `nildatest.ShopInvoices` is the
   test kit.

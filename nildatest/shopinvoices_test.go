@@ -72,6 +72,15 @@ func TestTheFakeShopIssuesDocuments(t *testing.T) {
 	if seen != 3 {
 		t.Fatalf("paged %d documents of 3", seen)
 	}
+	var sums nilda.ShopInvoicesTotalsAnswer
+	ask(nilda.ShopInvoicesTotals, nilda.ShopInvoicesTotalsRequest{IssuedFrom: "2026-12-01", IssuedTo: "2026-12-31"}, &sums, nilda.ServiceCallOptions{})
+	if len(sums.Totals) != 2 || sums.Totals[0].Kind != nilda.InvoiceKindCreditNote || sums.Totals[0].TotalMinor != -1190 || sums.Totals[1].Documents != 2 {
+		t.Fatalf("totals %+v", sums)
+	}
+	ask(nilda.ShopInvoicesTotals, nilda.ShopInvoicesTotalsRequest{IssuedFrom: "2025-12-01", IssuedTo: "2025-12-31"}, &sums, nilda.ServiceCallOptions{})
+	if len(sums.Totals) != 0 {
+		t.Fatalf("a period without documents: %+v", sums)
+	}
 	var issued nilda.ShopIssuedAnswer
 	ask(nilda.ShopInvoicesIssued, nilda.ShopIssuedRequest{AfterSequence: 1, Limit: 1}, &issued, nilda.ServiceCallOptions{})
 	if len(issued.Invoices) != 1 || issued.Invoices[0].Number != "INV-2" || !issued.More {

@@ -19,7 +19,8 @@ import (
 // that books them (DATEV, BMD, Xero). Neither may work a figure out again, so this contract hands over what the document
 // states, line by line, with the VAT category each line has and the reason for it, decided once, by the shop.
 //
-//	shop.invoices/v1  the shop PROVIDES: invoice.get, invoices.list, issued.read, einvoice_status.set.
+//	shop.invoices/v1  the shop PROVIDES: invoice.get, invoices.list, invoices.totals, issued.read,
+//	                 einvoice_status.set.
 //
 //   - three events, one per kind, emitted once a document is committed. Their data is a ShopInvoiceEvent: what a
 //     subscriber decides with, never a name, an address or a VAT number;
@@ -40,6 +41,7 @@ const ContractShopInvoices = "shop.invoices/v1"
 const (
 	ShopInvoiceGet        = "invoice.get"
 	ShopInvoicesList      = "invoices.list"
+	ShopInvoicesTotals    = "invoices.totals"
 	ShopInvoicesIssued    = "issued.read"
 	ShopInvoiceStatusSet  = "einvoice_status.set"
 	EInvoiceStatusRecord  = "invoice.einvoice_status"
@@ -161,7 +163,10 @@ type ShopInvoiceBuyer struct {
 	VATID string `json:"vat_id,omitempty"`
 	// VATIDUnconfirmed is a number the buyer typed that the document does not print, as nothing confirmed it.
 	VATIDUnconfirmed string `json:"vat_id_unconfirmed,omitempty"`
-	// Business: the buyer bought as a business, as far as the shop can tell (a VAT number, a company, e-invoice routing).
+	// VATIDMissing: the law of the seller's country asks for the buyer's number on this document, and it does not print one.
+	VATIDMissing bool `json:"vat_id_missing,omitempty"`
+	// Business: the buyer bought as a business, as far as the shop can tell (a VAT number, a company, e-invoice routing,
+	// wholesale terms).
 	Business           bool   `json:"business"`
 	PeppolID           string `json:"peppol_id,omitempty"`
 	BuyerReference     string `json:"buyer_reference,omitempty"`
@@ -345,9 +350,12 @@ type ShopInvoice struct {
 	Corrected   *ShopInvoiceCorrected `json:"corrected,omitempty"`
 	// RefundID is the refund (ShopInvoicePayment.ID) a credit note records, "" when it records none.
 	RefundID string `json:"refund_id,omitempty"`
-	// PaymentMethod is the order's; PaidAtIssue that its money was in when the document was issued.
+	// PaymentMethod is the order's. PrepaidMinor is what of an invoice's total was settled when it was issued: money that was in, and
+	// what a gift card or store credit was held for. TotalMinor less it is what the invoice asks for. PaidAtIssue says that is
+	// nothing; on a credit note, that its money was given back already. PrepaidMinor is 0 on any other kind of document.
 	PaymentMethod string               `json:"payment_method,omitempty"`
 	PaidAtIssue   bool                 `json:"paid_at_issue"`
+	PrepaidMinor  int64                `json:"prepaid_minor"`
 	Payments      []ShopInvoicePayment `json:"payments"`
 	// KeepUntil is the last day the law asks the shop to keep the document (YYYY-MM-DD), as the owner's period says.
 	KeepUntil string `json:"keep_until"`
@@ -398,6 +406,10 @@ func (d ShopInvoice) Validate() error {
 		if err := invoiceDay(d.Number+"'s "+day.what, day.v, day.required); err != nil {
 			return err
 		}
+	}
+	if d.PrepaidMinor < 0 || (d.PrepaidMinor > 0 && (d.Kind != InvoiceKindInvoice || d.PrepaidMinor > d.TotalMinor)) ||
+		(d.Kind == InvoiceKindInvoice && d.PaidAtIssue != (d.PrepaidMinor == d.TotalMinor)) {
+		return fmt.Errorf("nilda: document %s totals %d and says %d of it was paid when it was issued (paid_at_issue %v)", d.Number, d.TotalMinor, d.PrepaidMinor, d.PaidAtIssue)
 	}
 	if d.TotalMinor != d.NetMinor+d.TaxMinor {
 		return fmt.Errorf("nilda: document %s totals %d where its net and VAT come to %d", d.Number, d.TotalMinor, d.NetMinor+d.TaxMinor)
@@ -685,6 +697,68 @@ func (a ShopInvoicesAnswer) ValidateFor(r ShopInvoicesRequest) error {
 	return nil
 }
 
+// ShopInvoicesTotalsRequest asks what the documents issued from one day to another, both included, add up to.
+type ShopInvoicesTotalsRequest struct {
+	IssuedFrom string `json:"issued_from"`
+	IssuedTo   string `json:"issued_to"`
+}
+
+// Validate refuses a request outside the bounds.
+func (r ShopInvoicesTotalsRequest) Validate() error {
+	return ShopInvoicesRequest{IssuedFrom: r.IssuedFrom, IssuedTo: r.IssuedTo}.Validate()
+}
+
+// ShopInvoicesTotal is what the documents of one kind in one currency add up to: a credit note's and a correction's figures are
+// negative or a difference, as on the document, so the kinds of a currency add up to its turnover.
+type ShopInvoicesTotal struct {
+	Kind       string `json:"kind"`
+	Currency   string `json:"currency"`
+	Documents  int64  `json:"documents"`
+	NetMinor   int64  `json:"net_minor"`
+	TaxMinor   int64  `json:"tax_minor"`
+	TotalMinor int64  `json:"total_minor"`
+}
+
+// ShopInvoicesTotalsAnswer is one row per kind and currency there is a document of, none for a period without documents. The shop
+// adds them up from its own records apart from the reads, so an export that adds up to the same missed nothing (SumShopInvoices).
+type ShopInvoicesTotalsAnswer struct {
+	Totals []ShopInvoicesTotal `json:"totals"`
+}
+
+// ValidateFor checks an answer against its request.
+func (a ShopInvoicesTotalsAnswer) ValidateFor(ShopInvoicesTotalsRequest) error {
+	seen := map[[2]string]bool{}
+	for _, t := range a.Totals {
+		key := [2]string{t.Kind, t.Currency}
+		if invoiceEventOfKind[t.Kind] == "" || !currencyCodeRe.MatchString(t.Currency) || seen[key] || t.Documents < 1 || t.TotalMinor != t.NetMinor+t.TaxMinor {
+			return fmt.Errorf("nilda: invoices.totals answered a row that does not add up, twice, or of no document: %+v", t)
+		}
+		seen[key] = true
+	}
+	return nil
+}
+
+// SumShopInvoices adds documents up as invoices.totals does, by kind and then currency: what an export compares with it.
+func SumShopInvoices(docs []ShopInvoice) []ShopInvoicesTotal {
+	sums := map[[2]string]ShopInvoicesTotal{}
+	for _, d := range docs {
+		key := [2]string{d.Kind, d.Currency}
+		t := sums[key]
+		t.Kind, t.Currency = d.Kind, d.Currency
+		t.Documents++
+		t.NetMinor += d.NetMinor
+		t.TaxMinor += d.TaxMinor
+		t.TotalMinor += d.TotalMinor
+		sums[key] = t
+	}
+	out := make([]ShopInvoicesTotal, 0, len(sums))
+	for _, t := range sums {
+		out = append(out, t)
+	}
+	slices.SortFunc(out, func(a, b ShopInvoicesTotal) int { return strings.Compare(a.Kind+a.Currency, b.Kind+b.Currency) })
+	return out
+}
+
 // ShopIssuedRequest asks for the documents issued after a sequence (0: from the first).
 type ShopIssuedRequest struct {
 	AfterSequence int64 `json:"after_sequence"`
@@ -783,6 +857,7 @@ func (a EInvoiceStatusAnswer) Validate() error {
 type ShopInvoicesProvider interface {
 	ShopInvoice(ctx context.Context, req ShopInvoiceRequest) (ShopInvoiceAnswer, error)
 	ShopInvoices(ctx context.Context, req ShopInvoicesRequest) (ShopInvoicesAnswer, error)
+	ShopInvoicesTotals(ctx context.Context, req ShopInvoicesTotalsRequest) (ShopInvoicesTotalsAnswer, error)
 	ShopInvoicesIssued(ctx context.Context, req ShopIssuedRequest) (ShopIssuedAnswer, error)
 	SetEInvoiceStatus(ctx context.Context, req EInvoiceStatusRequest) (EInvoiceStatusAnswer, error)
 }
@@ -811,6 +886,19 @@ func ShopInvoicesMethods(p ShopInvoicesProvider) []ServiceMethod {
 			}
 			if a.Invoices == nil {
 				a.Invoices = []ShopInvoice{} // none is an empty list on the wire, never null
+			}
+			return a, a.ValidateFor(req)
+		}),
+		Serves(ContractShopInvoices, ShopInvoicesTotals, func(ctx context.Context, req ShopInvoicesTotalsRequest) (ShopInvoicesTotalsAnswer, error) {
+			if err := req.Validate(); err != nil {
+				return ShopInvoicesTotalsAnswer{}, err
+			}
+			a, err := p.ShopInvoicesTotals(ctx, req)
+			if err != nil {
+				return ShopInvoicesTotalsAnswer{}, err
+			}
+			if a.Totals == nil {
+				a.Totals = []ShopInvoicesTotal{}
 			}
 			return a, a.ValidateFor(req)
 		}),
@@ -873,6 +961,18 @@ func (s *Services) ShopInvoices(ctx context.Context, req ShopInvoicesRequest) (S
 	var a ShopInvoicesAnswer
 	if err := invoicesCall(ctx, s, ShopInvoicesList, req, ServiceCallOptions{}, &a); err != nil {
 		return ShopInvoicesAnswer{}, err
+	}
+	return a, a.ValidateFor(req)
+}
+
+// ShopInvoicesTotals reads what the documents issued between two days add up to.
+func (s *Services) ShopInvoicesTotals(ctx context.Context, req ShopInvoicesTotalsRequest) (ShopInvoicesTotalsAnswer, error) {
+	if err := req.Validate(); err != nil {
+		return ShopInvoicesTotalsAnswer{}, err
+	}
+	var a ShopInvoicesTotalsAnswer
+	if err := invoicesCall(ctx, s, ShopInvoicesTotals, req, ServiceCallOptions{}, &a); err != nil {
+		return ShopInvoicesTotalsAnswer{}, err
 	}
 	return a, a.ValidateFor(req)
 }

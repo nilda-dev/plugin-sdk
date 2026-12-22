@@ -1037,6 +1037,7 @@ const ShopInvoiceGet
 const ShopInvoiceStatusSet
 const ShopInvoicesIssued
 const ShopInvoicesList
+const ShopInvoicesTotals
 const ShopLedgerList
 const ShopLedgerRead
 const ShopLedgerTotals
@@ -3273,6 +3274,7 @@ field ShopInvoice.OrderRef string json:order_ref
 field ShopInvoice.PaidAtIssue bool json:paid_at_issue
 field ShopInvoice.PaymentMethod string json:payment_method
 field ShopInvoice.Payments []ShopInvoicePayment json:payments
+field ShopInvoice.PrepaidMinor int64 json:prepaid_minor
 field ShopInvoice.PricesIncludeTax bool json:prices_include_tax
 field ShopInvoice.RefundID string json:refund_id
 field ShopInvoice.ReverseCharged bool json:reverse_charged
@@ -3307,6 +3309,7 @@ field ShopInvoiceBuyer.PeppolID string json:peppol_id
 field ShopInvoiceBuyer.TaxExemptReason string json:tax_exempt_reason
 field ShopInvoiceBuyer.TaxExemptReference string json:tax_exempt_reference
 field ShopInvoiceBuyer.VATID string json:vat_id
+field ShopInvoiceBuyer.VATIDMissing bool json:vat_id_missing
 field ShopInvoiceBuyer.VATIDUnconfirmed string json:vat_id_unconfirmed
 field ShopInvoiceCorrected.Lines []ShopInvoiceLine json:lines
 field ShopInvoiceCorrected.NetMinor int64 json:net_minor
@@ -3391,6 +3394,15 @@ field ShopInvoicesRequest.IssuedTo string json:issued_to
 field ShopInvoicesRequest.Kinds []string json:kinds
 field ShopInvoicesRequest.Limit int json:limit
 field ShopInvoicesRequest.OnlyBusiness bool json:only_business
+field ShopInvoicesTotal.Currency string json:currency
+field ShopInvoicesTotal.Documents int64 json:documents
+field ShopInvoicesTotal.Kind string json:kind
+field ShopInvoicesTotal.NetMinor int64 json:net_minor
+field ShopInvoicesTotal.TaxMinor int64 json:tax_minor
+field ShopInvoicesTotal.TotalMinor int64 json:total_minor
+field ShopInvoicesTotalsAnswer.Totals []ShopInvoicesTotal json:totals
+field ShopInvoicesTotalsRequest.IssuedFrom string json:issued_from
+field ShopInvoicesTotalsRequest.IssuedTo string json:issued_to
 field ShopIssuedAnswer.Invoices []ShopInvoice json:invoices
 field ShopIssuedAnswer.More bool json:more
 field ShopIssuedRequest.AfterSequence int64 json:after_sequence
@@ -4035,6 +4047,7 @@ func SubscriptionEvents() ([]string)
 func SubscriptionRefusals() ([]string)
 func SubscriptionsMethods(SubscriptionsProvider) ([]ServiceMethod)
 func SumInvoiceTax([]ShopInvoiceLine) ([]ShopInvoiceTax)
+func SumShopInvoices([]ShopInvoice) ([]ShopInvoicesTotal)
 func SumShopLedger([]ShopLedgerFact) ([]ShopLedgerTotal)
 func Supports([]string, string) (bool)
 func SupportsOf(PaymentMethod) ([]string)
@@ -4165,6 +4178,7 @@ imethod ShopInvoicesProvider.SetEInvoiceStatus(context.Context, EInvoiceStatusRe
 imethod ShopInvoicesProvider.ShopInvoice(context.Context, ShopInvoiceRequest) (ShopInvoiceAnswer, error)
 imethod ShopInvoicesProvider.ShopInvoices(context.Context, ShopInvoicesRequest) (ShopInvoicesAnswer, error)
 imethod ShopInvoicesProvider.ShopInvoicesIssued(context.Context, ShopIssuedRequest) (ShopIssuedAnswer, error)
+imethod ShopInvoicesProvider.ShopInvoicesTotals(context.Context, ShopInvoicesTotalsRequest) (ShopInvoicesTotalsAnswer, error)
 imethod ShopLedgerProvider.ShopLedger(context.Context, ShopLedgerReadRequest) (ShopLedgerFacts, error)
 imethod ShopLedgerProvider.ShopLedgerPeriod(context.Context, ShopLedgerListRequest) (ShopLedgerFacts, error)
 imethod ShopLedgerProvider.ShopLedgerSums(context.Context, ShopLedgerTotalsRequest) (ShopLedgerTotalsAnswer, error)
@@ -4364,6 +4378,7 @@ method (*Services) ShopImportSettings(context.Context, string, ShopImportSetting
 method (*Services) ShopInvoice(context.Context, ShopInvoiceRequest) (ShopInvoiceAnswer, error)
 method (*Services) ShopInvoices(context.Context, ShopInvoicesRequest) (ShopInvoicesAnswer, error)
 method (*Services) ShopInvoicesIssued(context.Context, ShopIssuedRequest) (ShopIssuedAnswer, error)
+method (*Services) ShopInvoicesTotals(context.Context, ShopInvoicesTotalsRequest) (ShopInvoicesTotalsAnswer, error)
 method (*Services) ShopLedger(context.Context, ShopLedgerReadRequest) (ShopLedgerFacts, error)
 method (*Services) ShopLedgerPeriod(context.Context, ShopLedgerListRequest) (ShopLedgerFacts, error)
 method (*Services) ShopLedgerSums(context.Context, ShopLedgerTotalsRequest) (ShopLedgerTotalsAnswer, error)
@@ -4591,6 +4606,8 @@ method (ShopInvoiceEvent) Validate() (error)
 method (ShopInvoiceRequest) Validate() (error)
 method (ShopInvoicesAnswer) ValidateFor(ShopInvoicesRequest) (error)
 method (ShopInvoicesRequest) Validate() (error)
+method (ShopInvoicesTotalsAnswer) ValidateFor(ShopInvoicesTotalsRequest) (error)
+method (ShopInvoicesTotalsRequest) Validate() (error)
 method (ShopIssuedAnswer) ValidateFor(ShopIssuedRequest) (error)
 method (ShopIssuedRequest) Validate() (error)
 method (ShopLedgerFact) Validate() (error)
@@ -5113,6 +5130,9 @@ type ShopInvoiceTax
 type ShopInvoicesAnswer
 type ShopInvoicesProvider
 type ShopInvoicesRequest
+type ShopInvoicesTotal
+type ShopInvoicesTotalsAnswer
+type ShopInvoicesTotalsRequest
 type ShopIssuedAnswer
 type ShopIssuedRequest
 type ShopLedgerFact

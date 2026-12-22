@@ -4231,6 +4231,8 @@ itself:
 - `invoice.get`: `ShopInvoiceRequest` → `ShopInvoiceAnswer`, one `ShopInvoice`. Ask with `Services.ShopInvoice`.
 - `invoices.list`: `ShopInvoicesRequest` → `ShopInvoicesAnswer`, the documents issued between two days. Ask with
   `Services.ShopInvoices` until `Next` is empty.
+- `invoices.totals`: `ShopInvoicesTotalsRequest` → `ShopInvoicesTotalsAnswer`, what the documents of a period add up to, a
+  `ShopInvoicesTotal` per kind and currency. Ask with `Services.ShopInvoicesTotals`; `SumShopInvoices` adds up what you read.
 - `issued.read`: `ShopIssuedRequest` → `ShopIssuedAnswer`, the documents after a sequence. Ask with
   `Services.ShopInvoicesIssued`.
 - `einvoice_status.set`: `EInvoiceStatusRequest` → `EInvoiceStatusAnswer`, where the electronic copy stands (`EInvoiceStatus`,

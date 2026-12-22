@@ -53,6 +53,9 @@ seller's own country. One document may hold both, a download beside posted goods
 time zone: the year in the number, the day on the PDF and this field always agree. Use it as it is; never work it out from
 `issued_at`.
 
+`prepaid_minor` is what of an invoice's total was settled when it was issued: money that was in, and what a gift card or store
+credit was held for. What the invoice asks for is its total less that; `paid_at_issue` says it asks for nothing.
+
 `payments` is the ORDER's money as the ledger has it when you ask, not part of the document: an order paid with a gift card
 and a card has two rows, and a later refund appears there too.
 
@@ -72,6 +75,9 @@ does not know. Their catch-up is `issued.read`.
 - `invoices.list` `{"issued_from", "issued_to"}`, days in the shop's own calendar, both included; `kinds`, `only_business`,
   `limit` at most 50. Go on with `after` = `next` until `next` is empty: A PAGE MAY BE SHORTER THAN ITS LIMIT. A range that
   ends today can still grow.
+- `invoices.totals` `{"issued_from", "issued_to"}`: how many documents the days hold and what they add up to (net, VAT, total), one
+  row per kind and currency. The shop adds them up apart from the reads: compare `SumShopInvoices` of what you exported with it,
+  and an export that is short shows. It names nobody.
 - `issued.read` `{"after_sequence"}`: every document after it, in the order they were committed, the ones issued before your
   plugin was installed too. Keep the last `sequence` you handled.
 
