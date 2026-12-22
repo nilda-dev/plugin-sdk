@@ -58,6 +58,9 @@ was in, and what a gift card or store credit was held for; on a credit note what
 asks for is its total less that; `paid_at_issue` says it asks for nothing. It is kept with the document and never changes. A
 correction states a difference and settles nothing itself.
 
+A document from before the shop kept that sum is answered from what its ledger still shows of that moment, so an old order whose gift
+card was released since may say 0 on its invoice and its credit note though something was settled then.
+
 Money that is only authorised is not settled and never counts. An order whose payment is held has no invoice until the money
 is captured, so no invoice asks for money a hold already covers.
 
