@@ -6,7 +6,6 @@ import (
 	"runtime/debug"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 )
 
 // A PERSON'S CONTACT WRITTEN INTO THE WORDS OF AN ERASURE. A kept, held or linked record's kind and note are free text
@@ -372,17 +371,15 @@ func hasPhone(t string) bool {
 	return false
 }
 
-// lastOf is the end of s, at most n bytes and from a whole character: the few words before a number say what it is, and a
-// note that is all numbers would otherwise be read again for each.
+// lastOf is the last whole characters of s that fit in n bytes: the few words before a number say what it is, and a note
+// that is all numbers would otherwise be read again for each.
 func lastOf(s string, n int) string {
-	if len(s) <= n {
-		return s
+	for i := range s {
+		if len(s)-i <= n {
+			return s[i:]
+		}
 	}
-	s = s[len(s)-n:]
-	for s != "" && !utf8.RuneStart(s[0]) {
-		s = s[1:]
-	}
-	return s
+	return ""
 }
 
 // isPhone reports whether a run of digits and phone punctuation is written as a phone number, given the text around it.
