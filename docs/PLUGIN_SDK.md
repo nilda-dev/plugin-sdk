@@ -2596,6 +2596,23 @@ your answer before sending it) hold you to first:
   { "erased": 3, "linked": [ { "kind": "marketing_unsubscribe_pending", "link": "merged", "count": 2,
                                "basis": "legal_obligation", "note": "until the site's unsubscribe list has taken it" } ] }
   ```
+- **A kind and a note say what and why, never whose** (v0.94.0). Both are your own words, shown to the owner and kept in
+  the site's privacy log, so the person's contact written there is a new copy of what was just erased. A `kind` or `note`
+  of a kept, held or linked record that reads as one refuses your WHOLE answer, saying which record and what it reads as:
+  - an email address, anybody's — a masked one (`g***@example.com`) and an authority's too: name the authority instead;
+  - a phone number of 7 to 15 digits written as one: `+43 660 1234567`, `0043…`, `0660 1234567`, `06601234567`,
+    `(555) 123-4567`, `555-123-4567`, any after a word such as "Tel.", and `612 345 678` after one that says whose ("for", "Contact:"), in
+    the digits of any script;
+  - a street address with its house number: `12 Main Street`, `Hauptstraße 12`, `12 rue de la Paix`, `Calle Mayor, 12`,
+    `Am Hof 5, 1010 Wien`, `خیابان ولیعصر، پلاک ۱۲`, `شارع الملك فهد 12`.
+
+  Dates, counts, amounts, ranges, legal citations (`BAO §132`, `Regulation (EU) 2016/679`), IBANs and record numbers pass:
+  `2026-01-02`, `€1,234,567.00`, `order 1000045678`, `INV-2026-000123`. Write what a number is right before it, in a word
+  the rule knows ("order", "invoice", "contract", "tracking", …, any ending in "-nummer" but a phone's own, "Rufnummer") or as "#", and
+  the number in one piece or with hyphens: a bare `0123456789` reads as a phone, and so does `order 0123 456 789`. The rule catches a clear contact, not every one — a name, a town alone, a
+  street with an unusual name or bare digits with nothing beside them pass — so it is a net, not a licence: write your
+  notes as fixed sentences and put no field of the record in them. A record's `id` and a kept record's `fields` are not
+  read by it: never key a record by a person's address.
 - At most `MaxPrivacyRecords` (5,000) records per answer; a kind is at most 64 characters, an id 128, a note 500.
 - A handler error is your answer "I could not": the owner is told this plugin did not answer, and it does not count
   toward switching you off.

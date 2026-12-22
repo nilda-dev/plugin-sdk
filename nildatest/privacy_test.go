@@ -1,6 +1,7 @@
 package nildatest
 
 import (
+	"cmp"
 	"context"
 	"strings"
 	"testing"
@@ -17,6 +18,8 @@ type memBook struct {
 	// row it found by phone.
 	lie, recount, holdUnknown, leakPhone, byEmail, relink bool
 	erases                                                int
+	// note is what it says of a held record, in place of an ordinary one.
+	note string
 }
 
 type memRow struct {
@@ -61,7 +64,7 @@ func (m *memBook) ErasePersonalData(_ context.Context, req nilda.PrivacyRequest)
 		switch {
 		case r.appeal:
 			out.Held = append(out.Held, nilda.PrivacyHeld{Kind: "booking", ID: id, Basis: nilda.PrivacyBasisLegalClaims,
-				Note: "a chargeback is open"})
+				Note: cmp.Or(m.note, "a chargeback is open")})
 			continue
 		case r.deposit:
 			out.Kept = append(out.Kept, nilda.PrivacyKept{Kind: "booking", ID: id, Basis: nilda.PrivacyBasisLegalObligation,
@@ -113,6 +116,19 @@ func TestCheckPersonalDataHolder(t *testing.T) {
 		err := CheckPersonalDataHolder(ctx, c.book, "guest@example.com")
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want an error saying %q", name, err, c.want)
+		}
+	}
+
+	// A note that says whose record it kept puts the erased person back into the site's privacy log: the author's own
+	// test refuses it, as Serve and Core do.
+	for note, want := range map[string]string{
+		"kept for guest@example.com":   "its note reads as an email address",
+		"kept for +43 660 1234567":     "its note reads as a phone number",
+		"delivered to Hauptstraße 12a": "its note reads as a street address",
+	} {
+		err := CheckPersonalDataHolder(ctx, &memBook{rows: newMemBook().rows, note: note}, "guest@example.com")
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("a held record noted %q: got %v, want an error saying %q", note, err, want)
 		}
 	}
 

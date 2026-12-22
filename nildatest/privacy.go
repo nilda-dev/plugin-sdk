@@ -15,7 +15,8 @@ import (
 // Seed at least one record for email first: a holder that finds nothing proves nothing. Beyond Core's own checks it
 // holds the rules docs/PLUGIN_SDK.md states: every record found is accounted for by the erasure (erased, kept or
 // held), a held record is one the export returned, and erasing again changes nothing more — nor keeps more about the
-// addresses the request did not name (PrivacyErasure.Linked, which no export returns and the count leaves out).
+// addresses the request did not name (PrivacyErasure.Linked, which no export returns and the count leaves out). An
+// erasure whose kind or note reads as an email address, a phone number or a street address fails it too, as it does Core.
 func CheckPersonalDataHolder(ctx context.Context, h nilda.PersonalDataHolder, email string) error {
 	e := nilda.NormalizePrivacyEmail(email)
 	return checkPrivacyRound(ctx, h, nilda.PrivacyRequest{Emails: []string{e}, RequestID: "nildatest-privacy"}, e)
