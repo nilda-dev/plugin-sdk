@@ -220,6 +220,7 @@ const ContractShopAttributes
 const ContractShopCatalog
 const ContractShopDeliverables
 const ContractShopEvents
+const ContractShopFulfilment
 const ContractShopImport
 const ContractShopMarketing
 const ContractShopOptions
@@ -231,6 +232,7 @@ const ContractStable
 const CredentialStripeConfirmationToken
 const CredentialStripeSPT
 const DatastoreMaxConns
+const DefaultFulfilmentHandovers
 const DefaultHTTPWriteTimeout
 const DefaultMarketingContacts
 const DefaultMaxRequestBody
@@ -300,6 +302,14 @@ const EventContentUpdated
 const EventEmailSuppressed
 const EventFormSubmitted
 const EventFormSubscribe
+const EventFulfilmentItemAssigned
+const EventFulfilmentItemUnassigned
+const EventFulfilmentParcelAdded
+const EventFulfilmentParcelVoided
+const EventFulfilmentProductPut
+const EventFulfilmentProductRemoved
+const EventFulfilmentReported
+const EventFulfilmentRequested
 const EventMarketingConsentChanged
 const EventProductOptionsSet
 const EventProductOptionsUndone
@@ -373,9 +383,47 @@ const FormReference
 const FormRepeater
 const FormStat
 const FormTags
+const FulfilmentAccepted
+const FulfilmentAttention
+const FulfilmentCancelled
+const FulfilmentChanged
+const FulfilmentClosed
+const FulfilmentCodeAddress
+const FulfilmentCodeDestination
+const FulfilmentCodeOther
+const FulfilmentCodePayment
+const FulfilmentCodeUnauthorized
+const FulfilmentCodeUnavailable
+const FulfilmentDelivered
 const FulfilmentDigital
+const FulfilmentHandoverGet
+const FulfilmentHandoverReport
+const FulfilmentHandoversList
+const FulfilmentItemAssign
+const FulfilmentItemRecord
+const FulfilmentItemUnassign
 const FulfilmentNone
+const FulfilmentNotCancelled
+const FulfilmentOnSale
+const FulfilmentParcelAdd
+const FulfilmentParcelRecord
+const FulfilmentParcelVoid
 const FulfilmentPhysical
+const FulfilmentProductPut
+const FulfilmentProductRecord
+const FulfilmentProductRemove
+const FulfilmentRefused
+const FulfilmentReportRecord
+const FulfilmentTaken
+const FulfilmentTooMany
+const FulfilmentUndoneAlready
+const FulfilmentUnknownHandover
+const FulfilmentUnknownItem
+const FulfilmentUnknownWrite
+const FulfilmentWaiting
+const FulfilmentWantsCancel
+const FulfilmentWantsNothing
+const FulfilmentWantsSubmit
 const HookAuthComplete
 const HookAuthDescribe
 const HookAuthStart
@@ -509,6 +557,12 @@ const MaxCommerceSearchSuggestions
 const MaxCommerceSearchText
 const MaxDisputesPerSession
 const MaxExtraFormFields
+const MaxFulfilmentAxes
+const MaxFulfilmentHandovers
+const MaxFulfilmentImages
+const MaxFulfilmentLines
+const MaxFulfilmentQuantity
+const MaxFulfilmentVariants
 const MaxImportBatch
 const MaxImportCallID
 const MaxImportInputBytes
@@ -1816,6 +1870,74 @@ field FormSection.Label string json:label
 field FormSection.Side bool json:side
 field FormUndo.Create AbilityUndo json:create
 field FormUndo.Resave bool json:resave
+field FulfilmentAssignRequest.ItemRef string json:item_ref
+field FulfilmentAssignRequest.SKU string json:sku
+field FulfilmentGetAnswer.Found bool json:found
+field FulfilmentGetAnswer.Handover *FulfilmentHandover json:handover
+field FulfilmentGetRequest.ID string json:id
+field FulfilmentHandover.Currency string json:currency
+field FulfilmentHandover.ID string json:id
+field FulfilmentHandover.Key string json:key
+field FulfilmentHandover.Lines []FulfilmentLine json:lines
+field FulfilmentHandover.OrderID string json:order_id
+field FulfilmentHandover.OrderRef string json:order_ref
+field FulfilmentHandover.To *ShipAddress json:to
+field FulfilmentHandover.Wants string json:wants
+field FulfilmentLine.ItemRef string json:item_ref
+field FulfilmentLine.LineID string json:line_id
+field FulfilmentLine.Quantity int64 json:quantity
+field FulfilmentLine.SKU string json:sku
+field FulfilmentLine.Title string json:title
+field FulfilmentLine.UnitValueMinor int64 json:unit_value_minor
+field FulfilmentList.Cursor string json:cursor
+field FulfilmentList.Handovers []FulfilmentTask json:handovers
+field FulfilmentListRequest.Cursor string json:cursor
+field FulfilmentListRequest.Limit int json:limit
+field FulfilmentMoney.AmountMinor int64 json:amount_minor
+field FulfilmentMoney.Currency string json:currency
+field FulfilmentParcel.Carrier string json:carrier
+field FulfilmentParcel.ID string json:id
+field FulfilmentParcel.Lines []FulfilmentParcelLine json:lines
+field FulfilmentParcel.ParcelRef string json:parcel_ref
+field FulfilmentParcel.Reshipment bool json:reshipment
+field FulfilmentParcel.ShippedAt *time.Time json:shipped_at
+field FulfilmentParcel.TrackingNumber string json:tracking_number
+field FulfilmentParcel.TrackingURL string json:tracking_url
+field FulfilmentParcelLine.LineID string json:line_id
+field FulfilmentParcelLine.Quantity int64 json:quantity
+field FulfilmentProduct.Axes []string json:axes
+field FulfilmentProduct.Description string json:description
+field FulfilmentProduct.Images []string json:images
+field FulfilmentProduct.Ref string json:ref
+field FulfilmentProduct.Title string json:title
+field FulfilmentProduct.Variants []FulfilmentVariant json:variants
+field FulfilmentProductAnswer.Items []FulfilmentProductItem json:items
+field FulfilmentProductAnswer.Refused string json:refused
+field FulfilmentProductAnswer.SKU string json:sku
+field FulfilmentProductItem.CostKept bool json:cost_kept
+field FulfilmentProductItem.ItemRef string json:item_ref
+field FulfilmentProductItem.SKU string json:sku
+field FulfilmentReportRequest.At time.Time json:at
+field FulfilmentReportRequest.Code string json:code
+field FulfilmentReportRequest.Cost *FulfilmentMoney json:cost
+field FulfilmentReportRequest.ID string json:id
+field FulfilmentReportRequest.ProviderRef string json:provider_ref
+field FulfilmentReportRequest.Reason string json:reason
+field FulfilmentReportRequest.State string json:state
+field FulfilmentRequested.HandoverID string json:handover_id
+field FulfilmentRequested.OrderID string json:order_id
+field FulfilmentRequested.Plugin string json:plugin
+field FulfilmentRequested.Wants string json:wants
+field FulfilmentTask.ID string json:id
+field FulfilmentTask.Wants string json:wants
+field FulfilmentVariant.Available bool json:available
+field FulfilmentVariant.Cost *FulfilmentMoney json:cost
+field FulfilmentVariant.Grams int64 json:grams
+field FulfilmentVariant.Image string json:image
+field FulfilmentVariant.ItemRef string json:item_ref
+field FulfilmentVariant.SKU string json:sku
+field FulfilmentVariant.Values []string json:values
+field FulfilmentWriteAnswer.Refused string json:refused
 field GRPCPlugin.Impl contract.PluginServiceServer
 field HTMLBodyLeft.Parts []string
 field HTMLBodyLeft.Pictures int
@@ -3512,6 +3634,7 @@ func Contracts() ([]ServiceContract, error)
 func CurrentUser(*http.Request) (Viewer, bool)
 func DecodeBasketAnswer(io.Reader) (BasketAnswer, error)
 func DecodeExpressRequest(io.Reader) (ExpressRequest, error)
+func DecodeFulfilmentRequested([]byte) (FulfilmentRequested, error)
 func DecodeItemOptionsAnswer(io.Reader) (ItemOptionsAnswer, error)
 func DecodeLookQuoteRequest(io.Reader) (LookQuoteRequest, error)
 func DecodeMarketingConsentChanged([]byte) (MarketingConsentChanged, error)
@@ -3549,6 +3672,10 @@ func FieldTypes() ([]string)
 func FilterPeriods() ([]string)
 func FormFieldTypes() ([]string)
 func FormatMinor(int64, string) (string, bool)
+func FulfilmentCodes() ([]string)
+func FulfilmentMethods(FulfilmentProvider) ([]ServiceMethod)
+func FulfilmentRefusals() ([]string)
+func FulfilmentStates() ([]string)
 func GuardRoute(http.Handler) (http.Handler)
 func HTMLBody(string, func(HTMLImage) (string, bool)) (json.RawMessage, HTMLBodyLeft)
 func HTTPClient(time.Duration) (*http.Client)
@@ -3691,6 +3818,15 @@ imethod DeliverablesProvider.DescribeDeliverables(context.Context) (Deliverables
 imethod DeliverablesProvider.OrderDeliverables(context.Context, DeliverablesRequest) (DeliverablesResult, error)
 imethod FieldProvider.Choices(context.Context, *Core, FieldChoicesRequest) ([]FieldChoice, error)
 imethod FieldProvider.Validate(context.Context, *Core, FieldValidateRequest) (string)
+imethod FulfilmentProvider.AddFulfilmentParcel(context.Context, FulfilmentParcel) (FulfilmentWriteAnswer, error)
+imethod FulfilmentProvider.AssignFulfilmentItem(context.Context, FulfilmentAssignRequest) (FulfilmentWriteAnswer, error)
+imethod FulfilmentProvider.FulfilmentHandover(context.Context, FulfilmentGetRequest) (FulfilmentGetAnswer, error)
+imethod FulfilmentProvider.FulfilmentHandovers(context.Context, FulfilmentListRequest) (FulfilmentList, error)
+imethod FulfilmentProvider.PutFulfilmentProduct(context.Context, FulfilmentProduct) (FulfilmentProductAnswer, error)
+imethod FulfilmentProvider.RemoveFulfilmentProduct(context.Context, UndoInput) (FulfilmentWriteAnswer, error)
+imethod FulfilmentProvider.ReportFulfilment(context.Context, FulfilmentReportRequest) (FulfilmentWriteAnswer, error)
+imethod FulfilmentProvider.UnassignFulfilmentItem(context.Context, UndoInput) (FulfilmentWriteAnswer, error)
+imethod FulfilmentProvider.VoidFulfilmentParcel(context.Context, UndoInput) (FulfilmentWriteAnswer, error)
 imethod Handler.HandleEvent(context.Context, string, []byte) (error)
 imethod Handler.HandleHook(context.Context, string, []byte) ([]byte, error)
 imethod Handler.Init(context.Context, *Core) (InitResult, error)
@@ -3895,7 +4031,9 @@ method (*Secrets) Get(context.Context, string) (string, bool, error)
 method (*Secrets) Set(context.Context, string, string) (error)
 method (*Services) AccountSections(context.Context, AccountSectionsRequest) (AccountSectionsResult, error)
 method (*Services) AdIdentifiers(context.Context, AdIdentifiersRequest) (AdIdentifiersAnswer, error)
+method (*Services) AddFulfilmentParcel(context.Context, string, FulfilmentParcel) (FulfilmentWriteAnswer, error)
 method (*Services) ApplyShopImport(context.Context, string, ShopImportApplyRequest) (ShopImportActPage, error)
+method (*Services) AssignFulfilmentItem(context.Context, string, FulfilmentAssignRequest) (FulfilmentWriteAnswer, error)
 method (*Services) AttributeFields(context.Context) ([]AttributeFieldsAnswer, []ServiceMiss, error)
 method (*Services) AttributeValuesOf(context.Context, AttributeTarget) ([]AttributeValue, error)
 method (*Services) Call(context.Context, string, string, any, ServiceCallOptions) (ServiceResult, error)
@@ -3904,6 +4042,8 @@ method (*Services) CatalogPage(context.Context, CatalogPageRequest) (CatalogPage
 method (*Services) CatalogProduct(context.Context, string) (CatalogProductResult, error)
 method (*Services) CreateShippingLabel(context.Context, string, LabelRequest) (LabelResult, error)
 method (*Services) DeliveredSKUs(context.Context) (map[string]bool, error)
+method (*Services) FulfilmentHandover(context.Context, string) (FulfilmentGetAnswer, error)
+method (*Services) FulfilmentHandovers(context.Context, FulfilmentListRequest) (FulfilmentList, error)
 method (*Services) IssueRewardDiscount(context.Context, string, RewardDiscountRequest) (RewardWriteAnswer, error)
 method (*Services) IssueStoreCredit(context.Context, string, RewardCreditRequest) (RewardWriteAnswer, error)
 method (*Services) MarketingContacts(context.Context, MarketingContactsRequest) (MarketingContactsAnswer, error)
@@ -3913,8 +4053,11 @@ method (*Services) OrderDeliverables(context.Context, DeliverablesRequest) ([]De
 method (*Services) PlaceRenewal(context.Context, string, SubscriptionRenewalRequest) (SubscriptionRenewalAnswer, error)
 method (*Services) PlanShopImport(context.Context, string, ShopImportActRequest) (ShopImportPlan, error)
 method (*Services) ProductOptionsOf(context.Context, string) (OptionsGetAnswer, error)
+method (*Services) PutFulfilmentProduct(context.Context, string, FulfilmentProduct) (FulfilmentProductAnswer, error)
 method (*Services) PutShopImportRecords(context.Context, string, ShopImportBatch) (ShopImportAnswer, error)
+method (*Services) RemoveFulfilmentProduct(context.Context, string, string) (FulfilmentWriteAnswer, error)
 method (*Services) RenewalPayLink(context.Context, SubscriptionPayLinkRequest) (SubscriptionLinkAnswer, error)
+method (*Services) ReportFulfilment(context.Context, string, FulfilmentReportRequest) (FulfilmentWriteAnswer, error)
 method (*Services) ResolveAddress(context.Context, string, AddressResolveRequest) (AddressResolveAnswer, error)
 method (*Services) ResolveMarketingContact(context.Context, string) (MarketingResolveAnswer, error)
 method (*Services) SetAttribute(context.Context, string, AttributeSetRequest) (AttributeWriteAnswer, error)
@@ -3929,11 +4072,13 @@ method (*Services) ShopImportSettings(context.Context, string, ShopImportSetting
 method (*Services) ShopOrder(context.Context, string) (ShopOrderResult, error)
 method (*Services) SuggestAddresses(context.Context, string, AddressSuggestRequest) (AddressSuggestAnswer, error)
 method (*Services) TrackShipment(context.Context, string, TrackRequest) (TrackResult, error)
+method (*Services) UnassignFulfilmentItem(context.Context, string, string) (FulfilmentWriteAnswer, error)
 method (*Services) UndoAttribute(context.Context, string, string) (AttributeWriteAnswer, error)
 method (*Services) UndoProductOptions(context.Context, string, string) (OptionsWriteAnswer, error)
 method (*Services) UndoReward(context.Context, string, string, string) (RewardWriteAnswer, error)
 method (*Services) UndoShopImport(context.Context, string, ShopImportUndoRequest) (ShopImportActPage, error)
 method (*Services) ValidateAttributes(context.Context, string, AttributeDescription, AttributeValidateRequest) (AttributeValidateAnswer, error)
+method (*Services) VoidFulfilmentParcel(context.Context, string, string) (FulfilmentWriteAnswer, error)
 method (*Services) VoidShippingLabel(context.Context, string, VoidRequest) (VoidResult, error)
 method (*Services) WithdrawMarketingConsent(context.Context, string, MarketingWithdrawRequest) (MarketingWithdrawAnswer, error)
 method (*Words) EmailDefaults(string) (map[string]EmailTemplateText)
@@ -4025,6 +4170,18 @@ method (ExpressPayer) Validate() (error)
 method (ExpressRequest) Validate() (error)
 method (FormField) MarshalJSON() ([]byte, error)
 method (FormUndo) MarshalJSON() ([]byte, error)
+method (FulfilmentAssignRequest) Validate() (error)
+method (FulfilmentGetAnswer) Validate() (error)
+method (FulfilmentGetRequest) Validate() (error)
+method (FulfilmentHandover) Validate() (error)
+method (FulfilmentList) Validate() (error)
+method (FulfilmentListRequest) Validate() (error)
+method (FulfilmentMoney) Validate() (error)
+method (FulfilmentParcel) Validate() (error)
+method (FulfilmentProduct) Validate() (error)
+method (FulfilmentProductAnswer) Validate() (error)
+method (FulfilmentReportRequest) Validate() (error)
+method (FulfilmentWriteAnswer) Validate() (error)
 method (HTMLBodyLeft) Any() (bool)
 method (ImportCall) Validate() (error)
 method (ItemOptionsAnswer) Validate() (error)
@@ -4336,6 +4493,25 @@ type FormField
 type FormReplacement
 type FormSection
 type FormUndo
+type FulfilmentAssignRequest
+type FulfilmentGetAnswer
+type FulfilmentGetRequest
+type FulfilmentHandover
+type FulfilmentLine
+type FulfilmentList
+type FulfilmentListRequest
+type FulfilmentMoney
+type FulfilmentParcel
+type FulfilmentParcelLine
+type FulfilmentProduct
+type FulfilmentProductAnswer
+type FulfilmentProductItem
+type FulfilmentProvider
+type FulfilmentReportRequest
+type FulfilmentRequested
+type FulfilmentTask
+type FulfilmentVariant
+type FulfilmentWriteAnswer
 type GRPCPlugin
 type HTMLBodyLeft
 type HTMLImage

@@ -4240,6 +4240,21 @@ one of `SuppressionReasons()`, `Lifted` when it lifts an unsubscribe), `Core.Sup
 tells each change with `EventEmailSuppressed`, never with the address. Test against `nildatest.Suppressions`
 (`NewSuppressions`).
 
+### Lines somebody else makes and sends (`shop.fulfilment/v1`, experimental)
+
+`docs/SHOP_FULFILMENT.md` is the whole of it (`shopfulfilment.go`). The shop implements `FulfilmentProvider`;
+`FulfilmentMethods` answers `item.assign` (`FulfilmentAssignRequest`), `product.put` (`FulfilmentProduct` of
+`FulfilmentVariant`s, each with its `FulfilmentMoney` cost → `FulfilmentProductAnswer` of `FulfilmentProductItem`s),
+`handovers.list` (`FulfilmentListRequest` → `FulfilmentList` of `FulfilmentTask`s), `handover.get` (`FulfilmentGetRequest` →
+`FulfilmentGetAnswer`, a `FulfilmentHandover` of `FulfilmentLine`s), `handover.report` (`FulfilmentReportRequest`, one of
+`FulfilmentStates()`, with one of `FulfilmentCodes()` when it must say why; a FINAL write: no undo), `parcel.add`
+(`FulfilmentParcel` of `FulfilmentParcelLine`s) and the undos `item.unassign`, `product.remove` and `parcel.void`; a write
+answers a `FulfilmentWriteAnswer`, whose `Refused` is one of `FulfilmentRefusals()`. `Serve` finds it by itself. The plugin
+that connects a supplier asks with `Services.AssignFulfilmentItem`, `UnassignFulfilmentItem`, `PutFulfilmentProduct`,
+`RemoveFulfilmentProduct`, `FulfilmentHandovers`, `FulfilmentHandover`, `ReportFulfilment`, `AddFulfilmentParcel` and
+`VoidFulfilmentParcel`, and decodes the shop's "look now" with `DecodeFulfilmentRequested` (`FulfilmentRequested`). Test
+against `nildatest.FulfilmentShop` (`NewFulfilmentShop`).
+
 ### What a rewards plugin gives a buyer (`shop.rewards/v1`, experimental)
 
 `docs/SHOP_REWARDS.md` is the whole of it (`shoprewards.go`). The shop implements `RewardsProvider`; `RewardsMethods`

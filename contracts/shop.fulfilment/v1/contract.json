@@ -1,0 +1,703 @@
+{
+  "name": "shop.fulfilment/v1",
+  "description": "The shop's door for a plugin that has some of an order's lines made and sent by somebody else — a supplier, a warehouse, a print-on-demand service (SHOP_FULFILMENT.md): which items it fulfils, the lines handed over to it once an order may ship, and what became of them.",
+  "methods": [
+    {
+      "name": "item.assign",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. The calling plugin fulfils one of the shop's items, called item_ref at its provider. Orders placed from now on hand the item's lines to it; an order placed before keeps what it had. Refused: unknown_item, taken.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the fulfilling plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "item_ref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku",
+          "item_ref"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "fulfilment.item",
+        "undo": "item.unassign",
+        "emits": "ecommerce.fulfilment_item_assigned"
+      }
+    },
+    {
+      "name": "item.unassign",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Take an assignment back: the shop fulfils the item itself on orders placed from now on. Refused: unknown_write, undone_already.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the fulfilling plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "fulfilment.item",
+        "emits": "ecommerce.fulfilment_item_unassigned"
+      }
+    },
+    {
+      "name": "product.put",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Bring a product the provider makes into the shop as a DRAFT without a price, fulfilled by the calling plugin; the same ref again updates the draft it made. One that is or was on sale, or that its owner changed, keeps everything but its cost and availability. Refused: on_sale, changed_by_owner.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the fulfilling plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "axes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "variants": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "item_ref": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "values": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "cost": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "amount_minor": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "currency",
+                    "amount_minor"
+                  ]
+                },
+                "available": {
+                  "type": "boolean"
+                },
+                "grams": {
+                  "type": "integer"
+                },
+                "image": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "item_ref",
+                "available"
+              ]
+            }
+          },
+          "images": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ref",
+          "title",
+          "variants"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "item_ref": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "cost_kept": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "item_ref",
+                "sku"
+              ]
+            }
+          },
+          "refused": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "fulfilment.product",
+        "undo": "product.remove",
+        "emits": "ecommerce.fulfilment_product_put"
+      }
+    },
+    {
+      "name": "product.remove",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Take a draft the calling plugin made out of the shop, into the site's recycle bin. Refused: on_sale, changed_by_owner, unknown_write, undone_already.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the fulfilling plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "fulfilment.product",
+        "emits": "ecommerce.fulfilment_product_removed"
+      }
+    },
+    {
+      "name": "handovers.list",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. The calling plugin's hand-overs that want something of it, oldest first: submit (have the lines made and sent) or cancel. An order is listed under submit only while the shop itself would ship it: its money is in, and nothing holds it.",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the fulfilling plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "handovers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "wants": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "wants"
+              ]
+            }
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "handovers"
+        ]
+      }
+    },
+    {
+      "name": "handover.get",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. One of the calling plugin's hand-overs: its key, its lines and, only while it is to be submitted, where they go. found is false for another plugin's.",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the fulfilling plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "handover": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              },
+              "order_id": {
+                "type": "string"
+              },
+              "order_ref": {
+                "type": "string"
+              },
+              "wants": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "lines": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "line_id": {
+                      "type": "string"
+                    },
+                    "sku": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "item_ref": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "integer"
+                    },
+                    "unit_value_minor": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "line_id",
+                    "sku",
+                    "title",
+                    "item_ref",
+                    "quantity",
+                    "unit_value_minor"
+                  ]
+                }
+              },
+              "to": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "company": {
+                    "type": "string"
+                  },
+                  "line1": {
+                    "type": "string"
+                  },
+                  "line2": {
+                    "type": "string"
+                  },
+                  "city": {
+                    "type": "string"
+                  },
+                  "region": {
+                    "type": "string"
+                  },
+                  "postal_code": {
+                    "type": "string"
+                  },
+                  "country": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "country"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "key",
+              "order_id",
+              "order_ref",
+              "wants",
+              "currency",
+              "lines"
+            ]
+          }
+        },
+        "required": [
+          "found"
+        ]
+      }
+    },
+    {
+      "name": "handover.report",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. What the provider said of a hand-over: waiting, accepted, refused, cancelled, not_cancelled or attention, with why, the provider's own reference and its cost. A report older than one the shop has changes nothing. Refused: unknown_handover, closed.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the fulfilling plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "provider_ref": {
+            "type": "string"
+          },
+          "cost": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "amount_minor": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "currency",
+              "amount_minor"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "at"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "fulfilment.report",
+        "final": "what a provider said of an order at a moment is a fact: a later report follows it, and none is unsaid",
+        "emits": "ecommerce.fulfilment_reported"
+      }
+    },
+    {
+      "name": "parcel.add",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. A parcel of a hand-over has left: its lines, carrier and tracking. The shop keeps it with its own shipments and tells the buyer as it does for those. One parcel_ref is one parcel. Refused: unknown_handover, more_than_handed_over.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the fulfilling plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "parcel_ref": {
+            "type": "string"
+          },
+          "carrier": {
+            "type": "string"
+          },
+          "tracking_number": {
+            "type": "string"
+          },
+          "tracking_url": {
+            "type": "string"
+          },
+          "shipped_at": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reshipment": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "line_id",
+                "quantity"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "parcel_ref",
+          "lines"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "fulfilment.parcel",
+        "undo": "parcel.void",
+        "emits": "ecommerce.fulfilment_parcel_added"
+      }
+    },
+    {
+      "name": "parcel.void",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Take back a parcel that was reported by mistake: its lines are still to be sent. Refused: delivered, unknown_write, undone_already.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the fulfilling plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "fulfilment.parcel",
+        "emits": "ecommerce.fulfilment_parcel_voided"
+      }
+    }
+  ],
+  "status": "experimental"
+}

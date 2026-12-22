@@ -8,6 +8,17 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## Unreleased (lines somebody else makes and sends, `shop.fulfilment/v1`)
+
+### Added
+
+- **`shop.fulfilment/v1`** (EXPERIMENTAL; `shopfulfilment.go`; docs/SHOP_FULFILMENT.md; the shop's door D6): a plugin that
+  connects a supplier, a warehouse or a print-on-demand service says which of the shop's items it fulfils, reads the lines
+  handed over to it, and reports what became of them, parcel by parcel. `FulfilmentProvider` and `FulfilmentMethods` for the
+  shop; `Services.FulfilmentHandovers` and its siblings for the plugin; `nildatest.FulfilmentShop` to test against. Nothing
+  provides it until the shop's release that does.
+
+
 ## v0.95.0 — 2026-12-22 (a download that can go on where it stopped, `OpenMediaFile`; a renewal's quote names its day, `PeriodStart`)
 
 ### Added
