@@ -56,6 +56,9 @@ time zone: the year in the number, the day on the PDF and this field always agre
 `prepaid_minor` is what of an invoice's total was settled when it was issued: money that was in, and what a gift card or store
 credit was held for. What the invoice asks for is its total less that; `paid_at_issue` says it asks for nothing.
 
+Money that is only authorised is not settled and never counts. An order whose payment is held has no invoice until the money
+is captured, so no invoice asks for money a hold already covers.
+
 `payments` is the ORDER's money as the ledger has it when you ask, not part of the document: an order paid with a gift card
 and a card has two rows, and a later refund appears there too.
 
