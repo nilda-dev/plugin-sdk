@@ -85,7 +85,22 @@ const (
 	// SettingField or FormField with it does not marshal, as Core refuses it at install. Mark the field Secret, and
 	// declare EffectCredential if it needs an effect.
 	EffectSecretOnCard Effect = "secret_on_card"
+	// EffectPanelCard and EffectPanelSecretCard: Core's own acts confirmed only by a person's tap on a card in the
+	// site's admin panel (v0.94.0; Core's D-120 A, 2026-12-11) — automatic updates, the licence, a backup deleted, a
+	// person erased; the second one's card also carries a secret, such as an account's password.
+	//
+	// THE DECISION: the SDK knows both words and lets no plugin declare either. Known, because this vocabulary and
+	// its rule table are Core's row for row, and a word missing here would read as a typo Core does not know. Never
+	// declared, because Core refuses both at install (its validateEffect and validateRowActionEffect, review of core
+	// #1105): no plugin decides where Core's own confirmation lives. So Serve refuses them on an ability and a row
+	// button, and a SettingField, FormField or RowAction with one does not marshal. Declare the effect of what the
+	// call does instead (EffectMoney, EffectUnrecoverable, …).
+	EffectPanelCard       Effect = "panel_card"
+	EffectPanelSecretCard Effect = "panel_secret_card"
 )
+
+// coresPanelCard reports whether e is one of Core's own admin-panel cards, which no plugin declares.
+func coresPanelCard(e Effect) bool { return e == EffectPanelCard || e == EffectPanelSecretCard }
 
 // effectRule is what an effect obliges every door to do — Core's module.Rule, field for field.
 type effectRule struct {
@@ -97,6 +112,7 @@ type effectRule struct {
 	onCard        bool // the assistant prepares it and only a person's tap on a card applies it (always with alwaysAsk)
 	asksInRun     bool // a build asks before running it
 	secretOnCard  bool // the card carries a secret the person types, or is shown once (always with onCard)
+	panelOnly     bool // the card is staged only from the admin panel's own chat (always with onCard)
 	billed        bool // counted as charged
 }
 
@@ -120,6 +136,8 @@ var effectRules = map[Effect]effectRule{
 	EffectUnrecoverable:   {alwaysAsk: true, onCard: true},
 	EffectEndpoint:        {alwaysAsk: true, onCard: true},
 	EffectSecretOnCard:    {alwaysAsk: true, onCard: true, secretOnCard: true},
+	EffectPanelCard:       {alwaysAsk: true, onCard: true, panelOnly: true},
+	EffectPanelSecretCard: {alwaysAsk: true, onCard: true, secretOnCard: true, panelOnly: true},
 }
 
 // ruleOf is the rule e obliges, as Core's RuleOf: nothing for an undeclared effect, Core's failClosed for one outside
@@ -156,6 +174,7 @@ func (r effectRule) loses(to effectRule) []string {
 		words    string
 	}{
 		{r.humanOnly, to.humanOnly, "a person's own act"},
+		{r.panelOnly, to.panelOnly || to.humanOnly, "confirmed only in this site's admin panel"},
 		{r.onCard, to.onCard || to.humanOnly, "applied only by a person's tap on a card"},
 		{r.alwaysAsk, to.alwaysAsk, "asks before every call"},
 		// Narrowed to the assistant's call (money → catalogue): a rule that no longer asks at all says so above instead.
@@ -226,6 +245,9 @@ func checkEffect(what, name string, e Effect, alwaysAsk bool) error {
 	case e == EffectSecretOnCard:
 		return fmt.Errorf("%s %q declares the effect %q, which Core reads from a call and a plugin does not declare — "+
 			"mark the field secret, and declare %q if it needs an effect", what, name, e, EffectCredential)
+	case coresPanelCard(e):
+		return fmt.Errorf("%s %q declares the effect %q, which is Core's own card for its admin panel and not one a "+
+			"plugin declares — declare the effect of what it does", what, name, e)
 	case alwaysAsk && !e.AlwaysAsks():
 		return fmt.Errorf("%s %q sets AlwaysAsk beside the effect %q, whose rule does not ask — declare the effect "+
 			"that says why it asks (money, redirect, outbound_mail, …) and drop AlwaysAsk", what, name, e)
