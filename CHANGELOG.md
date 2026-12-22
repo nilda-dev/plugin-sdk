@@ -8,7 +8,7 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
-## v0.95.0 — unreleased (a download that can go on where it stopped, `OpenMediaFile`)
+## v0.95.0 — 2026-12-22 (a download that can go on where it stopped, `OpenMediaFile`; a renewal's quote names its day, `PeriodStart`)
 
 ### Added
 
