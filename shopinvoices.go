@@ -354,7 +354,8 @@ type ShopInvoice struct {
 	// PaymentMethod is the order's. PrepaidMinor is what of the total was settled when the document was issued, in the total's own sign:
 	// on an invoice the money that was in and what a gift card or store credit was held for, on a credit note what had been given
 	// back already, a released gift card included. TotalMinor less it is what the document asks for; PaidAtIssue says that is
-	// nothing. A correction states a difference, whose money moves apart: 0 and false.
+	// nothing. What the shop waived is in it too: Payments is the money received, never this. A correction states a difference,
+	// whose money moves apart: 0 and false.
 	PaymentMethod string               `json:"payment_method,omitempty"`
 	PaidAtIssue   bool                 `json:"paid_at_issue"`
 	PrepaidMinor  int64                `json:"prepaid_minor"`

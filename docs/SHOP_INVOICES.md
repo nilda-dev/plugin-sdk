@@ -55,7 +55,8 @@ time zone: the year in the number, the day on the PDF and this field always agre
 
 `prepaid_minor` is what of a document's total was settled when it was issued, in the total's own sign: on an invoice the money that
 was in, and what a gift card or store credit was held for; on a credit note what had been given back already. What the document
-asks for is its total less that; `paid_at_issue` says it asks for nothing. It is kept with the document and never changes. A
+asks for is its total less that; `paid_at_issue` says it asks for nothing. A part of the total the shop waived is not left to pay, so
+it stands in the sum too: book `payments` as money received, never `prepaid_minor`. It is kept with the document and never changes. A
 correction states a difference and settles nothing itself.
 
 A document from before the shop kept that sum is answered from what its ledger still shows of that moment, so an old order whose gift
