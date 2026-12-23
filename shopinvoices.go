@@ -359,10 +359,10 @@ type ShopInvoice struct {
 	// nothing. What the shop waived is in it too: Payments is the money received, never this. A correction states a difference,
 	// whose money moves apart: 0 and false.
 	//
-	// AskedMinor is what the shop asks the buyer for on an invoice NOW, when it is read, at most TotalMinor less PrepaidMinor: 0 once it was
-	// paid, while the payment service holds the money and the shop takes it itself, once its order is over, and once all its money went back
-	// with nothing at the buyer's. 0 on a credit note and a correction, whose
-	// totals are differences: what a correction adds is a claim of its own, never in the invoice's AskedMinor.
+	// AskedMinor is what the shop asks the buyer for on this document NOW, when it is read: on an invoice at most TotalMinor less
+	// PrepaidMinor, on a correction at most what it adds, 0 on one that takes off and on a credit note. 0 once it was paid, while the
+	// payment service holds the money and the shop takes it itself, once its order is over, for goods that came back unpaid, and once all
+	// its money went back with nothing at the buyer's. An invoice and its corrections together ask for what the buyer owes on the order.
 	PaymentMethod string               `json:"payment_method,omitempty"`
 	PaidAtIssue   bool                 `json:"paid_at_issue"`
 	PrepaidMinor  int64                `json:"prepaid_minor"`
@@ -423,7 +423,7 @@ func (d ShopInvoice) Validate() error {
 		d.PaidAtIssue != (settles && d.PrepaidMinor == d.TotalMinor) {
 		return fmt.Errorf("nilda: document %s totals %d and says %d of it was settled when it was issued (paid_at_issue %v)", d.Number, d.TotalMinor, d.PrepaidMinor, d.PaidAtIssue)
 	}
-	if d.AskedMinor < 0 || (d.AskedMinor > 0 && (d.Kind != InvoiceKindInvoice || d.AskedMinor > d.TotalMinor-d.PrepaidMinor)) {
+	if d.AskedMinor < 0 || (d.AskedMinor > 0 && (d.Kind == InvoiceKindCreditNote || d.AskedMinor > d.TotalMinor-d.PrepaidMinor)) {
 		return fmt.Errorf("nilda: document %s asks for %d now, and %d of its %d was settled when it was issued", d.Number, d.AskedMinor, d.PrepaidMinor, d.TotalMinor)
 	}
 	if d.TotalMinor != d.NetMinor+d.TaxMinor {

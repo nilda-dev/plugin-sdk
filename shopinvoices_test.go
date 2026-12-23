@@ -285,4 +285,13 @@ func TestADocumentAsksForNoMoreThanItHasOpen(t *testing.T) {
 	if credit.AskedMinor = 1; credit.Validate() == nil {
 		t.Error("a credit note asks for money")
 	}
+	added := d
+	added.Kind, added.Amends, added.DueDate, added.PrepaidMinor = InvoiceKindCorrection, credit.Amends, "", 0
+	added.Corrected = &ShopInvoiceCorrected{Lines: d.Lines, NetMinor: d.NetMinor, TaxMinor: d.TaxMinor, TotalMinor: d.TotalMinor}
+	for asked, ok := range map[int64]bool{0: true, d.TotalMinor: true, d.TotalMinor + 1: false} {
+		added.AskedMinor = asked
+		if err := added.Validate(); (err == nil) != ok {
+			t.Errorf("a correction that adds %d asks for %d: %v", d.TotalMinor, asked, err)
+		}
+	}
 }

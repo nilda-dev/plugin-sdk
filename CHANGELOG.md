@@ -21,7 +21,9 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   day of issue), `invoices.totals` (what a period's documents add up to, the proof an export is whole), `issued.read` (after a sequence, the catch-up; `with_contact` adds the buyers' emails) and `einvoice_status.set` (where a document's electronic copy
   stands; a document is claimed before it is sent, so it is sent once). Three events, `ecommerce.invoice.issued`,
   `ecommerce.credit_note.issued` and `ecommerce.invoice.corrected`, with nobody's name in them. `nildatest.ShopInvoices` is the
-  test kit. `asked_minor` is what the shop asks the buyer for on an invoice now, beside what it had open when it was issued.
+  test kit. `asked_minor` is what the shop asks the buyer for on an invoice or a correction now, beside what it had open when it was
+  issued. An invoice and its corrections together ask for what the buyer owes, so a consumer may no longer read a correction upward
+  as a claim for its whole total.
 - **`shop.ledger/v1`** (EXPERIMENTAL, `docs/SHOP_LEDGER.md`, `shopledger.go`): the shop's money movements as facts that never
   change, for a plugin that keeps books: payments, refunds, refunds a bank sent back, disputed money taken and given back, and
   gift cards and store credit that belong to no order's invoice. `facts.read` (after a sequence), `facts.list` (a period) and
