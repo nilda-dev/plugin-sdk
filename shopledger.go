@@ -233,6 +233,7 @@ func (r ShopLedgerListRequest) Validate() error {
 // Complete is whether every movement the shop knows had its sequence when this page was read. FALSE MEANS SOME ARE NOT HERE
 // YET: a shop that has just been updated is still numbering its past, or a payment was made a moment ago. A plugin that
 // closes a period does not close it on a page that is not complete.
+// Of a period (ShopLedgerPeriod, ShopLedgerSums) it is about that period's movements only.
 type ShopLedgerFacts struct {
 	Facts    []ShopLedgerFact `json:"facts"`
 	More     bool             `json:"more"`

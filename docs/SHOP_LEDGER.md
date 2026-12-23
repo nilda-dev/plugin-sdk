@@ -74,6 +74,9 @@ A page holds at most 100 facts.
 bounded number at a time, or money moved minutes ago. Do not close a period on an answer that is not complete. It stays false while the shop holds a movement
 it cannot tell at all, an old row with no currency say: the shop logs which, and the rest is told all the same.
 
+On `facts.list` and `facts.totals` it is about the period asked for: a payment of this minute does not hold up last month. On
+`facts.read` it is about every movement.
+
 ## 5. What a fact says of whom
 
 It names orders, documents, cards and processors by id, never a buyer. `gateway_reference` is a processor's id, a card's or a
