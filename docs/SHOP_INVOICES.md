@@ -63,10 +63,14 @@ A document from before the shop kept that sum is answered from what its ledger s
 card was released since may say 0 on its invoice and its credit note though something was settled then.
 
 Money that is only authorised is not settled and never counts. An order whose payment is held has no invoice until the money
-is captured, so no invoice asks for money a hold already covers. Where part of a hold is captured, the invoice has a sum open and,
-while the hold stands, no `due_date` and no `pay_to`. The same where an order was over before it was invoiced, and where all its money went back
-with nothing at the buyer's. These two fields say how it stands when you read: they come back when a hold is let go. **A sum open with no
-`due_date` is asked of nobody**: never tell a buyer to pay it.
+is captured, so no invoice asks for money a hold already covers. Where part of a hold is captured, the invoice has a sum open that
+nobody is to pay.
+
+**`asked_minor` is what the shop asks the buyer for on an invoice now**, when you read it: at most the total less `prepaid_minor`, and 0
+once it was paid, while the payment service holds the money (the shop takes it itself), once the order is over, and once all its money
+went back with nothing at the buyer's. It is 0 on a credit note and a correction. Never ask a buyer for more, and book no claim from a sum
+that is open but not asked for. `due_date` and `pay_to` are what the document said when it was issued: they do not change, and do not say
+that anything is still owed.
 
 `payments` is the ORDER's money as the ledger has it when you ask, not part of the document: an order paid with a gift card
 and a card has two rows, and a later refund appears there too.

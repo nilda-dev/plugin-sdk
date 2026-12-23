@@ -3,6 +3,7 @@ package nildatest
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,7 +35,7 @@ func NewShopInvoices() *ShopInvoices {
 }
 
 // Issue keeps one document: its sequence, its totals and its tax_totals are worked out from its lines, prepaid_minor
-// from paid_at_issue where that says all of it, its days from
+// from paid_at_issue where that says all of it, asked_minor of an invoice with a due_date all that is open, its days from
 // IssuedAt when they are empty. email is the order's address, which only a read asked WithContact answers ("" for one that
 // was anonymised). A document the contract
 // refuses is refused here, as the shop's own check would.
@@ -69,6 +70,9 @@ func (s *ShopInvoices) Issue(d nilda.ShopInvoice, email string) (nilda.ShopInvoi
 	if d.PaidAtIssue {
 		d.PrepaidMinor = d.TotalMinor
 	}
+	if d.Kind == nilda.InvoiceKindInvoice && d.DueDate != "" && d.AskedMinor == 0 {
+		d.AskedMinor = d.TotalMinor - d.PrepaidMinor
+	}
 	if err := d.Validate(); err != nil {
 		return nilda.ShopInvoice{}, err
 	}
@@ -76,6 +80,23 @@ func (s *ShopInvoices) Issue(d nilda.ShopInvoice, email string) (nilda.ShopInvoi
 	s.docs = append(s.docs, d)
 	s.emails[d.InvoiceID] = email
 	return d, nil
+}
+
+// AskFor is the shop asking for minor of an issued invoice from now on (AskedMinor): 0 once it was paid, or while a hold stands.
+func (s *ShopInvoices) AskFor(invoiceID string, minor int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.docs, func(d nilda.ShopInvoice) bool { return d.InvoiceID == invoiceID })
+	if i < 0 {
+		return fmt.Errorf("nildatest: no document %s was issued", invoiceID)
+	}
+	d := s.docs[i]
+	d.AskedMinor = minor
+	if err := d.Validate(); err != nil {
+		return err
+	}
+	s.docs[i] = d
+	return nil
 }
 
 // Deliver hands a document's event to a subscriber as Core delivers it. Deliver it twice to test that a repeat is dropped.

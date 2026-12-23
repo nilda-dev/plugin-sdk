@@ -3341,6 +3341,7 @@ field ShopImportVariantData.ImageMediaID string json:image_media_id
 field ShopImportVariantData.Position int json:position
 field ShopImportVariantData.SKU string json:sku
 field ShopInvoice.Amends *ShopInvoiceAmends json:amends
+field ShopInvoice.AskedMinor int64 json:asked_minor
 field ShopInvoice.BasisNumber string json:basis_number
 field ShopInvoice.Buyer ShopInvoiceBuyer json:buyer
 field ShopInvoice.Corrected *ShopInvoiceCorrected json:corrected

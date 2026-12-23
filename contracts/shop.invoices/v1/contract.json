@@ -523,6 +523,9 @@
               "prepaid_minor": {
                 "type": "integer"
               },
+              "asked_minor": {
+                "type": "integer"
+              },
               "payments": {
                 "type": [
                   "null",
@@ -628,6 +631,7 @@
               "tax_totals",
               "paid_at_issue",
               "prepaid_minor",
+              "asked_minor",
               "payments",
               "keep_until"
             ]
@@ -1177,6 +1181,9 @@
                 "prepaid_minor": {
                   "type": "integer"
                 },
+                "asked_minor": {
+                  "type": "integer"
+                },
                 "payments": {
                   "type": [
                     "null",
@@ -1282,6 +1289,7 @@
                 "tax_totals",
                 "paid_at_issue",
                 "prepaid_minor",
+                "asked_minor",
                 "payments",
                 "keep_until"
               ]
@@ -1889,6 +1897,9 @@
                 "prepaid_minor": {
                   "type": "integer"
                 },
+                "asked_minor": {
+                  "type": "integer"
+                },
                 "payments": {
                   "type": [
                     "null",
@@ -1994,6 +2005,7 @@
                 "tax_totals",
                 "paid_at_issue",
                 "prepaid_minor",
+                "asked_minor",
                 "payments",
                 "keep_until"
               ]

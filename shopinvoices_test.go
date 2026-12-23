@@ -265,3 +265,24 @@ func TestACreditNoteSaysWhatWasGivenBackAlready(t *testing.T) {
 		}
 	}
 }
+
+// What is asked for now is a part of what the invoice had open, and nothing on any other kind.
+func TestADocumentAsksForNoMoreThanItHasOpen(t *testing.T) {
+	d := issuedInvoice()
+	d.PaidAtIssue, d.PrepaidMinor, d.DueDate = false, d.TotalMinor-1000, "2027-01-20"
+	for asked, ok := range map[int64]bool{0: true, 400: true, 1000: true, 1001: false, -1: false} {
+		d.AskedMinor = asked
+		if err := d.Validate(); (err == nil) != ok {
+			t.Errorf("%d asked of 1000 open: %v", asked, err)
+		}
+	}
+	credit := issuedInvoice()
+	credit.Kind, credit.Amends = InvoiceKindCreditNote, &ShopInvoiceAmends{InvoiceID: "j", Number: "INV-1", IssueDate: "2026-12-20"}
+	credit.PaidAtIssue, credit.PrepaidMinor = false, 0
+	if err := credit.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if credit.AskedMinor = 1; credit.Validate() == nil {
+		t.Error("a credit note asks for money")
+	}
+}

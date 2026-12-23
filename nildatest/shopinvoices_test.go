@@ -98,6 +98,24 @@ func TestTheFakeShopIssuesDocuments(t *testing.T) {
 			}
 		}
 	}
+	due := nilda.ShopInvoice{Kind: nilda.InvoiceKindInvoice, Number: "INV-9", IssuedAt: page.Invoices[0].IssuedAt, OrderID: "o-9", Currency: "EUR", DueDate: "2027-01-20",
+		Seller: page.Invoices[0].Seller, Buyer: page.Invoices[0].Buyer, Lines: []nilda.ShopInvoiceLine{{Kind: nilda.InvoiceLineGoods, Description: "Mug", Quantity: 1,
+			UnitNetMinor: 1000, NetMinor: 1000, TaxMinor: 190, GrossMinor: 1190, RateBps: 1900, TaxCategory: nilda.TaxCategoryStandard, TaxReason: nilda.TaxReasonCharged}}}
+	owed, err := shop.Issue(due, "")
+	if err != nil || owed.AskedMinor != 1190 {
+		t.Fatalf("an unpaid invoice asks for %d: %v", owed.AskedMinor, err)
+	}
+	if shop.AskFor(owed.InvoiceID, 1191) == nil || shop.AskFor("nope", 0) == nil {
+		t.Error("asked for more than is open, or on no document")
+	}
+	if err := shop.AskFor(owed.InvoiceID, 0); err != nil {
+		t.Fatal(err)
+	}
+	var paid nilda.ShopInvoiceAnswer
+	ask(nilda.ShopInvoiceGet, nilda.ShopInvoiceRequest{Number: "INV-9"}, &paid, nilda.ServiceCallOptions{})
+	if !paid.Found || paid.Invoice.AskedMinor != 0 || paid.Invoice.DueDate != "2027-01-20" {
+		t.Fatalf("paid since: %+v", paid.Invoice)
+	}
 	h := &invoicesHeard{}
 	if err := shop.Deliver(ctx, h, page.Invoices[0]); err != nil || len(h.got) != 1 || h.got[0].Type != nilda.EventCreditNoteIssued || h.got[0].TotalMinor != -1190 {
 		t.Fatalf("delivery %+v %v", h.got, err)

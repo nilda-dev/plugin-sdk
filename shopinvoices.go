@@ -324,8 +324,8 @@ type ShopInvoice struct {
 	IssueDate string    `json:"issue_date"`
 	IssuedAt  time.Time `json:"issued_at"`
 	// SupplyDate is when the sale was made or delivered (Art. 226(7)); DueDate when an unpaid invoice is due.
-	// An invoice with a sum open and no DueDate asks nobody for it: the payment service holds the money, or its order is over,
-	// or all its money went back. It is how things stand when the document is read, as PayTo is.
+	// It is what the document said when it was issued and never changes, as Seller.PayTo is: AskedMinor says whether anything is asked for
+	// now.
 	SupplyDate string `json:"supply_date"`
 	DueDate    string `json:"due_date,omitempty"`
 	OrderID    string `json:"order_id"`
@@ -358,9 +358,14 @@ type ShopInvoice struct {
 	// back already, a released gift card included. TotalMinor less it is what the document asks for; PaidAtIssue says that is
 	// nothing. What the shop waived is in it too: Payments is the money received, never this. A correction states a difference,
 	// whose money moves apart: 0 and false.
+	//
+	// AskedMinor is what the shop asks the buyer for on an invoice NOW, when it is read, at most TotalMinor less PrepaidMinor: 0 once it was
+	// paid, while the payment service holds the money and the shop takes it itself, once its order is over, and once all its money went back
+	// with nothing at the buyer's. 0 on a credit note and a correction. Ask nobody to pay more than this.
 	PaymentMethod string               `json:"payment_method,omitempty"`
 	PaidAtIssue   bool                 `json:"paid_at_issue"`
 	PrepaidMinor  int64                `json:"prepaid_minor"`
+	AskedMinor    int64                `json:"asked_minor"`
 	Payments      []ShopInvoicePayment `json:"payments"`
 	// KeepUntil is the last day the law asks the shop to keep the document (YYYY-MM-DD), as the owner's period says.
 	KeepUntil string `json:"keep_until"`
@@ -416,6 +421,9 @@ func (d ShopInvoice) Validate() error {
 	if d.PrepaidMinor < min(0, d.TotalMinor) || d.PrepaidMinor > max(0, d.TotalMinor) || (!settles && d.PrepaidMinor != 0) ||
 		d.PaidAtIssue != (settles && d.PrepaidMinor == d.TotalMinor) {
 		return fmt.Errorf("nilda: document %s totals %d and says %d of it was settled when it was issued (paid_at_issue %v)", d.Number, d.TotalMinor, d.PrepaidMinor, d.PaidAtIssue)
+	}
+	if d.AskedMinor < 0 || (d.AskedMinor > 0 && (d.Kind != InvoiceKindInvoice || d.AskedMinor > d.TotalMinor-d.PrepaidMinor)) {
+		return fmt.Errorf("nilda: document %s asks for %d now, and %d of its %d was settled when it was issued", d.Number, d.AskedMinor, d.PrepaidMinor, d.TotalMinor)
 	}
 	if d.TotalMinor != d.NetMinor+d.TaxMinor {
 		return fmt.Errorf("nilda: document %s totals %d where its net and VAT come to %d", d.Number, d.TotalMinor, d.NetMinor+d.TaxMinor)
