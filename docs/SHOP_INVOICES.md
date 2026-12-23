@@ -68,10 +68,16 @@ nobody is to pay.
 
 **`asked_minor` is what the shop asks the buyer for on this document now**, when you read it: on an invoice at most the total less
 `prepaid_minor`, on a correction at most what it adds, 0 on one that takes off and on a credit note. It is 0 once it was paid, while the
-payment service holds the money (the shop takes it itself), once the order is over, for goods that came back unpaid, and once all its
+payment service holds the money (the shop takes it itself), while a payment waits for the owner to say whether it was real, once the order is over, for goods that came back unpaid, and once all its
 money went back with nothing at the buyer's. An invoice and its corrections TOGETHER ask for what the buyer owes on the order: the
 invoice first, up to what is left of it, then its corrections in the order they were issued. Never ask a buyer for more, and book no
-claim from a sum that is open but not asked for. `due_date` and `pay_to` are what the document said when it was issued: they do not change, and do not say
+claim from a sum that is open but not asked for.
+
+They ask for LESS than the buyer owes in one case: the owner says that a payment an invoice counted never arrived. What the invoice
+stated does not change (`prepaid_minor`, `paid_at_issue`), so it cannot ask for that money again, though the shop does; an invoice
+issued as paid then asks for 0. `payments` no longer names that payment. An accounting plugin sees the claim there, not in `asked_minor`.
+
+`due_date` and `pay_to` are what the document said when it was issued: they do not change, and do not say
 that anything is still owed.
 
 `payments` is the ORDER's money as the ledger has it when you ask, not part of the document: an order paid with a gift card
