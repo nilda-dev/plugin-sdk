@@ -106,7 +106,8 @@ func TestTheGuidesNumbersAndNamesAreCores(t *testing.T) {
 		"if utf8.RuneCountInString(src) > maxTranslationLen || utf8.RuneCountInString(translated) > maxTranslationLen {")
 	// …while a language's and the whole block's bounds are still len() of the bytes, and an admin receives one language.
 	has(manifest, "internal/plugin/schema_manifest.go", "size += len(src) + len(translated)")
-	has(coreSource(t, "internal", "plugin", "adminpages.go"), "internal/plugin/adminpages.go", "man.Translations[locale]")
+	has(coreSource(t, "internal", "plugin", "adminpages.go"), "internal/plugin/adminpages.go",
+		"sec.Translations = map[string]map[string]string{locale: table}")
 	says(guide, "PLUGIN_SDK.md", "12 languages, 3000 strings each, 500 characters a string, source")
 	says(guide, "PLUGIN_SDK.md", "768 KiB a language, and 3 MiB for all of them together as stored")
 	says(guide, "PLUGIN_SDK.md", "The string bound is counted in characters, not bytes")

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -44,6 +45,7 @@ func TestTheCapabilitiesAreCoresOwn(t *testing.T) {
 		CapMenusWrite, CapPageAccess, CapPaymentGateway, CapPaymentSession, CapPersonalData, CapRenderAssets, CapRenderPDF, CapRoute, CapSchedule,
 		CapSearchProvider, CapSecrets, CapServiceConsumer, CapServiceProvider, CapSiteAuditRead, CapSiteFiles, CapTaxonomyRead,
 		CapTaxonomyWrite, CapTrash, CapUsersRead, CapVisitorTools, CapWidget}
+	ours = slices.DeleteFunc(ours, func(c string) bool { return coreLacks("capability " + c) }) // SDK-first (coreahead_test.go)
 	sort.Strings(core)
 	sort.Strings(ours)
 	if strings.Join(core, " ") != strings.Join(ours, " ") {
