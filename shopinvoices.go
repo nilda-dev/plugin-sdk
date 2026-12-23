@@ -361,7 +361,8 @@ type ShopInvoice struct {
 	//
 	// AskedMinor is what the shop asks the buyer for on an invoice NOW, when it is read, at most TotalMinor less PrepaidMinor: 0 once it was
 	// paid, while the payment service holds the money and the shop takes it itself, once its order is over, and once all its money went back
-	// with nothing at the buyer's. 0 on a credit note and a correction. Ask nobody to pay more than this.
+	// with nothing at the buyer's. 0 on a credit note and a correction, whose
+	// totals are differences: what a correction adds is a claim of its own, never in the invoice's AskedMinor.
 	PaymentMethod string               `json:"payment_method,omitempty"`
 	PaidAtIssue   bool                 `json:"paid_at_issue"`
 	PrepaidMinor  int64                `json:"prepaid_minor"`

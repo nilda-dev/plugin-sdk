@@ -68,8 +68,9 @@ nobody is to pay.
 
 **`asked_minor` is what the shop asks the buyer for on an invoice now**, when you read it: at most the total less `prepaid_minor`, and 0
 once it was paid, while the payment service holds the money (the shop takes it itself), once the order is over, and once all its money
-went back with nothing at the buyer's. It is 0 on a credit note and a correction. Never ask a buyer for more, and book no claim from a sum
-that is open but not asked for. `due_date` and `pay_to` are what the document said when it was issued: they do not change, and do not say
+went back with nothing at the buyer's. Never ask a buyer for more on an invoice, and book no claim from an INVOICE's
+sum that is open but not asked for. It is 0 on a credit note and a correction, which state a difference and have no asked sum of their
+own: what a correction adds IS a claim, for its whole total, and the invoice's `asked_minor` never holds it. `due_date` and `pay_to` are what the document said when it was issued: they do not change, and do not say
 that anything is still owed.
 
 `payments` is the ORDER's money as the ledger has it when you ask, not part of the document: an order paid with a gift card
