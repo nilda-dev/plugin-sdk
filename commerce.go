@@ -320,6 +320,22 @@ type CommerceProduct struct {
 	// older plugin, and a product nobody's assistant wrote, are drawn unmarked as before. An older Core ignores it
 	// (v0.80.0, EXPERIMENTAL until Core draws it; see CommerceAIRecord).
 	AIGenerated *CommerceAIRecord `json:"ai_generated,omitempty"`
+	// MembersOnly says this call's viewer may see the item and not buy it: it is for the members of a group they are not
+	// in (v0.96.0, EXPERIMENTAL; docs/SHOP_GROUPS.md). Core draws its line and link in place of the buying controls. Your
+	// add-to-cart and your checkout still refuse the sale: a page is never what holds a lock. An older Core ignores it and
+	// draws the button, whose add you then refuse with 409 and words. Set it by the viewer's PRICE GROUP alone, as every
+	// price is — a member's page is kept for their whole group — and leave it nil for a viewer who may buy.
+	MembersOnly *CommerceMembersOnly `json:"members_only,omitempty"`
+}
+
+// CommerceMembersOnly is what a viewer who may not buy an item reads instead of its button, FORMATTED BY YOU in the
+// call's language.
+type CommerceMembersOnly struct {
+	// Text is one plain line of at most MaxCommerceNote characters: "Only for members".
+	Text string `json:"text"`
+	// JoinLabel and JoinPath are the way in, a path of this site. Both or neither.
+	JoinLabel string `json:"join_label,omitempty"`
+	JoinPath  string `json:"join_path,omitempty"`
 }
 
 // CommercePreOrder is what a pre-order's buyer reads beside its button, both FORMATTED BY YOU in the shop's

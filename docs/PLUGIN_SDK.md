@@ -448,6 +448,7 @@ Declared in the manifest, approved by the site owner at install, enforced by Cor
 | `visitor_tools` | let visitors' own AI agents read and submit through your public actions — see "What a visitor's own AI agent may do" (Core from the release built on SDK v0.18.0) |
 | `site_files` | answer at `/agents.md` or `/.well-known/<name>` at the site's root — see "Files at the site's root" (the same release) |
 | `personal_data` | answer the site's privacy requests about the people in your own tables: hand over and erase a person's records by email — see "Answering privacy requests" (Core from the release built on the SDK version that carries `privacy.go`) |
+| `page_access` | open a private page to the visitors you name, one at a time — see "A page only some visitors may read" (Core from the release built on SDK v0.96.0) |
 | `import` | bring a site over from another platform: Core's import door `/plugin-import` tells you what earlier imports already made on this site (a page, a term, a file, by the old site's id), so a re-run makes nothing twice. Plugin-only; the owner sees it at install. Needs a Core that knows the `import` capability |
 | `trash` | put what you delete into the site's one recycle bin: Core lists it with its own items, asks you to bring one back, and tells you when one is gone for good — see "The site's recycle bin" (Core from the release built on the SDK version that carries `trash.go`) |
 | `site_audit.read` | read one snapshot of Core's own checks over the published pages (SEO, meta, speed, broken links, accessibility, AI readiness): `POST /api/rest/v1/site-audit/runs` starts a run (one at a time; a second start answers the running id), `GET /api/rest/v1/site-audit/runs/{id}` answers running or the snapshot — `api.StartSiteAudit(ctx)` and `api.SiteAuditRun(ctx, id)`. Read-only (Core from the release that grants it) |
@@ -3162,6 +3163,27 @@ got, _ := sec.Get("higgsfield", "refresh_token") // what Core would be holding
 
 This is plugin-sdk v0.11.0 and needs a Core built on it; an older Core refuses the `secrets` capability at install.
 
+### A page only some visitors may read (`page_access`, EXPERIMENTAL)
+
+A page's own status decides who reads it. A PRIVATE page is in no list, search, feed, sitemap or API answer, and for a
+visitor it is not there. With `page_access` your plugin may OPEN one private page to one visitor for one request
+(`pageaccess.go`): implement `nilda.PageGate` and Serve subscribes `page.access` and answers it.
+
+```go
+func (p *plugin) PageAccess(ctx context.Context, req nilda.PageAccessRequest) (nilda.PageAccessAnswer, error)
+```
+
+`req` names the page (`ContentID`), the signed-in account (`UserID`, from the session, `""` for nobody signed in) and the
+page's language. Answer the zero value for a page that is not yours; `Gated` and `Allowed` to open it; `Gated` alone, with
+an optional `Notice` (a title, a sentence, one button to a path of this site), to say it is for members. The notice is plain
+text Core draws; the page's own title and words are never in it.
+
+The answer is a `PageAccessAnswer`, its notice a `PageAccessNotice` (bounds `MaxPageNoticeTitle`, `MaxPageNoticeText`,
+`MaxPageNoticeLabel`). A HandleHook that routes by hand calls `DispatchPageAccess`, which checks the answer as Core does.
+
+**It can only open.** Core never asks about a published page, so no plugin can close one, and with no answer — stopped,
+failed, removed, too slow — the page stays private. An opened page is kept out of every shared cache.
+
 ### Live obligations, and winding them down (door D11, EXPERIMENTAL)
 
 A plugin can hold promises to people other than the owner — subscriptions that renew, points a buyer earned, listings
@@ -4240,6 +4262,20 @@ one of `SuppressionReasons()`, `Lifted` when it lifts an unsubscribe), `Core.Sup
 tells each change with `EventEmailSuppressed`, never with the address. Test against `nildatest.Suppressions`
 (`NewSuppressions`).
 
+### Customer groups, member prices and members-only products (`shop.groups/v1`, experimental)
+
+`docs/SHOP_GROUPS.md` is the whole of it (`shopgroups.go`). The shop implements `GroupsProvider`; `GroupsMethods` answers
+the contract and Serve finds it. A memberships plugin writes with `Services.SetCustomerGroup`, `SetGroupMember` and
+`SetProductAccess`, takes back with `RemoveCustomerGroup`, `EndGroupMember` and `RemoveProductAccess`, and reads what the
+shop holds with `CustomerGroups`. A member always has an end (at most 31 days ahead, written again before then) and a lock
+stays when the plugin is gone.
+
+The requests are `GroupRequest` (with its `GroupPrice` rows, at most `MaxGroupPrices`, a name of at most `MaxGroupName`),
+`GroupMemberRequest` (its `ValidUntil` at most `MaxGroupMemberAhead` ahead), `GroupMemberEndRequest` and
+`ProductAccessRequest` (at most `MaxAccessGroup` groups); each write answers a `GroupWriteAnswer`, whose `Refused` is one of
+`GroupRefusals()`. `CustomerGroups` asks with a `GroupsReadRequest` and answers a `GroupsReadAnswer` of `GroupHeld` and
+`ProductAccessHeld`. On the storefront an item a viewer may see and not buy is drawn from its `CommerceMembersOnly`.
+
 ### What a rewards plugin gives a buyer (`shop.rewards/v1`, experimental)
 
 `docs/SHOP_REWARDS.md` is the whole of it (`shoprewards.go`). The shop implements `RewardsProvider`; `RewardsMethods`
@@ -4267,7 +4303,7 @@ buyer's carries a `ChosenAmount` (`DefaultChosenAmount`, `Check` → `*ChosenAmo
 counted and priced. For checkout extras, D2's description offers items at checkout (`AttributeLineOffer`, with
 `PresetsPercent` computed by `ChosenAmount.Percent`) and its validate request names the order it is for, the delivery
 chosen (`AttributeDelivery`), each item's lines bought with choices (`AttributeChosenLine`) and the offer an item came
-from (`OfferedBy`). `nildatest.OptionsShop` is the shop in memory;
+from (`OfferedBy`), and the subscription period it pays for (`OrderLineSubscription`, ORDERS.md). `nildatest.OptionsShop` is the shop in memory;
 `nildatest.OptionsConformance` holds a shop's provider to the contract.
 
 ### Subscriptions sold and renewed by the shop (`shop.subscriptions/v1`, experimental)

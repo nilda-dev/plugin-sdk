@@ -8,6 +8,28 @@ How a release is cut (additive only, one tag per milestone, security and money f
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
 
+## v0.96.0 — unreleased (customer groups, member prices and members-only products, `shop.groups/v1`; a private page opened to one visitor, `page_access`; the subscription period an order line pays for)
+
+### Added
+
+- **`shop.groups/v1`** (`shopgroups.go`, `docs/SHOP_GROUPS.md`; door D8, EXPERIMENTAL): a memberships plugin writes customer
+  groups with their prices, their members until a moment, and locks on products only they may buy or see; the shop prices and
+  locks by its own rules. `GroupsProvider`, `GroupsMethods`, and `Services.SetCustomerGroup`, `RemoveCustomerGroup`,
+  `SetGroupMember`, `EndGroupMember`, `SetProductAccess`, `RemoveProductAccess`, `CustomerGroups`. A member's end is required
+  and at most 31 days ahead, so a stopped plugin's memberships run out; its locks stay.
+- **`CommerceProduct.MembersOnly`** (`CommerceMembersOnly`; COMMERCE.md §8, EXPERIMENTAL): an item its viewer may see and not
+  buy, drawn as a line and a way to join in place of the button.
+- **`ShopOrderLine.Subscription`** (`OrderLineSubscription`; ORDERS.md, EXPERIMENTAL): the subscription period a line pays for, on
+  the first order and every renewal, so a plugin that gives access for a line gives it until then without owning the agreement.
+- **`page_access`, `page.access`, `PageGate`** (`pageaccess.go`; PLUGIN_SDK.md, "A page only some visitors may read";
+  EXPERIMENTAL): a plugin opens one PRIVATE page to one signed-in visitor, or says why not. It can only open: with no answer the
+  page stays private. Reaches Core (the capability and the question) before a plugin can use it.
+
+### Changed
+
+- `nildatest.Site` takes a page to `private`, as Core does.
+
+
 ## v0.95.0 — 2026-12-22 (a download that can go on where it stopped, `OpenMediaFile`; a renewal's quote names its day, `PeriodStart`)
 
 ### Added

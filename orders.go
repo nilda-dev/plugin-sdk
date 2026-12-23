@@ -109,6 +109,9 @@ func (o ShopOrder) Validate() error {
 		if strings.TrimSpace(l.SKU) == "" || l.Quantity < 0 || l.QuantityRefunded < 0 || l.QuantityRefunded > l.Quantity {
 			return fmt.Errorf("nilda: order %s has a line with no SKU or impossible quantities", o.Ref)
 		}
+		if l.Subscription != nil && (l.Subscription.AgreementID == "" || l.Subscription.Cycle < 1 || l.Subscription.PeriodEnd.IsZero()) {
+			return fmt.Errorf("nilda: order %s has a subscription line that does not say what it pays for", o.Ref)
+		}
 	}
 	return nil
 }
@@ -136,6 +139,19 @@ type ShopOrderLine struct {
 	// OfferedBy names the checkout offer the line came from, <plugin>.<key> (AttributeLineOffer), "" for a line the
 	// buyer added themselves (v0.89.0).
 	OfferedBy string `json:"offered_by,omitempty"`
+	// Subscription is set on a line bought on a subscription, the first order's and every renewal's: the period this
+	// order pays for. What a plugin gives for a line — a membership, access — it gives until PeriodEnd: the next paid
+	// renewal is an order of its own with the next end, and a subscription that stops has none (v0.96.0, EXPERIMENTAL).
+	Subscription *OrderLineSubscription `json:"subscription,omitempty"`
+}
+
+// OrderLineSubscription is the subscription period one order line pays for.
+type OrderLineSubscription struct {
+	AgreementID string `json:"agreement_id"`
+	// Cycle counts the subscription's orders from 1, the order that started it.
+	Cycle int64 `json:"cycle"`
+	// PeriodEnd is when the next renewal is due: what this order paid for ends then.
+	PeriodEnd time.Time `json:"period_end"`
 }
 
 // OrderLineOption is one option group an order line was bought with, as the order keeps it: the words in the order's

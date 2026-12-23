@@ -415,6 +415,14 @@ func dispatchProvided(ctx context.Context, h Handler, hook string, payload []byt
 			return nil, false, nil
 		}
 		return DispatchObligations(ctx, oh, hook, payload)
+
+	// page.access: a gate subscribed and then answering nothing is a members' page nobody can open.
+	case HookPageAccess:
+		pg, is := h.(PageGate)
+		if !is {
+			return nil, false, nil
+		}
+		return DispatchPageAccess(ctx, pg, hook, payload)
 	}
 	return nil, false, nil
 }
@@ -524,6 +532,8 @@ var providerHooks = []struct {
 	// obligations.* need `datastore` (door D11): a plugin that keeps records of its own; Core sends nothing.
 	{"ObligationsHolder", func(h Handler) bool { _, is := h.(ObligationsHolder); return is },
 		[]string{ObligationsListHook, ObligationsWindDownHook}},
+	// page.access needs `page_access`: the owner agreed that this plugin opens private pages to visitors it names.
+	{"PageGate", func(h Handler) bool { _, is := h.(PageGate); return is }, []string{HookPageAccess}},
 	{"PaymentGateway", func(h Handler) bool { _, is := h.(PaymentGateway); return is },
 		[]string{HookPaymentDescribe, HookPaymentStart, HookPaymentRefund}},
 	{"PaymentConsumer", func(h Handler) bool { _, is := h.(PaymentConsumer); return is },

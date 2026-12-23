@@ -235,7 +235,7 @@ const deliverablesAgentReason = "what was delivered is shown to its buyer; the o
 // contractDefs is every contract this module defines.
 var contractDefs = []contractDef{paymentsV1, shippingCarrierV1, shopCatalogV1, shopOrdersV1,
 	shopDeliverablesV1, siteReaderV1, shopAttributesV1, shopAttributeValuesV1, shopEventsV1, shopRewardsV1, shopSubscriptionsV1,
-	shopAccountSectionsV1, shopImportV1, shopOptionsV1, shopMarketingV1}
+	shopAccountSectionsV1, shopImportV1, shopOptionsV1, shopMarketingV1, shopGroupsV1}
 
 // shopOptionsV1 is door D3's option prices (SHOP_OPTIONS.md): an options plugin writes its groups onto the shop's products,
 // the shop stores, draws, checks and prices them. One shop answers, so a failure blocks; every write is a write command.
