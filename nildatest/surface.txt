@@ -49,6 +49,22 @@ field Email.To string
 field Email.Transactional bool
 field Event.Data []byte
 field Event.Type string
+field FulfilmentShopHandover.Handover nilda.FulfilmentHandover
+field FulfilmentShopHandover.Parcels []FulfilmentShopParcel
+field FulfilmentShopHandover.Plugin string
+field FulfilmentShopHandover.Reports []nilda.FulfilmentReportRequest
+field FulfilmentShopHandover.State string
+field FulfilmentShopParcel.Delivered bool
+field FulfilmentShopParcel.Parcel nilda.FulfilmentParcel
+field FulfilmentShopParcel.Record string
+field FulfilmentShopParcel.Voided bool
+field FulfilmentShopProduct.Changed bool
+field FulfilmentShopProduct.OnSale bool
+field FulfilmentShopProduct.Plugin string
+field FulfilmentShopProduct.Product nilda.FulfilmentProduct
+field FulfilmentShopProduct.Record string
+field FulfilmentShopProduct.Removed bool
+field FulfilmentShopProduct.SKU string
 field Host.EmailRefusal error
 field Host.Fail error
 field ImportRule.From string
@@ -84,15 +100,22 @@ field ServiceCallLog.Provider string
 field ServiceCallLog.RequestID string
 field ShopEvent.Data map[string]any
 field ShopEvent.Type string
+field ShopInvoices.PageBytes int
+field ShopLedger.Numbering bool
+field ShopLedger.Page int
 field SitePage.Body json.RawMessage
+field SitePage.Excerpt string
 field SitePage.HeadMeta *nilda.HeadMeta
 field SitePage.ID string
 field SitePage.Layout *nilda.LayoutTree
 field SitePage.Locale string
+field SitePage.PublishedAt *time.Time
 field SitePage.Slug string
 field SitePage.Status string
 field SitePage.Title string
 field SitePage.Type string
+field SitePage.Values map[string]any
+field SitePage.Version int
 field StubCarrier.Down bool
 field StubCarrier.Events []nilda.TrackEvent
 field StubCarrier.Latency time.Duration
@@ -163,6 +186,7 @@ func ManifestVisitorTools(testing.TB, string, []nilda.VisitorTool)
 func MobilePreview(testing.TB, string, string)
 func New(string, ...string) (*nilda.Core, *Host)
 func NewAttributeShop(*Services) (*AttributeShop)
+func NewFulfilmentShop(string, ...string) (*FulfilmentShop)
 func NewImports() (*Imports)
 func NewLicence() (*Licence)
 func NewOptionsShop(*Services, string) (*OptionsShop)
@@ -171,6 +195,8 @@ func NewReference() (*Reference)
 func NewSecrets() (*Secrets)
 func NewServices() (*Services)
 func NewShopEvents() (*ShopEvents)
+func NewShopInvoices() (*ShopInvoices)
+func NewShopLedger() (*ShopLedger)
 func NewShopMarketing() (*ShopMarketing)
 func NewSite() (*Site)
 func NewStorefront(nilda.Commerce) (*Storefront)
@@ -196,6 +222,26 @@ method (*AttributeShop) SetProductValue(context.Context, string, string, string,
 method (*AttributeShop) SetToday(time.Time)
 method (*AttributeShop) SuggestAddresses(context.Context, string, string, nilda.AddressSuggestRequest) (nilda.AddressSuggestAnswer, error)
 method (*AttributeShop) UndoAttribute(context.Context, nilda.UndoInput) (nilda.AttributeWriteAnswer, error)
+method (*FulfilmentShop) AddFulfilmentParcel(context.Context, nilda.FulfilmentParcel) (nilda.FulfilmentWriteAnswer, error)
+method (*FulfilmentShop) AssignFulfilmentItem(context.Context, nilda.FulfilmentAssignRequest) (nilda.FulfilmentWriteAnswer, error)
+method (*FulfilmentShop) CancelOrder(string)
+method (*FulfilmentShop) Deliver(string)
+method (*FulfilmentShop) FulfilledBy(string) (string, string)
+method (*FulfilmentShop) FulfilmentHandover(context.Context, nilda.FulfilmentGetRequest) (nilda.FulfilmentGetAnswer, error)
+method (*FulfilmentShop) FulfilmentHandovers(context.Context, nilda.FulfilmentListRequest) (nilda.FulfilmentList, error)
+method (*FulfilmentShop) HandOver(string, nilda.ShipAddress, ...nilda.FulfilmentLine) (string)
+method (*FulfilmentShop) HandOverTo(string, string, nilda.ShipAddress, ...nilda.FulfilmentLine) (string)
+method (*FulfilmentShop) Hold(string)
+method (*FulfilmentShop) Kept(string) (FulfilmentShopHandover, bool)
+method (*FulfilmentShop) OwnerActs(string, string, bool, bool)
+method (*FulfilmentShop) ProductKept(string, string) (FulfilmentShopProduct, bool)
+method (*FulfilmentShop) PutFulfilmentProduct(context.Context, nilda.FulfilmentProduct) (nilda.FulfilmentProductAnswer, error)
+method (*FulfilmentShop) RemoveFulfilmentProduct(context.Context, nilda.UndoInput) (nilda.FulfilmentWriteAnswer, error)
+method (*FulfilmentShop) ReportFulfilment(context.Context, nilda.FulfilmentReportRequest) (nilda.FulfilmentWriteAnswer, error)
+method (*FulfilmentShop) ServiceMethods() ([]nilda.ServiceMethod)
+method (*FulfilmentShop) UnassignFulfilmentItem(context.Context, nilda.UndoInput) (nilda.FulfilmentWriteAnswer, error)
+method (*FulfilmentShop) Unhold(string)
+method (*FulfilmentShop) VoidFulfilmentParcel(context.Context, nilda.UndoInput) (nilda.FulfilmentWriteAnswer, error)
 method (*Host) Advance(time.Duration)
 method (*Host) Emails() ([]Email)
 method (*Host) EmitEvent(context.Context, *contract.EmitEventRequest, ...grpc.CallOption) (*contract.EmitEventResponse, error)
@@ -292,6 +338,22 @@ method (*ShopEvents) Record(nilda.ShopOrderEvent) (nilda.ShopOrderEvent, error)
 method (*ShopEvents) ServiceMethods() ([]nilda.ServiceMethod)
 method (*ShopEvents) ShopEvents(context.Context, nilda.ShopEventsRequest) (nilda.ShopEventsAnswer, error)
 method (*ShopEvents) String() (string)
+method (*ShopInvoices) AskFor(string, int64) (error)
+method (*ShopInvoices) Deliver(context.Context, nilda.Handler, nilda.ShopInvoice) (error)
+method (*ShopInvoices) Issue(nilda.ShopInvoice, string) (nilda.ShopInvoice, error)
+method (*ShopInvoices) ServiceMethods() ([]nilda.ServiceMethod)
+method (*ShopInvoices) SetEInvoiceStatus(context.Context, nilda.EInvoiceStatusRequest) (nilda.EInvoiceStatusAnswer, error)
+method (*ShopInvoices) ShopInvoice(context.Context, nilda.ShopInvoiceRequest) (nilda.ShopInvoiceAnswer, error)
+method (*ShopInvoices) ShopInvoices(context.Context, nilda.ShopInvoicesRequest) (nilda.ShopInvoicesAnswer, error)
+method (*ShopInvoices) ShopInvoicesIssued(context.Context, nilda.ShopIssuedRequest) (nilda.ShopIssuedAnswer, error)
+method (*ShopInvoices) ShopInvoicesTotals(context.Context, nilda.ShopInvoicesTotalsRequest) (nilda.ShopInvoicesTotalsAnswer, error)
+method (*ShopInvoices) Statuses(string) ([]nilda.EInvoiceStatus)
+method (*ShopLedger) Move(nilda.ShopLedgerFact) (nilda.ShopLedgerFact, error)
+method (*ShopLedger) ServiceMethods() ([]nilda.ServiceMethod)
+method (*ShopLedger) Settle(int64, string, string, string)
+method (*ShopLedger) ShopLedger(context.Context, nilda.ShopLedgerReadRequest) (nilda.ShopLedgerFacts, error)
+method (*ShopLedger) ShopLedgerPeriod(context.Context, nilda.ShopLedgerListRequest) (nilda.ShopLedgerFacts, error)
+method (*ShopLedger) ShopLedgerSums(context.Context, nilda.ShopLedgerTotalsRequest) (nilda.ShopLedgerTotalsAnswer, error)
 method (*ShopMarketing) Consent(string, string, time.Time)
 method (*ShopMarketing) Contact(string) (nilda.MarketingContact, bool)
 method (*ShopMarketing) Events() ([]nilda.MarketingConsentChanged)
@@ -370,6 +432,10 @@ type AttributeSnapshot
 type Delivery
 type Email
 type Event
+type FulfilmentShop
+type FulfilmentShopHandover
+type FulfilmentShopParcel
+type FulfilmentShopProduct
 type HookFunc
 type Host
 type ImportRule
@@ -387,6 +453,8 @@ type ServiceCallLog
 type Services
 type ShopEvent
 type ShopEvents
+type ShopInvoices
+type ShopLedger
 type ShopMarketing
 type Site
 type SitePage

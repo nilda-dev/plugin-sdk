@@ -470,8 +470,8 @@ func TestSitePageStatusChangesByPatch(t *testing.T) {
 	host.Grant(nilda.CapContentWrite)
 	id := site.AddPage(SitePage{Type: "shop_product", Title: "Apron"})
 	api := core.API()
-	for _, status := range []string{"published", "draft"} {
-		if err := api.JSON(ctx, "PATCH", "/content/shop_product/"+id, map[string]any{"status": status}, nil); err != nil {
+	for version, status := range []string{"published", "draft"} {
+		if err := api.JSON(ctx, "PATCH", "/content/shop_product/"+id, map[string]any{"status": status, "version": version}, nil); err != nil {
 			t.Fatalf("PATCH status %s: %v", status, err)
 		}
 		if p, _ := site.Page(id); p.Status != status {

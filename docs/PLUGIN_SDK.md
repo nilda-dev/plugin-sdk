@@ -170,6 +170,7 @@ var created struct {
 	Data struct {
 		ID       string `json:"id"`
 		AuthorID string `json:"author_id"` // this plugin's service account
+		Version  int    `json:"version"`   // 0 for a new item, one more for every edit
 	} `json:"data"`
 }
 err := api.Post(ctx, "/content/product", map[string]any{
@@ -182,9 +183,9 @@ err := api.Post(ctx, "/content/product", map[string]any{
 var page struct{ Data []map[string]any `json:"data"` }
 err = api.Get(ctx, "/content/product", url.Values{"status": {"published"}}, &page)
 
-// Edit, publish, delete.
+// Edit, publish, delete. An edit names the version it was made against.
 id := created.Data.ID
-err = api.Patch(ctx, "/content/product/"+id, map[string]any{"title": "Blue Widget v2"}, nil)
+err = api.Patch(ctx, "/content/product/"+id, map[string]any{"title": "Blue Widget v2", "version": created.Data.Version}, nil)
 err = api.Post(ctx, "/content/product/"+id+"/publish", nil, nil)
 err = api.Delete(ctx, "/content/product/"+id)
 
@@ -192,6 +193,21 @@ err = api.Delete(ctx, "/content/product/"+id)
 // creates 500 products in ten.
 err = api.Post(ctx, "/batch", batchOps, &batchResult)
 ```
+
+**An edit names the version it read.** A content item starts at version 0 and every accepted `PATCH` adds 1; publishing,
+filing it under terms and writing its layout do not. Send the `version` you last read (every content answer carries it).
+When somebody edited the item since, Core answers 409 and changes nothing (`APIError.Conflict`): read the item again, decide
+again, and send its new version. A `PATCH` without a `version` is held to version 0, so it works on an item nobody has edited
+and is a 409 on every other. A `PATCH`'s `values` are merged key by key, and a new `body` leaves the `excerpt` as it was; send
+`"excerpt": ""` for one made from the new body.
+
+**A slug is one item's per language**, and `PageBySlug` answers in the site's default language: a page in another one is a 404
+there, also under a slug nothing else has. Ask for it with its language, `api.Get(ctx, "/pages/"+slug, url.Values{"locale":
+{"de"}}, &out)`.
+
+**A translation** is `POST /content/{type}/{id}/translations/{lang}`: Core answers 201 with a draft copy in that language (the
+title, slug, body, excerpt and values), an item of its own with its own version, linked to the first. A language that is none,
+the item's own, or one it already has is a 422.
 
 Other resources: `/media`, `/media/:id`, `/users/:id`, `/taxonomies`, `/taxonomies/:key/terms`,
 `/terms/:id`, `/menus`, `/site`. GraphQL is at Core's `/api/graphql`.
@@ -448,6 +464,7 @@ Declared in the manifest, approved by the site owner at install, enforced by Cor
 | `visitor_tools` | let visitors' own AI agents read and submit through your public actions — see "What a visitor's own AI agent may do" (Core from the release built on SDK v0.18.0) |
 | `site_files` | answer at `/agents.md` or `/.well-known/<name>` at the site's root — see "Files at the site's root" (the same release) |
 | `personal_data` | answer the site's privacy requests about the people in your own tables: hand over and erase a person's records by email — see "Answering privacy requests" (Core from the release built on the SDK version that carries `privacy.go`) |
+| `page_access` | open a private page to the visitors you name, one at a time — see "A page only some visitors may read" (Core from the release built on SDK v0.96.0) |
 | `import` | bring a site over from another platform: Core's import door `/plugin-import` tells you what earlier imports already made on this site (a page, a term, a file, by the old site's id), so a re-run makes nothing twice. Plugin-only; the owner sees it at install. Needs a Core that knows the `import` capability |
 | `trash` | put what you delete into the site's one recycle bin: Core lists it with its own items, asks you to bring one back, and tells you when one is gone for good — see "The site's recycle bin" (Core from the release built on the SDK version that carries `trash.go`) |
 | `site_audit.read` | read one snapshot of Core's own checks over the published pages (SEO, meta, speed, broken links, accessibility, AI readiness): `POST /api/rest/v1/site-audit/runs` starts a run (one at a time; a second start answers the running id), `GET /api/rest/v1/site-audit/runs/{id}` answers running or the snapshot — `api.StartSiteAudit(ctx)` and `api.SiteAuditRun(ctx, id)`. Read-only (Core from the release that grants it) |
@@ -770,13 +787,14 @@ plugin arrives, with no page edit. Declare which forms, by slug, and which of YO
 ```
 
 At most 4 entries, at most 8 slugs each, a slug matching `^[a-z0-9][a-z0-9-]{1,58}$`, and `widget` is one of
-your own widget types — the declaration needs the `widget` capability. Core acts on it twice, and never edits
-a live page behind the owner's back: on a page Core BUILDs for the site (the hosted build) your widget is
-written where the form was; and on the plugin's FIRST enable on an existing site — the first time it
-completes an Init — Core copies each matching page, swaps the form for your widget, and offers the result as
-a release named after your plugin for the owner to review and publish. The live page, its working version and
-its live tree are untouched until they do; on a plan without releases nothing is created, and the owner is
-told to add the widget by hand.
+your own widget types — the declaration needs the `widget` capability. Core acts on it each time your plugin
+is switched on, and when a whole-site template is applied while it runs (for the pages that apply made): it
+copies each matching page, swaps the form for your widget, and offers the result as a release named after your
+plugin for the owner to review and publish. The live page, its working version and its live tree are untouched
+until they do; on a plan without releases nothing is created, and the owner is told to add the widget by hand.
+The offer is made to a person who may publish; a plugin that was already on asks nothing. The hosted build,
+where Core writes a new site's pages itself, does not read your declaration: it places only Nilda's own
+booking widget.
 
 ### Core's bounds on a manifest (`MaxManifest…`, v0.50.0)
 
@@ -3162,6 +3180,27 @@ got, _ := sec.Get("higgsfield", "refresh_token") // what Core would be holding
 
 This is plugin-sdk v0.11.0 and needs a Core built on it; an older Core refuses the `secrets` capability at install.
 
+### A page only some visitors may read (`page_access`, EXPERIMENTAL)
+
+A page's own status decides who reads it. A PRIVATE page is in no list, search, feed, sitemap or API answer, and for a
+visitor it is not there. With `page_access` your plugin may OPEN one private page to one visitor for one request
+(`pageaccess.go`): implement `nilda.PageGate` and Serve subscribes `page.access` and answers it.
+
+```go
+func (p *plugin) PageAccess(ctx context.Context, req nilda.PageAccessRequest) (nilda.PageAccessAnswer, error)
+```
+
+`req` names the page (`ContentID`), the signed-in account (`UserID`, from the session, `""` for nobody signed in) and the
+page's language. Answer the zero value for a page that is not yours; `Gated` and `Allowed` to open it; `Gated` alone, with
+an optional `Notice` (a title, a sentence, one button to a path of this site), to say it is for members. The notice is plain
+text Core draws; the page's own title and words are never in it.
+
+The answer is a `PageAccessAnswer`, its notice a `PageAccessNotice` (bounds `MaxPageNoticeTitle`, `MaxPageNoticeText`,
+`MaxPageNoticeLabel`). A HandleHook that routes by hand calls `DispatchPageAccess`, which checks the answer as Core does.
+
+**It can only open.** Core never asks about a published page, so no plugin can close one, and with no answer — stopped,
+failed, removed, too slow — the page stays private. An opened page is kept out of every shared cache.
+
 ### Live obligations, and winding them down (door D11, EXPERIMENTAL)
 
 A plugin can hold promises to people other than the owner — subscriptions that renew, points a buyer earned, listings
@@ -4054,7 +4093,10 @@ shows — it would break them — with a 422 that names them; ask the owner to u
 
 **In a test**, `nildatest.NewSite()` serves all of these from memory as Core answers them — the full-replace PUT, the 403
 for a scope your capabilities lack, the 422 for a body `nilda.CheckBody` refuses or a tree that is not one, the 409 for a
-stale `basedOn` — plus the content routes a plugin makes its pages with (`POST/GET/PATCH/DELETE /content/{type}/{id}`).
+stale `basedOn` — plus the content routes a plugin makes its pages with (`POST/GET/PATCH/DELETE /content/{type}/{id}`,
+`/publish` and `/translations/{lang}`), whose versions, statuses, excerpts and dates move as Core's do: a `PATCH` with a stale
+`version`, or with none on an item edited before, is the 409 it is on a site. `AddPage` over an id the site has is somebody
+else's edit of that item, so a test can hand your plugin a stale version: `p, _ := site.Page(id)`, change `p`, `site.AddPage(p)`.
 `(*nildatest.Site).Core(key, grants...)` builds the Core; set it up with `SetSite`, `AddUser`, `RemoveUser`,
 `AddPage` (a `nildatest.SitePage`), `AddTaxonomy`, `AddTerm`, `FileUnder`, `AddMenu`, `AddMenuItem`, `SetMediaFile`
 and `FailNext(status)`, and read what your plugin did with `Page(id)`, `Layout(id)`, `Terms(id)` and
@@ -4220,6 +4262,45 @@ currency, its `ShopEventLine`s and the visitor's `ConsentSnapshot` copied when t
 - Test against `nildatest.ShopEvents` (`NewShopEvents`): it records events as the shop would, delivers them to your
   `HandleEvent`, and answers the read.
 
+### The shop's issued documents (`shop.invoices/v1`, experimental)
+
+`docs/SHOP_INVOICES.md` is the whole of it (`shopinvoices.go`). For a plugin that sends the shop's invoices electronically
+or books them. The shop emits one event per issued document (`ShopInvoiceEventTypes()`, one per kind: `ShopInvoiceEventOf`),
+each a `ShopInvoiceEvent` with nobody's name in it: decode it with `DecodeShopInvoiceEvent` (the shop builds it with
+`ShopInvoiceEventFor`). The shop implements `ShopInvoicesProvider`; `ShopInvoicesMethods` answers, and `Serve` finds it by
+itself:
+
+- `invoice.get`: `ShopInvoiceRequest` → `ShopInvoiceAnswer`, one `ShopInvoice`. Ask with `Services.ShopInvoice`.
+- `invoices.list`: `ShopInvoicesRequest` → `ShopInvoicesAnswer`, the documents issued between two days. Ask with
+  `Services.ShopInvoices` until `Next` is empty.
+- `invoices.totals`: `ShopInvoicesTotalsRequest` → `ShopInvoicesTotalsAnswer`, what the documents of a period add up to, a
+  `ShopInvoicesTotal` per kind and currency. Ask with `Services.ShopInvoicesTotals`; `SumShopInvoices` adds up what you read.
+- `issued.read`: `ShopIssuedRequest` → `ShopIssuedAnswer`, the documents after a sequence, with the buyers'
+  emails only `WithContact`. Ask with `Services.ShopInvoicesIssued`.
+- `einvoice_status.set`: `EInvoiceStatusRequest` → `EInvoiceStatusAnswer`, where the electronic copy stands (`EInvoiceStatus`,
+  one of `EInvoiceStates()`; what may follow what is `EInvoiceMayFollow`). Tell it with `Services.SetEInvoiceStatus`, always
+  `pending` before sending.
+
+A `ShopInvoice` has a `ShopInvoiceSeller` (with a `ShopInvoicePayTo` while it is unpaid), a `ShopInvoiceBuyer`, each with a
+`ShopInvoiceAddress`, its `ShopInvoiceLine`s, a `ShopInvoiceTax` per category, reason and rate (`SumInvoiceTax`; a reason's
+category is `TaxCategoryOf`), a `ShopInvoiceNationalVAT` when its currency is not the seller's own, the `ShopInvoiceAmends` it
+is about, a `ShopInvoiceCorrected` on a correction, and the order's `ShopInvoicePayment`s. Test against
+`nildatest.ShopInvoices` (`NewShopInvoices`).
+
+### The shop's money movements (`shop.ledger/v1`, experimental)
+
+`docs/SHOP_LEDGER.md` is the whole of it (`shopledger.go`). For a plugin that keeps books: every payment, refund, chargeback
+and voucher movement as a `ShopLedgerFact` that never changes, on the day it happened. The shop implements
+`ShopLedgerProvider`; `ShopLedgerMethods` answers, and `Serve` finds it by itself:
+
+- `facts.read`: `ShopLedgerReadRequest` → `ShopLedgerFacts`, what came after a sequence. Ask with `Services.ShopLedger`.
+- `facts.list`: `ShopLedgerListRequest` → `ShopLedgerFacts`, a period's. Ask with `Services.ShopLedgerPeriod` while `More` is
+  true.
+- `facts.totals`: `ShopLedgerTotalsRequest` → `ShopLedgerTotalsAnswer`. Ask with `Services.ShopLedgerSums` and compare with
+  `SumShopLedger` of what you read: a `ShopLedgerTotal` per currency, kind and gateway, both in `SortShopLedgerTotals`' order.
+
+`Complete` false means some movements are not told yet: do not close a period on it. `LedgerDirectionOf` is the way a kind goes.
+
 ### The shop's marketing consent (`shop.marketing/v1`, experimental)
 
 `docs/SHOP_MARKETING.md` is the whole of it (`shopmarketing.go`). The shop implements `MarketingProvider`;
@@ -4239,6 +4320,35 @@ one of `SuppressionReasons()`, `Lifted` when it lifts an unsubscribe), `Core.Sup
 `MaxLiftsPerDay` in any 24 hours, past it HTTP 429 with `SuppressionLiftLimitCode`). Core
 tells each change with `EventEmailSuppressed`, never with the address. Test against `nildatest.Suppressions`
 (`NewSuppressions`).
+
+### Lines somebody else makes and sends (`shop.fulfilment/v1`, experimental)
+
+`docs/SHOP_FULFILMENT.md` is the whole of it (`shopfulfilment.go`). The shop implements `FulfilmentProvider`;
+`FulfilmentMethods` answers `item.assign` (`FulfilmentAssignRequest`), `product.put` (`FulfilmentProduct` of
+`FulfilmentVariant`s, each with its `FulfilmentMoney` cost → `FulfilmentProductAnswer` of `FulfilmentProductItem`s),
+`handovers.list` (`FulfilmentListRequest` → `FulfilmentList` of `FulfilmentTask`s), `handover.get` (`FulfilmentGetRequest` →
+`FulfilmentGetAnswer`, a `FulfilmentHandover` of `FulfilmentLine`s), `handover.report` (`FulfilmentReportRequest`, one of
+`FulfilmentStates()`, with one of `FulfilmentCodes()` when it must say why; a FINAL write: no undo), `parcel.add`
+(`FulfilmentParcel` of `FulfilmentParcelLine`s) and the undos `item.unassign`, `product.remove` and `parcel.void`; a write
+answers a `FulfilmentWriteAnswer`, whose `Refused` is one of `FulfilmentRefusals()`. `Serve` finds it by itself. The plugin
+that connects a supplier asks with `Services.AssignFulfilmentItem`, `UnassignFulfilmentItem`, `PutFulfilmentProduct`,
+`RemoveFulfilmentProduct`, `FulfilmentHandovers`, `FulfilmentHandover`, `ReportFulfilment`, `AddFulfilmentParcel` and
+`VoidFulfilmentParcel`, and decodes the shop's "look now" with `DecodeFulfilmentRequested` (`FulfilmentRequested`). Test
+against `nildatest.FulfilmentShop` (`NewFulfilmentShop`).
+
+### Customer groups, member prices and members-only products (`shop.groups/v1`, experimental)
+
+`docs/SHOP_GROUPS.md` is the whole of it (`shopgroups.go`). The shop implements `GroupsProvider`; `GroupsMethods` answers
+the contract and Serve finds it. A memberships plugin writes with `Services.SetCustomerGroup`, `SetGroupMember` and
+`SetProductAccess`, takes back with `RemoveCustomerGroup`, `EndGroupMember` and `RemoveProductAccess`, and reads what the
+shop holds with `CustomerGroups`. A member always has an end (at most 31 days ahead, written again before then) and a lock
+stays when the plugin is gone.
+
+The requests are `GroupRequest` (with its `GroupPrice` rows, at most `MaxGroupPrices`, a name of at most `MaxGroupName`),
+`GroupMemberRequest` (its `ValidUntil` at most `MaxGroupMemberAhead` ahead), `GroupMemberEndRequest` and
+`ProductAccessRequest` (at most `MaxAccessGroup` groups); each write answers a `GroupWriteAnswer`, whose `Refused` is one of
+`GroupRefusals()`. `CustomerGroups` asks with a `GroupsReadRequest` and answers a `GroupsReadAnswer` of `GroupHeld` and
+`ProductAccessHeld`. On the storefront an item a viewer may see and not buy is drawn from its `CommerceMembersOnly`.
 
 ### What a rewards plugin gives a buyer (`shop.rewards/v1`, experimental)
 
@@ -4267,7 +4377,7 @@ buyer's carries a `ChosenAmount` (`DefaultChosenAmount`, `Check` → `*ChosenAmo
 counted and priced. For checkout extras, D2's description offers items at checkout (`AttributeLineOffer`, with
 `PresetsPercent` computed by `ChosenAmount.Percent`) and its validate request names the order it is for, the delivery
 chosen (`AttributeDelivery`), each item's lines bought with choices (`AttributeChosenLine`) and the offer an item came
-from (`OfferedBy`). `nildatest.OptionsShop` is the shop in memory;
+from (`OfferedBy`), and the subscription period it pays for (`OrderLineSubscription`, ORDERS.md). `nildatest.OptionsShop` is the shop in memory;
 `nildatest.OptionsConformance` holds a shop's provider to the contract.
 
 ### Subscriptions sold and renewed by the shop (`shop.subscriptions/v1`, experimental)

@@ -7,6 +7,62 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
+## Unreleased (doors of the shop: lines somebody else makes and sends, `shop.fulfilment/v1`; its issued documents, `shop.invoices/v1`; its money movements, `shop.ledger/v1`; customer groups, member prices and members-only products, `shop.groups/v1`), a private page opened to one visitor, `page_access`, and the subscription period an order line pays for
+
+### Added
+
+- **`shop.fulfilment/v1`** (EXPERIMENTAL; `shopfulfilment.go`; docs/SHOP_FULFILMENT.md; the shop's door D6): a plugin that
+  connects a supplier, a warehouse or a print-on-demand service says which of the shop's items it fulfils, reads the lines
+  handed over to it, and reports what became of them, parcel by parcel. `FulfilmentProvider` and `FulfilmentMethods` for the
+  shop; `Services.FulfilmentHandovers` and its siblings for the plugin; `nildatest.FulfilmentShop` to test against. Nothing
+  provides it until the shop's release that does.
+- **`shop.invoices/v1`** (EXPERIMENTAL, `docs/SHOP_INVOICES.md`, `shopinvoices.go`): the shop's invoices, credit notes and
+  corrected invoices as data, for a plugin that sends them electronically or books them. `invoice.get`, `invoices.list` (by the
+  day of issue), `invoices.totals` (what a period's documents add up to, the proof an export is whole), `issued.read` (after a sequence, the catch-up; `with_contact` adds the buyers' emails) and `einvoice_status.set` (where a document's electronic copy
+  stands; a document is claimed before it is sent, so it is sent once). Three events, `ecommerce.invoice.issued`,
+  `ecommerce.credit_note.issued` and `ecommerce.invoice.corrected`, with nobody's name in them. `nildatest.ShopInvoices` is the
+  test kit. `asked_minor` is what the shop asks the buyer for on an invoice or a correction now, beside what it had open when it was
+  issued. An invoice and its corrections together ask for what the buyer owes, so a consumer may no longer read a correction upward
+  as a claim for its whole total.
+- **`shop.ledger/v1`** (EXPERIMENTAL, `docs/SHOP_LEDGER.md`, `shopledger.go`): the shop's money movements as facts that never
+  change, for a plugin that keeps books: payments, refunds, refunds a bank sent back, disputed money taken and given back, and
+  gift cards and store credit that belong to no order's invoice. `facts.read` (after a sequence), `facts.list` (a period) and
+  `facts.totals` (the period's sums, to prove a reader holds every fact); `complete` says when the shop's past is not numbered
+  yet. `ShopLedgerProvider` and `ShopLedgerMethods` for the shop; `Services.ShopLedger`, `.ShopLedgerPeriod` and
+  `.ShopLedgerSums` for the plugin; `nildatest.ShopLedger` is the test kit.
+- **`shop.groups/v1`** (`shopgroups.go`, `docs/SHOP_GROUPS.md`; door D8, EXPERIMENTAL): a memberships plugin writes customer
+  groups with their prices, their members until a moment, and locks on products only they may buy or see; the shop prices and
+  locks by its own rules. `GroupsProvider`, `GroupsMethods`, and `Services.SetCustomerGroup`, `RemoveCustomerGroup`,
+  `SetGroupMember`, `EndGroupMember`, `SetProductAccess`, `RemoveProductAccess`, `CustomerGroups`. A member's end is required
+  and at most 31 days ahead, so a stopped plugin's memberships run out; its locks stay.
+- **`CommerceProduct.MembersOnly`** (`CommerceMembersOnly`; COMMERCE.md §8, EXPERIMENTAL): an item its viewer may see and not
+  buy, drawn as a line and a way to join in place of the button.
+- **`ShopOrderLine.Subscription`** (`OrderLineSubscription`; ORDERS.md, EXPERIMENTAL): the subscription period a line pays for, on
+  the first order and every renewal, so a plugin that gives access for a line gives it until then without owning the agreement.
+- **`page_access`, `page.access`, `PageGate`** (`pageaccess.go`; PLUGIN_SDK.md, "A page only some visitors may read";
+  EXPERIMENTAL): a plugin opens one PRIVATE page to one signed-in visitor, or says why not. It can only open: with no answer the
+  page stays private. Reaches Core (the capability and the question) before a plugin can use it.
+
+### Changed
+
+- `nildatest.Site` takes a page to `private`, as Core does.
+- **`nildatest.Site` keeps a content item's version, and refuses a stale one, as Core does. A test that was green may go
+  red: the plugin was wrong on a real site.** Every item was at version 1 for ever and a `PATCH` was never refused.
+  - An item starts at version 0 and every accepted `PATCH` adds 1. A `PATCH` whose `version` is not the item's is a 409, and
+    nothing is written; one that sends no `version` is held to 0, so it is a 409 on any item edited before. Read the item, send
+    its `version`, and on a 409 (`APIError.Conflict`) read it again. An `If-Match` that does not hold is a 412.
+  - Answers carry `version`, `values`, `excerpt`, `published_at`, `scheduled_at`, `created_at` and `updated_at`, and `body` is
+    `{}` for an item with none. What a plugin sends in `values`, `excerpt` and `locale` is kept, where it was dropped.
+    `PageBySlug` answers the excerpt, the values and the date too, and only a page in the site's default language: one in
+    another language is a 404 without `?locale=`, on a real site as well.
+  - `POST /content/{type}/{id}/translations/{lang}` is served.
+  - Refused with a 422, as by Core: an item with no title, a status Core has not or may not move to from the present one, and a
+    `scheduled` one with no future `scheduled_at`. `pending` and `scheduled` are taken.
+  - `DELETE /content/{type}/{id}` answers 204 with no body; a slug is unique per type and language.
+  - `SitePage` has `Excerpt`, `Values`, `Version` and `PublishedAt`, and `AddPage` over an id the site has is somebody else's
+    edit: one version on.
+- The guide's first `PATCH` sends its `version`, and says what a 409 asks for. `form_replacements` and `FormReplacement` say
+  what Core does with the declaration: an offer each time the plugin is switched on, and nothing in the hosted build.
 
 ## v0.95.0 — 2026-12-22 (a download that can go on where it stopped, `OpenMediaFile`; a renewal's quote names its day, `PeriodStart`)
 

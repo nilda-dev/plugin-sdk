@@ -201,7 +201,9 @@ func TestTheGuideSaysAHostedSiteWithoutThePlanRunsOnlyReadAbilities(t *testing.T
 		strings.Count(changes, "undoSession(") != 3 ||
 		!strings.Contains(changes, "func (s *Service) undoSession(ctx context.Context, record bool) (context.Context, bool) {") ||
 		!strings.Contains(changes, "ctx, ok := s.undoSession(ctx, opt.Record)") ||
-		!strings.Contains(changes, "ctx, ok := s.undoSession(ctx, false) return ok && s.undoStillHolds(ctx, call.Check)") ||
+		!strings.Contains(changes, "ctx, signedIn := s.undoSession(ctx, false) if call.Check != nil { return signedIn && s.undoStillHolds(ctx, call.Check) }") ||
+		// …or asks the tool's own comparison (Core's StillAsLeft, 2026-12-22), a read of one of Core's own tools.
+		!strings.Contains(changes, "holds, err := t.StillAsLeft(module.WithLedgerUndo(ctx), v, call.Args)") ||
 		!strings.Contains(changes, "ctx = withPersonsUndo(withPanelSession(ctx, user, string(ClassAccess)))") ||
 		!strings.Contains(changes, "doc, err := s.invokeForCore(ctx, call.Tool, call.Args)") ||
 		// invokeForCore is still the ordinary door: InvokeForChat, so enter() and its policy gate decide the inverse like

@@ -1,0 +1,2138 @@
+{
+  "name": "shop.invoices/v1",
+  "description": "The shop's issued documents — invoices, credit notes, corrected invoices — as they were issued, never worked out again: parties, lines with their kind, VAT category and the reason for it, VAT per rate, the document each amends, the order's payments, how long to keep it; one at a time, by the day of issue, or after a sequence; and where a document's electronic copy stands, kept as evidence (SHOP_INVOICES.md). The answers are personal data.",
+  "methods": [
+    {
+      "name": "invoice.get",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. One issued document, by its id or its number, as it was issued. The buyer's email, which no document prints, is answered only when with_contact asks for it.",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner reads invoices, credit notes and corrections through the shop's own abilities (list_invoices, order_invoice); this is how a plugin that sends or books them reads their figures",
+      "input": {
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "with_contact": {
+            "type": "boolean"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "invoice": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "sequence": {
+                "type": "integer"
+              },
+              "invoice_id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "number": {
+                "type": "string"
+              },
+              "issue_date": {
+                "type": "string"
+              },
+              "issued_at": {
+                "type": "string"
+              },
+              "supply_date": {
+                "type": "string"
+              },
+              "due_date": {
+                "type": "string"
+              },
+              "order_id": {
+                "type": "string"
+              },
+              "order_ref": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "net_minor": {
+                "type": "integer"
+              },
+              "tax_minor": {
+                "type": "integer"
+              },
+              "total_minor": {
+                "type": "integer"
+              },
+              "prices_include_tax": {
+                "type": "boolean"
+              },
+              "reverse_charged": {
+                "type": "boolean"
+              },
+              "taxed_in": {
+                "type": "string"
+              },
+              "exemption_note": {
+                "type": "string"
+              },
+              "seller": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "legal_form": {
+                    "type": "string"
+                  },
+                  "register_number": {
+                    "type": "string"
+                  },
+                  "register_court": {
+                    "type": "string"
+                  },
+                  "vat_id": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "object",
+                    "properties": {
+                      "line1": {
+                        "type": "string"
+                      },
+                      "line2": {
+                        "type": "string"
+                      },
+                      "postcode": {
+                        "type": "string"
+                      },
+                      "city": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "country": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "pay_to": {
+                    "type": [
+                      "null",
+                      "object"
+                    ],
+                    "properties": {
+                      "holder": {
+                        "type": "string"
+                      },
+                      "iban": {
+                        "type": "string"
+                      },
+                      "bic": {
+                        "type": "string"
+                      },
+                      "bank": {
+                        "type": "string"
+                      },
+                      "reference": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "holder",
+                      "iban"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "address"
+                ]
+              },
+              "buyer": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "company": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "object",
+                    "properties": {
+                      "line1": {
+                        "type": "string"
+                      },
+                      "line2": {
+                        "type": "string"
+                      },
+                      "postcode": {
+                        "type": "string"
+                      },
+                      "city": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "country": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "delivery_country": {
+                    "type": "string"
+                  },
+                  "vat_id": {
+                    "type": "string"
+                  },
+                  "vat_id_unconfirmed": {
+                    "type": "string"
+                  },
+                  "vat_id_missing": {
+                    "type": "boolean"
+                  },
+                  "business": {
+                    "type": "boolean"
+                  },
+                  "peppol_id": {
+                    "type": "string"
+                  },
+                  "buyer_reference": {
+                    "type": "string"
+                  },
+                  "tax_exempt_reason": {
+                    "type": "string"
+                  },
+                  "tax_exempt_reference": {
+                    "type": "string"
+                  },
+                  "customer_user_id": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "address",
+                  "business"
+                ]
+              },
+              "lines": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "position": {
+                      "type": "integer"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "service": {
+                      "type": "boolean"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "sku": {
+                      "type": "string"
+                    },
+                    "order_line_id": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "integer"
+                    },
+                    "unit_net_minor": {
+                      "type": "integer"
+                    },
+                    "net_minor": {
+                      "type": "integer"
+                    },
+                    "tax_minor": {
+                      "type": "integer"
+                    },
+                    "gross_minor": {
+                      "type": "integer"
+                    },
+                    "rate_bps": {
+                      "type": "integer"
+                    },
+                    "tax_category": {
+                      "type": "string"
+                    },
+                    "tax_reason": {
+                      "type": "string"
+                    },
+                    "was_quantity": {
+                      "type": "integer"
+                    },
+                    "was_net_minor": {
+                      "type": "integer"
+                    },
+                    "now_quantity": {
+                      "type": "integer"
+                    },
+                    "now_net_minor": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "position",
+                    "kind",
+                    "service",
+                    "description",
+                    "quantity",
+                    "unit_net_minor",
+                    "net_minor",
+                    "tax_minor",
+                    "gross_minor",
+                    "rate_bps",
+                    "tax_category",
+                    "tax_reason"
+                  ]
+                }
+              },
+              "tax_totals": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tax_category": {
+                      "type": "string"
+                    },
+                    "tax_reason": {
+                      "type": "string"
+                    },
+                    "rate_bps": {
+                      "type": "integer"
+                    },
+                    "net_minor": {
+                      "type": "integer"
+                    },
+                    "tax_minor": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "tax_category",
+                    "tax_reason",
+                    "rate_bps",
+                    "net_minor",
+                    "tax_minor"
+                  ]
+                }
+              },
+              "vat_national": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "currency": {
+                    "type": "string"
+                  },
+                  "rate": {
+                    "type": "string"
+                  },
+                  "rate_day": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "tax_minor": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "currency",
+                  "rate",
+                  "rate_day",
+                  "source",
+                  "tax_minor"
+                ]
+              },
+              "amends": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "invoice_id": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": "string"
+                  },
+                  "issue_date": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "invoice_id",
+                  "number",
+                  "issue_date"
+                ]
+              },
+              "basis_number": {
+                "type": "string"
+              },
+              "corrected": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "net_minor": {
+                    "type": "integer"
+                  },
+                  "tax_minor": {
+                    "type": "integer"
+                  },
+                  "total_minor": {
+                    "type": "integer"
+                  },
+                  "lines": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "position": {
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "service": {
+                          "type": "boolean"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "sku": {
+                          "type": "string"
+                        },
+                        "order_line_id": {
+                          "type": "string"
+                        },
+                        "quantity": {
+                          "type": "integer"
+                        },
+                        "unit_net_minor": {
+                          "type": "integer"
+                        },
+                        "net_minor": {
+                          "type": "integer"
+                        },
+                        "tax_minor": {
+                          "type": "integer"
+                        },
+                        "gross_minor": {
+                          "type": "integer"
+                        },
+                        "rate_bps": {
+                          "type": "integer"
+                        },
+                        "tax_category": {
+                          "type": "string"
+                        },
+                        "tax_reason": {
+                          "type": "string"
+                        },
+                        "was_quantity": {
+                          "type": "integer"
+                        },
+                        "was_net_minor": {
+                          "type": "integer"
+                        },
+                        "now_quantity": {
+                          "type": "integer"
+                        },
+                        "now_net_minor": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "position",
+                        "kind",
+                        "service",
+                        "description",
+                        "quantity",
+                        "unit_net_minor",
+                        "net_minor",
+                        "tax_minor",
+                        "gross_minor",
+                        "rate_bps",
+                        "tax_category",
+                        "tax_reason"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "net_minor",
+                  "tax_minor",
+                  "total_minor",
+                  "lines"
+                ]
+              },
+              "refund_id": {
+                "type": "string"
+              },
+              "payment_method": {
+                "type": "string"
+              },
+              "paid_at_issue": {
+                "type": "boolean"
+              },
+              "prepaid_minor": {
+                "type": "integer"
+              },
+              "asked_minor": {
+                "type": "integer"
+              },
+              "payments": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "method": {
+                      "type": "string"
+                    },
+                    "amount_minor": {
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "reference": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "method",
+                    "amount_minor",
+                    "currency",
+                    "at"
+                  ]
+                }
+              },
+              "keep_until": {
+                "type": "string"
+              },
+              "einvoice": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "state": {
+                    "type": "string"
+                  },
+                  "network": {
+                    "type": "string"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "message_id": {
+                    "type": "string"
+                  },
+                  "network_id": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "document_sha256": {
+                    "type": "string"
+                  },
+                  "written_by": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "state",
+                  "at"
+                ]
+              }
+            },
+            "required": [
+              "sequence",
+              "invoice_id",
+              "kind",
+              "number",
+              "issue_date",
+              "issued_at",
+              "supply_date",
+              "order_id",
+              "order_ref",
+              "currency",
+              "net_minor",
+              "tax_minor",
+              "total_minor",
+              "prices_include_tax",
+              "reverse_charged",
+              "seller",
+              "buyer",
+              "lines",
+              "tax_totals",
+              "paid_at_issue",
+              "prepaid_minor",
+              "asked_minor",
+              "payments",
+              "keep_until"
+            ]
+          }
+        },
+        "required": [
+          "found"
+        ]
+      }
+    },
+    {
+      "name": "invoices.list",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. The documents issued from one day to another, both included, in the order they were issued, at most 50 a page; a page may be shorter than its limit, and next says where the one after it starts.",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner reads invoices, credit notes and corrections through the shop's own abilities (list_invoices, order_invoice); this is how a plugin that sends or books them reads their figures",
+      "input": {
+        "type": "object",
+        "properties": {
+          "issued_from": {
+            "type": "string"
+          },
+          "issued_to": {
+            "type": "string"
+          },
+          "kinds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "only_business": {
+            "type": "boolean"
+          },
+          "after": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "issued_from",
+          "issued_to"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "invoices": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "sequence": {
+                  "type": "integer"
+                },
+                "invoice_id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "issue_date": {
+                  "type": "string"
+                },
+                "issued_at": {
+                  "type": "string"
+                },
+                "supply_date": {
+                  "type": "string"
+                },
+                "due_date": {
+                  "type": "string"
+                },
+                "order_id": {
+                  "type": "string"
+                },
+                "order_ref": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "net_minor": {
+                  "type": "integer"
+                },
+                "tax_minor": {
+                  "type": "integer"
+                },
+                "total_minor": {
+                  "type": "integer"
+                },
+                "prices_include_tax": {
+                  "type": "boolean"
+                },
+                "reverse_charged": {
+                  "type": "boolean"
+                },
+                "taxed_in": {
+                  "type": "string"
+                },
+                "exemption_note": {
+                  "type": "string"
+                },
+                "seller": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "legal_form": {
+                      "type": "string"
+                    },
+                    "register_number": {
+                      "type": "string"
+                    },
+                    "register_court": {
+                      "type": "string"
+                    },
+                    "vat_id": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "object",
+                      "properties": {
+                        "line1": {
+                          "type": "string"
+                        },
+                        "line2": {
+                          "type": "string"
+                        },
+                        "postcode": {
+                          "type": "string"
+                        },
+                        "city": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string"
+                        },
+                        "country": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "pay_to": {
+                      "type": [
+                        "null",
+                        "object"
+                      ],
+                      "properties": {
+                        "holder": {
+                          "type": "string"
+                        },
+                        "iban": {
+                          "type": "string"
+                        },
+                        "bic": {
+                          "type": "string"
+                        },
+                        "bank": {
+                          "type": "string"
+                        },
+                        "reference": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "holder",
+                        "iban"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "address"
+                  ]
+                },
+                "buyer": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "company": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "object",
+                      "properties": {
+                        "line1": {
+                          "type": "string"
+                        },
+                        "line2": {
+                          "type": "string"
+                        },
+                        "postcode": {
+                          "type": "string"
+                        },
+                        "city": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string"
+                        },
+                        "country": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "delivery_country": {
+                      "type": "string"
+                    },
+                    "vat_id": {
+                      "type": "string"
+                    },
+                    "vat_id_unconfirmed": {
+                      "type": "string"
+                    },
+                    "vat_id_missing": {
+                      "type": "boolean"
+                    },
+                    "business": {
+                      "type": "boolean"
+                    },
+                    "peppol_id": {
+                      "type": "string"
+                    },
+                    "buyer_reference": {
+                      "type": "string"
+                    },
+                    "tax_exempt_reason": {
+                      "type": "string"
+                    },
+                    "tax_exempt_reference": {
+                      "type": "string"
+                    },
+                    "customer_user_id": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "address",
+                    "business"
+                  ]
+                },
+                "lines": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "position": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "service": {
+                        "type": "boolean"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "sku": {
+                        "type": "string"
+                      },
+                      "order_line_id": {
+                        "type": "string"
+                      },
+                      "quantity": {
+                        "type": "integer"
+                      },
+                      "unit_net_minor": {
+                        "type": "integer"
+                      },
+                      "net_minor": {
+                        "type": "integer"
+                      },
+                      "tax_minor": {
+                        "type": "integer"
+                      },
+                      "gross_minor": {
+                        "type": "integer"
+                      },
+                      "rate_bps": {
+                        "type": "integer"
+                      },
+                      "tax_category": {
+                        "type": "string"
+                      },
+                      "tax_reason": {
+                        "type": "string"
+                      },
+                      "was_quantity": {
+                        "type": "integer"
+                      },
+                      "was_net_minor": {
+                        "type": "integer"
+                      },
+                      "now_quantity": {
+                        "type": "integer"
+                      },
+                      "now_net_minor": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "position",
+                      "kind",
+                      "service",
+                      "description",
+                      "quantity",
+                      "unit_net_minor",
+                      "net_minor",
+                      "tax_minor",
+                      "gross_minor",
+                      "rate_bps",
+                      "tax_category",
+                      "tax_reason"
+                    ]
+                  }
+                },
+                "tax_totals": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "tax_category": {
+                        "type": "string"
+                      },
+                      "tax_reason": {
+                        "type": "string"
+                      },
+                      "rate_bps": {
+                        "type": "integer"
+                      },
+                      "net_minor": {
+                        "type": "integer"
+                      },
+                      "tax_minor": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "tax_category",
+                      "tax_reason",
+                      "rate_bps",
+                      "net_minor",
+                      "tax_minor"
+                    ]
+                  }
+                },
+                "vat_national": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "rate": {
+                      "type": "string"
+                    },
+                    "rate_day": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "tax_minor": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "currency",
+                    "rate",
+                    "rate_day",
+                    "source",
+                    "tax_minor"
+                  ]
+                },
+                "amends": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "invoice_id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "issue_date": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "invoice_id",
+                    "number",
+                    "issue_date"
+                  ]
+                },
+                "basis_number": {
+                  "type": "string"
+                },
+                "corrected": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "net_minor": {
+                      "type": "integer"
+                    },
+                    "tax_minor": {
+                      "type": "integer"
+                    },
+                    "total_minor": {
+                      "type": "integer"
+                    },
+                    "lines": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "position": {
+                            "type": "integer"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "service": {
+                            "type": "boolean"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "sku": {
+                            "type": "string"
+                          },
+                          "order_line_id": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "integer"
+                          },
+                          "unit_net_minor": {
+                            "type": "integer"
+                          },
+                          "net_minor": {
+                            "type": "integer"
+                          },
+                          "tax_minor": {
+                            "type": "integer"
+                          },
+                          "gross_minor": {
+                            "type": "integer"
+                          },
+                          "rate_bps": {
+                            "type": "integer"
+                          },
+                          "tax_category": {
+                            "type": "string"
+                          },
+                          "tax_reason": {
+                            "type": "string"
+                          },
+                          "was_quantity": {
+                            "type": "integer"
+                          },
+                          "was_net_minor": {
+                            "type": "integer"
+                          },
+                          "now_quantity": {
+                            "type": "integer"
+                          },
+                          "now_net_minor": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "position",
+                          "kind",
+                          "service",
+                          "description",
+                          "quantity",
+                          "unit_net_minor",
+                          "net_minor",
+                          "tax_minor",
+                          "gross_minor",
+                          "rate_bps",
+                          "tax_category",
+                          "tax_reason"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "net_minor",
+                    "tax_minor",
+                    "total_minor",
+                    "lines"
+                  ]
+                },
+                "refund_id": {
+                  "type": "string"
+                },
+                "payment_method": {
+                  "type": "string"
+                },
+                "paid_at_issue": {
+                  "type": "boolean"
+                },
+                "prepaid_minor": {
+                  "type": "integer"
+                },
+                "asked_minor": {
+                  "type": "integer"
+                },
+                "payments": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "method": {
+                        "type": "string"
+                      },
+                      "amount_minor": {
+                        "type": "integer"
+                      },
+                      "currency": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "string"
+                      },
+                      "reference": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "method",
+                      "amount_minor",
+                      "currency",
+                      "at"
+                    ]
+                  }
+                },
+                "keep_until": {
+                  "type": "string"
+                },
+                "einvoice": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    },
+                    "network": {
+                      "type": "string"
+                    },
+                    "format": {
+                      "type": "string"
+                    },
+                    "message_id": {
+                      "type": "string"
+                    },
+                    "network_id": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "document_sha256": {
+                      "type": "string"
+                    },
+                    "written_by": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "at"
+                  ]
+                }
+              },
+              "required": [
+                "sequence",
+                "invoice_id",
+                "kind",
+                "number",
+                "issue_date",
+                "issued_at",
+                "supply_date",
+                "order_id",
+                "order_ref",
+                "currency",
+                "net_minor",
+                "tax_minor",
+                "total_minor",
+                "prices_include_tax",
+                "reverse_charged",
+                "seller",
+                "buyer",
+                "lines",
+                "tax_totals",
+                "paid_at_issue",
+                "prepaid_minor",
+                "asked_minor",
+                "payments",
+                "keep_until"
+              ]
+            }
+          },
+          "next": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoices"
+        ]
+      }
+    },
+    {
+      "name": "invoices.totals",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. What the documents issued from one day to another, both included, add up to, per kind and currency: how many, net, VAT and total. The proof that an export missed none.",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner reads invoices, credit notes and corrections through the shop's own abilities (list_invoices, order_invoice); this is how a plugin that sends or books them reads their figures",
+      "input": {
+        "type": "object",
+        "properties": {
+          "issued_from": {
+            "type": "string"
+          },
+          "issued_to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "issued_from",
+          "issued_to"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "totals": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "documents": {
+                  "type": "integer"
+                },
+                "net_minor": {
+                  "type": "integer"
+                },
+                "tax_minor": {
+                  "type": "integer"
+                },
+                "total_minor": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "currency",
+                "documents",
+                "net_minor",
+                "tax_minor",
+                "total_minor"
+              ]
+            }
+          }
+        },
+        "required": [
+          "totals"
+        ]
+      }
+    },
+    {
+      "name": "issued.read",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. The documents issued after a sequence, in the order they were committed, at most 50 a page; more says another page follows. The buyers' emails, which no document prints, are answered only when with_contact asks for them. How a subscriber of the document events catches up.",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner reads invoices, credit notes and corrections through the shop's own abilities (list_invoices, order_invoice); this is how a plugin that sends or books them reads their figures",
+      "input": {
+        "type": "object",
+        "properties": {
+          "after_sequence": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "with_contact": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "after_sequence"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "invoices": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "sequence": {
+                  "type": "integer"
+                },
+                "invoice_id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "issue_date": {
+                  "type": "string"
+                },
+                "issued_at": {
+                  "type": "string"
+                },
+                "supply_date": {
+                  "type": "string"
+                },
+                "due_date": {
+                  "type": "string"
+                },
+                "order_id": {
+                  "type": "string"
+                },
+                "order_ref": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "net_minor": {
+                  "type": "integer"
+                },
+                "tax_minor": {
+                  "type": "integer"
+                },
+                "total_minor": {
+                  "type": "integer"
+                },
+                "prices_include_tax": {
+                  "type": "boolean"
+                },
+                "reverse_charged": {
+                  "type": "boolean"
+                },
+                "taxed_in": {
+                  "type": "string"
+                },
+                "exemption_note": {
+                  "type": "string"
+                },
+                "seller": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "legal_form": {
+                      "type": "string"
+                    },
+                    "register_number": {
+                      "type": "string"
+                    },
+                    "register_court": {
+                      "type": "string"
+                    },
+                    "vat_id": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "object",
+                      "properties": {
+                        "line1": {
+                          "type": "string"
+                        },
+                        "line2": {
+                          "type": "string"
+                        },
+                        "postcode": {
+                          "type": "string"
+                        },
+                        "city": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string"
+                        },
+                        "country": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "pay_to": {
+                      "type": [
+                        "null",
+                        "object"
+                      ],
+                      "properties": {
+                        "holder": {
+                          "type": "string"
+                        },
+                        "iban": {
+                          "type": "string"
+                        },
+                        "bic": {
+                          "type": "string"
+                        },
+                        "bank": {
+                          "type": "string"
+                        },
+                        "reference": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "holder",
+                        "iban"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "address"
+                  ]
+                },
+                "buyer": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "company": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "object",
+                      "properties": {
+                        "line1": {
+                          "type": "string"
+                        },
+                        "line2": {
+                          "type": "string"
+                        },
+                        "postcode": {
+                          "type": "string"
+                        },
+                        "city": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string"
+                        },
+                        "country": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "delivery_country": {
+                      "type": "string"
+                    },
+                    "vat_id": {
+                      "type": "string"
+                    },
+                    "vat_id_unconfirmed": {
+                      "type": "string"
+                    },
+                    "vat_id_missing": {
+                      "type": "boolean"
+                    },
+                    "business": {
+                      "type": "boolean"
+                    },
+                    "peppol_id": {
+                      "type": "string"
+                    },
+                    "buyer_reference": {
+                      "type": "string"
+                    },
+                    "tax_exempt_reason": {
+                      "type": "string"
+                    },
+                    "tax_exempt_reference": {
+                      "type": "string"
+                    },
+                    "customer_user_id": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "address",
+                    "business"
+                  ]
+                },
+                "lines": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "position": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "service": {
+                        "type": "boolean"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "sku": {
+                        "type": "string"
+                      },
+                      "order_line_id": {
+                        "type": "string"
+                      },
+                      "quantity": {
+                        "type": "integer"
+                      },
+                      "unit_net_minor": {
+                        "type": "integer"
+                      },
+                      "net_minor": {
+                        "type": "integer"
+                      },
+                      "tax_minor": {
+                        "type": "integer"
+                      },
+                      "gross_minor": {
+                        "type": "integer"
+                      },
+                      "rate_bps": {
+                        "type": "integer"
+                      },
+                      "tax_category": {
+                        "type": "string"
+                      },
+                      "tax_reason": {
+                        "type": "string"
+                      },
+                      "was_quantity": {
+                        "type": "integer"
+                      },
+                      "was_net_minor": {
+                        "type": "integer"
+                      },
+                      "now_quantity": {
+                        "type": "integer"
+                      },
+                      "now_net_minor": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "position",
+                      "kind",
+                      "service",
+                      "description",
+                      "quantity",
+                      "unit_net_minor",
+                      "net_minor",
+                      "tax_minor",
+                      "gross_minor",
+                      "rate_bps",
+                      "tax_category",
+                      "tax_reason"
+                    ]
+                  }
+                },
+                "tax_totals": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "tax_category": {
+                        "type": "string"
+                      },
+                      "tax_reason": {
+                        "type": "string"
+                      },
+                      "rate_bps": {
+                        "type": "integer"
+                      },
+                      "net_minor": {
+                        "type": "integer"
+                      },
+                      "tax_minor": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "tax_category",
+                      "tax_reason",
+                      "rate_bps",
+                      "net_minor",
+                      "tax_minor"
+                    ]
+                  }
+                },
+                "vat_national": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "rate": {
+                      "type": "string"
+                    },
+                    "rate_day": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "tax_minor": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "currency",
+                    "rate",
+                    "rate_day",
+                    "source",
+                    "tax_minor"
+                  ]
+                },
+                "amends": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "invoice_id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "issue_date": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "invoice_id",
+                    "number",
+                    "issue_date"
+                  ]
+                },
+                "basis_number": {
+                  "type": "string"
+                },
+                "corrected": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "net_minor": {
+                      "type": "integer"
+                    },
+                    "tax_minor": {
+                      "type": "integer"
+                    },
+                    "total_minor": {
+                      "type": "integer"
+                    },
+                    "lines": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "position": {
+                            "type": "integer"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "service": {
+                            "type": "boolean"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "sku": {
+                            "type": "string"
+                          },
+                          "order_line_id": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "integer"
+                          },
+                          "unit_net_minor": {
+                            "type": "integer"
+                          },
+                          "net_minor": {
+                            "type": "integer"
+                          },
+                          "tax_minor": {
+                            "type": "integer"
+                          },
+                          "gross_minor": {
+                            "type": "integer"
+                          },
+                          "rate_bps": {
+                            "type": "integer"
+                          },
+                          "tax_category": {
+                            "type": "string"
+                          },
+                          "tax_reason": {
+                            "type": "string"
+                          },
+                          "was_quantity": {
+                            "type": "integer"
+                          },
+                          "was_net_minor": {
+                            "type": "integer"
+                          },
+                          "now_quantity": {
+                            "type": "integer"
+                          },
+                          "now_net_minor": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "position",
+                          "kind",
+                          "service",
+                          "description",
+                          "quantity",
+                          "unit_net_minor",
+                          "net_minor",
+                          "tax_minor",
+                          "gross_minor",
+                          "rate_bps",
+                          "tax_category",
+                          "tax_reason"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "net_minor",
+                    "tax_minor",
+                    "total_minor",
+                    "lines"
+                  ]
+                },
+                "refund_id": {
+                  "type": "string"
+                },
+                "payment_method": {
+                  "type": "string"
+                },
+                "paid_at_issue": {
+                  "type": "boolean"
+                },
+                "prepaid_minor": {
+                  "type": "integer"
+                },
+                "asked_minor": {
+                  "type": "integer"
+                },
+                "payments": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "method": {
+                        "type": "string"
+                      },
+                      "amount_minor": {
+                        "type": "integer"
+                      },
+                      "currency": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "string"
+                      },
+                      "reference": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "method",
+                      "amount_minor",
+                      "currency",
+                      "at"
+                    ]
+                  }
+                },
+                "keep_until": {
+                  "type": "string"
+                },
+                "einvoice": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    },
+                    "network": {
+                      "type": "string"
+                    },
+                    "format": {
+                      "type": "string"
+                    },
+                    "message_id": {
+                      "type": "string"
+                    },
+                    "network_id": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "document_sha256": {
+                      "type": "string"
+                    },
+                    "written_by": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "at"
+                  ]
+                }
+              },
+              "required": [
+                "sequence",
+                "invoice_id",
+                "kind",
+                "number",
+                "issue_date",
+                "issued_at",
+                "supply_date",
+                "order_id",
+                "order_ref",
+                "currency",
+                "net_minor",
+                "tax_minor",
+                "total_minor",
+                "prices_include_tax",
+                "reverse_charged",
+                "seller",
+                "buyer",
+                "lines",
+                "tax_totals",
+                "paid_at_issue",
+                "prepaid_minor",
+                "asked_minor",
+                "payments",
+                "keep_until"
+              ]
+            }
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "invoices",
+          "more"
+        ]
+      }
+    },
+    {
+      "name": "einvoice_status.set",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Record the next state of a document's electronic copy: pending before it is sent, then sent, delivered, accepted, rejected, failed, exported or cancelled. A state that may not follow the latest one is refused not_next, and a document another plugin holds other_plugin; a pending refused means it must not be sent.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "what an access point answered about a legal document is the sending plugin's to report, never a model's to say; the owner reads it with list_invoices and order_invoice",
+      "input": {
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "network_id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "document_sha256": {
+            "type": "string"
+          },
+          "written_by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoice_id",
+          "state",
+          "at"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          },
+          "latest": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "state": {
+                "type": "string"
+              },
+              "network": {
+                "type": "string"
+              },
+              "format": {
+                "type": "string"
+              },
+              "message_id": {
+                "type": "string"
+              },
+              "network_id": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "document_sha256": {
+                "type": "string"
+              },
+              "written_by": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "at"
+            ]
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "invoice.einvoice_status",
+        "final": "where a legal document's electronic copy stood is evidence; nothing takes it back — the next state is written after it",
+        "emits": "ecommerce.invoice.einvoice_status"
+      }
+    }
+  ],
+  "status": "experimental"
+}

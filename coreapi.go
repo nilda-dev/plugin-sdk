@@ -165,7 +165,8 @@ type HeadMeta struct {
 }
 
 // PageBySlug reads the PUBLISHED item at slug — GET /pages/{slug}?type=, no capability. contentType ("page") narrows
-// the lookup, "" is any type. A slug nothing published answers is a 404: a draft is not found here.
+// the lookup, "" is any type. A slug nothing published answers is a 404: a draft is not found here, and neither is a page
+// in another language than the site's default (read that one with Get and ?locale=).
 func (a *API) PageBySlug(ctx context.Context, slug, contentType string) (PublishedPage, error) {
 	query := url.Values{}
 	if contentType != "" {

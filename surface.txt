@@ -1,3 +1,5 @@
+const AccessBuy
+const AccessHidden
 const AccountDisconnectHook
 const AccountFinishHook
 const AccountNavAttr
@@ -114,6 +116,7 @@ const CapMediaRead
 const CapMediaWrite
 const CapMenusRead
 const CapMenusWrite
+const CapPageAccess
 const CapPaymentGateway
 const CapPaymentSession
 const CapPersonalData
@@ -220,7 +223,11 @@ const ContractShopAttributes
 const ContractShopCatalog
 const ContractShopDeliverables
 const ContractShopEvents
+const ContractShopFulfilment
+const ContractShopGroups
 const ContractShopImport
+const ContractShopInvoices
+const ContractShopLedger
 const ContractShopMarketing
 const ContractShopOptions
 const ContractShopOrders
@@ -231,12 +238,14 @@ const ContractStable
 const CredentialStripeConfirmationToken
 const CredentialStripeSPT
 const DatastoreMaxConns
+const DefaultFulfilmentHandovers
 const DefaultHTTPWriteTimeout
 const DefaultMarketingContacts
 const DefaultMaxRequestBody
 const DefaultMediaIdleTimeout
 const DefaultServicePoints
 const DefaultShopEventsRead
+const DefaultShopInvoicesPage
 const DefaultSuppressionsRead
 const DeliverableKey
 const DeliverableLink
@@ -253,6 +262,18 @@ const DisputeLost
 const DisputeNeedsResponse
 const DisputeUnderReview
 const DisputeWon
+const EInvoiceAccepted
+const EInvoiceCancelled
+const EInvoiceDelivered
+const EInvoiceExported
+const EInvoiceFailed
+const EInvoiceNoDocument
+const EInvoiceNotNext
+const EInvoiceOtherPlugin
+const EInvoicePending
+const EInvoiceRejected
+const EInvoiceSent
+const EInvoiceStatusRecord
 const EffectBulk
 const EffectCatalogue
 const EffectCredential
@@ -297,10 +318,28 @@ const EventContentRestored
 const EventContentTrashed
 const EventContentUnpublished
 const EventContentUpdated
+const EventCreditNoteIssued
+const EventCustomerGroupRemoved
+const EventCustomerGroupSet
+const EventEInvoiceStatus
 const EventEmailSuppressed
 const EventFormSubmitted
 const EventFormSubscribe
+const EventFulfilmentItemAssigned
+const EventFulfilmentItemUnassigned
+const EventFulfilmentParcelAdded
+const EventFulfilmentParcelVoided
+const EventFulfilmentProductPut
+const EventFulfilmentProductRemoved
+const EventFulfilmentReported
+const EventFulfilmentRequested
+const EventGroupMemberEnded
+const EventGroupMemberSet
+const EventInvoiceCorrected
+const EventInvoiceIssued
 const EventMarketingConsentChanged
+const EventProductAccessRemoved
+const EventProductAccessSet
 const EventProductOptionsSet
 const EventProductOptionsUndone
 const EventRenewalFailed
@@ -373,9 +412,65 @@ const FormReference
 const FormRepeater
 const FormStat
 const FormTags
+const FulfilmentAccepted
+const FulfilmentAttention
+const FulfilmentCancelled
+const FulfilmentChanged
+const FulfilmentClosed
+const FulfilmentCodeAddress
+const FulfilmentCodeDestination
+const FulfilmentCodeOther
+const FulfilmentCodePayment
+const FulfilmentCodeUnauthorized
+const FulfilmentCodeUnavailable
+const FulfilmentDelivered
 const FulfilmentDigital
+const FulfilmentHandoverGet
+const FulfilmentHandoverReport
+const FulfilmentHandoversList
+const FulfilmentItemAssign
+const FulfilmentItemRecord
+const FulfilmentItemUnassign
 const FulfilmentNone
+const FulfilmentNotCancelled
+const FulfilmentOnSale
+const FulfilmentParcelAdd
+const FulfilmentParcelRecord
+const FulfilmentParcelVoid
 const FulfilmentPhysical
+const FulfilmentProductPut
+const FulfilmentProductRecord
+const FulfilmentProductRemove
+const FulfilmentRefused
+const FulfilmentReportRecord
+const FulfilmentTaken
+const FulfilmentTooMany
+const FulfilmentUndoneAlready
+const FulfilmentUnknownHandover
+const FulfilmentUnknownItem
+const FulfilmentUnknownWrite
+const FulfilmentWaiting
+const FulfilmentWantsCancel
+const FulfilmentWantsNothing
+const FulfilmentWantsSubmit
+const GroupMemberRecord
+const GroupNameTaken
+const GroupNoCustomer
+const GroupProductLocked
+const GroupRecord
+const GroupStale
+const GroupUndoneAlready
+const GroupUnknown
+const GroupUnknownSKU
+const GroupUnknownWrite
+const GroupWrongCurrency
+const GroupsAccessRemove
+const GroupsAccessSet
+const GroupsGroupRemove
+const GroupsGroupSet
+const GroupsMemberEnd
+const GroupsMemberSet
+const GroupsRead
 const HookAuthComplete
 const HookAuthDescribe
 const HookAuthStart
@@ -388,6 +483,7 @@ const HookCommerceProductForContent
 const HookCommerceProducts
 const HookFieldChoices
 const HookFieldValidate
+const HookPageAccess
 const HookPaymentCapture
 const HookPaymentConfirm
 const HookPaymentDescribe
@@ -422,6 +518,16 @@ const IntervalDay
 const IntervalMonth
 const IntervalWeek
 const IntervalYear
+const InvoiceKindCorrection
+const InvoiceKindCreditNote
+const InvoiceKindInvoice
+const InvoiceLineFee
+const InvoiceLineGiftCard
+const InvoiceLineGoods
+const InvoiceLineShipping
+const InvoiceLineTip
+const InvoicePaymentIn
+const InvoicePaymentRefund
 const LabelPending
 const LabelPurchased
 const LabelRejected
@@ -430,6 +536,17 @@ const LayoutSection
 const LayoutWidget
 const LayoutWrittenToPage
 const LayoutWrittenToWorkingVersion
+const LedgerDisputeReturned
+const LedgerDisputeWithdrawn
+const LedgerIn
+const LedgerOut
+const LedgerPayment
+const LedgerPaymentReturned
+const LedgerRefund
+const LedgerRefundReturned
+const LedgerVoucherAdjusted
+const LedgerVoucherExpired
+const LedgerVoucherIssued
 const LicenceActive
 const LicenceGrace
 const LicenceLapsed
@@ -458,6 +575,7 @@ const MarketingPending
 const MarketingSubscribed
 const MarketingUnknownContact
 const MarketingUnsubscribed
+const MaxAccessGroup
 const MaxAccountSectionLabel
 const MaxAccountSectionOrder
 const MaxAccountSectionPath
@@ -508,7 +626,17 @@ const MaxCommerceSearchHits
 const MaxCommerceSearchSuggestions
 const MaxCommerceSearchText
 const MaxDisputesPerSession
+const MaxEInvoiceReason
 const MaxExtraFormFields
+const MaxFulfilmentAxes
+const MaxFulfilmentHandovers
+const MaxFulfilmentImages
+const MaxFulfilmentLines
+const MaxFulfilmentQuantity
+const MaxFulfilmentVariants
+const MaxGroupMemberAhead
+const MaxGroupName
+const MaxGroupPrices
 const MaxImportBatch
 const MaxImportCallID
 const MaxImportInputBytes
@@ -629,6 +757,9 @@ const MaxOptionProblem
 const MaxOptionSKUs
 const MaxOptionText
 const MaxPageBulkActions
+const MaxPageNoticeLabel
+const MaxPageNoticeText
+const MaxPageNoticeTitle
 const MaxPaymentAgreement
 const MaxPaymentCycle
 const MaxPaymentLineName
@@ -656,6 +787,9 @@ const MaxShopImportRecords
 const MaxShopImportRefs
 const MaxShopImportText
 const MaxShopImportUnmapped
+const MaxShopInvoicesPage
+const MaxShopLedgerPage
+const MaxShopLedgerText
 const MaxSubscriptionCycles
 const MaxSubscriptionLines
 const MaxSubscriptionSKUs
@@ -789,6 +923,7 @@ const PrivacyBasisLegalObligation
 const PrivacyHookBudget
 const PrivacyLinkMerged
 const PrivacyLinkTypedByAccount
+const ProductAccessRecord
 const ProductOptionsRecord
 const ProtocolVersion
 const RatesInvalid
@@ -935,6 +1070,14 @@ const ShopImportUpdated
 const ShopImportVariant
 const ShopImportWix
 const ShopImportWooCommerce
+const ShopInvoiceGet
+const ShopInvoiceStatusSet
+const ShopInvoicesIssued
+const ShopInvoicesList
+const ShopInvoicesTotals
+const ShopLedgerList
+const ShopLedgerRead
+const ShopLedgerTotals
 const ShopTipOfferedBy
 const SiteFieldChoice
 const SiteFieldFile
@@ -1018,6 +1161,23 @@ const SuppressionComplaint
 const SuppressionHardBounce
 const SuppressionLiftLimitCode
 const SuppressionUnsubscribe
+const TaxCategoryExempt
+const TaxCategoryExport
+const TaxCategoryIntraCommunity
+const TaxCategoryOutsideScope
+const TaxCategoryReverseCharge
+const TaxCategoryStandard
+const TaxCategoryZero
+const TaxReasonBuyerExempt
+const TaxReasonCharged
+const TaxReasonChargedDestination
+const TaxReasonExport
+const TaxReasonIntraCommunity
+const TaxReasonMultiPurposeCard
+const TaxReasonReverseCharge
+const TaxReasonSellerExempt
+const TaxReasonServiceOutsideEU
+const TaxReasonZeroRate
 const TaxRowImportRegime
 const TaxRowNotice
 const TaxRowRate
@@ -1519,6 +1679,9 @@ field CommerceImage.Alt string json:alt
 field CommerceImage.MediaID string json:media_id
 field CommerceImage.Selection map[string]string json:selection
 field CommerceImage.URL string json:url
+field CommerceMembersOnly.JoinLabel string json:join_label
+field CommerceMembersOnly.JoinPath string json:join_path
+field CommerceMembersOnly.Text string json:text
 field CommercePlan.Cancel string json:cancel
 field CommercePlan.ID string json:id
 field CommercePlan.Interval string json:interval
@@ -1541,6 +1704,7 @@ field CommerceProduct.ID string json:id
 field CommerceProduct.Image string json:image
 field CommerceProduct.Images []CommerceImage json:images
 field CommerceProduct.InStock bool json:in_stock
+field CommerceProduct.MembersOnly *CommerceMembersOnly json:members_only
 field CommerceProduct.OldPrice string json:old_price
 field CommerceProduct.Plans []CommercePlan json:plans
 field CommerceProduct.PreOrder *CommercePreOrder json:pre_order
@@ -1669,6 +1833,18 @@ field DocumentsRequest.ProviderRef string json:provider_ref
 field DocumentsResult.Documents []DocumentRef json:documents
 field DocumentsResult.FailureCode string json:failure_code
 field DocumentsResult.FailureMessage string json:failure_message
+field EInvoiceStatus.At time.Time json:at
+field EInvoiceStatus.DocumentSHA256 string json:document_sha256
+field EInvoiceStatus.Format string json:format
+field EInvoiceStatus.MessageID string json:message_id
+field EInvoiceStatus.Network string json:network
+field EInvoiceStatus.NetworkID string json:network_id
+field EInvoiceStatus.Reason string json:reason
+field EInvoiceStatus.State string json:state
+field EInvoiceStatus.WrittenBy string json:written_by
+field EInvoiceStatusAnswer.Latest *EInvoiceStatus json:latest
+field EInvoiceStatusAnswer.Refused string json:refused
+field EInvoiceStatusRequest.InvoiceID string json:invoice_id
 field EUVATRate.Category string json:category
 field EUVATRate.CategoryLabel string json:category_label
 field EUVATRate.Country string json:country
@@ -1816,7 +1992,102 @@ field FormSection.Label string json:label
 field FormSection.Side bool json:side
 field FormUndo.Create AbilityUndo json:create
 field FormUndo.Resave bool json:resave
+field FulfilmentAssignRequest.ItemRef string json:item_ref
+field FulfilmentAssignRequest.SKU string json:sku
+field FulfilmentAssignRequest.Service string json:service
+field FulfilmentGetAnswer.Found bool json:found
+field FulfilmentGetAnswer.Handover *FulfilmentHandover json:handover
+field FulfilmentGetRequest.ID string json:id
+field FulfilmentHandover.Currency string json:currency
+field FulfilmentHandover.ID string json:id
+field FulfilmentHandover.Key string json:key
+field FulfilmentHandover.Lines []FulfilmentLine json:lines
+field FulfilmentHandover.OrderID string json:order_id
+field FulfilmentHandover.OrderRef string json:order_ref
+field FulfilmentHandover.Service string json:service
+field FulfilmentHandover.To *ShipAddress json:to
+field FulfilmentHandover.Wants string json:wants
+field FulfilmentLine.ItemRef string json:item_ref
+field FulfilmentLine.LineID string json:line_id
+field FulfilmentLine.Quantity int64 json:quantity
+field FulfilmentLine.SKU string json:sku
+field FulfilmentLine.Title string json:title
+field FulfilmentLine.UnitValueMinor int64 json:unit_value_minor
+field FulfilmentList.Cursor string json:cursor
+field FulfilmentList.Handovers []FulfilmentTask json:handovers
+field FulfilmentListRequest.Cursor string json:cursor
+field FulfilmentListRequest.Limit int json:limit
+field FulfilmentMoney.AmountMinor int64 json:amount_minor
+field FulfilmentMoney.Currency string json:currency
+field FulfilmentParcel.Carrier string json:carrier
+field FulfilmentParcel.ID string json:id
+field FulfilmentParcel.Lines []FulfilmentParcelLine json:lines
+field FulfilmentParcel.ParcelRef string json:parcel_ref
+field FulfilmentParcel.Reshipment bool json:reshipment
+field FulfilmentParcel.ShippedAt *time.Time json:shipped_at
+field FulfilmentParcel.TrackingNumber string json:tracking_number
+field FulfilmentParcel.TrackingURL string json:tracking_url
+field FulfilmentParcelLine.LineID string json:line_id
+field FulfilmentParcelLine.Quantity int64 json:quantity
+field FulfilmentProduct.Axes []string json:axes
+field FulfilmentProduct.Description string json:description
+field FulfilmentProduct.Images []string json:images
+field FulfilmentProduct.Ref string json:ref
+field FulfilmentProduct.Service string json:service
+field FulfilmentProduct.Title string json:title
+field FulfilmentProduct.Variants []FulfilmentVariant json:variants
+field FulfilmentProductAnswer.Items []FulfilmentProductItem json:items
+field FulfilmentProductAnswer.Refused string json:refused
+field FulfilmentProductAnswer.SKU string json:sku
+field FulfilmentProductItem.CostKept bool json:cost_kept
+field FulfilmentProductItem.ItemRef string json:item_ref
+field FulfilmentProductItem.SKU string json:sku
+field FulfilmentReportRequest.At time.Time json:at
+field FulfilmentReportRequest.Code string json:code
+field FulfilmentReportRequest.Cost *FulfilmentMoney json:cost
+field FulfilmentReportRequest.ID string json:id
+field FulfilmentReportRequest.ProviderRef string json:provider_ref
+field FulfilmentReportRequest.Reason string json:reason
+field FulfilmentReportRequest.State string json:state
+field FulfilmentRequested.HandoverID string json:handover_id
+field FulfilmentRequested.OrderID string json:order_id
+field FulfilmentRequested.Plugin string json:plugin
+field FulfilmentRequested.Wants string json:wants
+field FulfilmentTask.ID string json:id
+field FulfilmentTask.Wants string json:wants
+field FulfilmentVariant.Available bool json:available
+field FulfilmentVariant.Cost *FulfilmentMoney json:cost
+field FulfilmentVariant.Grams int64 json:grams
+field FulfilmentVariant.Image string json:image
+field FulfilmentVariant.ItemRef string json:item_ref
+field FulfilmentVariant.SKU string json:sku
+field FulfilmentVariant.Values []string json:values
+field FulfilmentWriteAnswer.Refused string json:refused
 field GRPCPlugin.Impl contract.PluginServiceServer
+field GroupHeld.GroupID string json:group_id
+field GroupHeld.Members int64 json:members
+field GroupHeld.Name string json:name
+field GroupHeld.PercentOff int json:percent_off
+field GroupHeld.Prices []GroupPrice json:prices
+field GroupMemberEndRequest.RecordID string json:record_id
+field GroupMemberEndRequest.Revision int64 json:revision
+field GroupMemberRequest.CustomerUserID string json:customer_user_id
+field GroupMemberRequest.GroupID string json:group_id
+field GroupMemberRequest.Revision int64 json:revision
+field GroupMemberRequest.ValidUntil time.Time json:valid_until
+field GroupPrice.Currency string json:currency
+field GroupPrice.PriceMinor int64 json:price_minor
+field GroupPrice.SKU string json:sku
+field GroupRequest.GroupID string json:group_id
+field GroupRequest.Name string json:name
+field GroupRequest.PercentOff int json:percent_off
+field GroupRequest.Prices []GroupPrice json:prices
+field GroupWriteAnswer.Item string json:item
+field GroupWriteAnswer.Refused string json:refused
+field GroupsReadAnswer.Access []ProductAccessHeld json:access
+field GroupsReadAnswer.Currency string json:currency
+field GroupsReadAnswer.Groups []GroupHeld json:groups
+field GroupsReadAnswer.Opened []string json:opened
 field HTMLBodyLeft.Parts []string
 field HTMLBodyLeft.Pictures int
 field HTMLImage.Alt string
@@ -2165,6 +2436,19 @@ field OrderLineOption.Label string json:label
 field OrderLineOption.Plugin string json:plugin
 field OrderLineOption.PriceMinor int64 json:price_minor
 field OrderLineOption.Text string json:text
+field OrderLineSubscription.AgreementID string json:agreement_id
+field OrderLineSubscription.Cycle int64 json:cycle
+field OrderLineSubscription.PeriodEnd time.Time json:period_end
+field PageAccessAnswer.Allowed bool json:allowed
+field PageAccessAnswer.Gated bool json:gated
+field PageAccessAnswer.Notice *PageAccessNotice json:notice
+field PageAccessNotice.ButtonLabel string json:button_label
+field PageAccessNotice.ButtonPath string json:button_path
+field PageAccessNotice.Text string json:text
+field PageAccessNotice.Title string json:title
+field PageAccessRequest.ContentID string json:content_id
+field PageAccessRequest.Locale string json:locale
+field PageAccessRequest.UserID string json:user_id
 field PageForm.AlwaysAsk bool json:always_ask
 field PageForm.Ask string json:ask
 field PageForm.Confirm string json:confirm
@@ -2538,6 +2822,15 @@ field PrivacyRecord.Phone string json:phone
 field PrivacyRequest.Emails []string json:emails
 field PrivacyRequest.Phones []string json:phones
 field PrivacyRequest.RequestID string json:request_id
+field ProductAccessHeld.GroupIDs []string json:group_ids
+field ProductAccessHeld.Mode string json:mode
+field ProductAccessHeld.PageIDs []string json:page_ids
+field ProductAccessHeld.RecordID string json:record_id
+field ProductAccessHeld.SKU string json:sku
+field ProductAccessRequest.GroupIDs []string json:group_ids
+field ProductAccessRequest.JoinPath string json:join_path
+field ProductAccessRequest.Mode string json:mode
+field ProductAccessRequest.SKU string json:sku
 field ProductOptionGroup.Plugin string json:plugin
 field ProvidedAccountSection.Provider string
 field PublishResult.BecameFrontPage bool json:became_front_page
@@ -3047,6 +3340,207 @@ field ShopImportVariantData.GTIN string json:gtin
 field ShopImportVariantData.ImageMediaID string json:image_media_id
 field ShopImportVariantData.Position int json:position
 field ShopImportVariantData.SKU string json:sku
+field ShopInvoice.Amends *ShopInvoiceAmends json:amends
+field ShopInvoice.AskedMinor int64 json:asked_minor
+field ShopInvoice.BasisNumber string json:basis_number
+field ShopInvoice.Buyer ShopInvoiceBuyer json:buyer
+field ShopInvoice.Corrected *ShopInvoiceCorrected json:corrected
+field ShopInvoice.Currency string json:currency
+field ShopInvoice.DueDate string json:due_date
+field ShopInvoice.EInvoice *EInvoiceStatus json:einvoice
+field ShopInvoice.ExemptionNote string json:exemption_note
+field ShopInvoice.InvoiceID string json:invoice_id
+field ShopInvoice.IssueDate string json:issue_date
+field ShopInvoice.IssuedAt time.Time json:issued_at
+field ShopInvoice.KeepUntil string json:keep_until
+field ShopInvoice.Kind string json:kind
+field ShopInvoice.Lines []ShopInvoiceLine json:lines
+field ShopInvoice.NetMinor int64 json:net_minor
+field ShopInvoice.Number string json:number
+field ShopInvoice.OrderID string json:order_id
+field ShopInvoice.OrderRef string json:order_ref
+field ShopInvoice.PaidAtIssue bool json:paid_at_issue
+field ShopInvoice.PaymentMethod string json:payment_method
+field ShopInvoice.Payments []ShopInvoicePayment json:payments
+field ShopInvoice.PrepaidMinor int64 json:prepaid_minor
+field ShopInvoice.PricesIncludeTax bool json:prices_include_tax
+field ShopInvoice.RefundID string json:refund_id
+field ShopInvoice.ReverseCharged bool json:reverse_charged
+field ShopInvoice.Seller ShopInvoiceSeller json:seller
+field ShopInvoice.Sequence int64 json:sequence
+field ShopInvoice.SupplyDate string json:supply_date
+field ShopInvoice.TaxMinor int64 json:tax_minor
+field ShopInvoice.TaxTotals []ShopInvoiceTax json:tax_totals
+field ShopInvoice.TaxedIn string json:taxed_in
+field ShopInvoice.TotalMinor int64 json:total_minor
+field ShopInvoice.VATNational *ShopInvoiceNationalVAT json:vat_national
+field ShopInvoiceAddress.City string json:city
+field ShopInvoiceAddress.Country string json:country
+field ShopInvoiceAddress.Line1 string json:line1
+field ShopInvoiceAddress.Line2 string json:line2
+field ShopInvoiceAddress.Postcode string json:postcode
+field ShopInvoiceAddress.State string json:state
+field ShopInvoiceAmends.InvoiceID string json:invoice_id
+field ShopInvoiceAmends.IssueDate string json:issue_date
+field ShopInvoiceAmends.Number string json:number
+field ShopInvoiceAnswer.Found bool json:found
+field ShopInvoiceAnswer.Invoice *ShopInvoice json:invoice
+field ShopInvoiceBuyer.Address ShopInvoiceAddress json:address
+field ShopInvoiceBuyer.Business bool json:business
+field ShopInvoiceBuyer.BuyerReference string json:buyer_reference
+field ShopInvoiceBuyer.Company string json:company
+field ShopInvoiceBuyer.CustomerUserID string json:customer_user_id
+field ShopInvoiceBuyer.DeliveryCountry string json:delivery_country
+field ShopInvoiceBuyer.Email string json:email
+field ShopInvoiceBuyer.Name string json:name
+field ShopInvoiceBuyer.PeppolID string json:peppol_id
+field ShopInvoiceBuyer.TaxExemptReason string json:tax_exempt_reason
+field ShopInvoiceBuyer.TaxExemptReference string json:tax_exempt_reference
+field ShopInvoiceBuyer.VATID string json:vat_id
+field ShopInvoiceBuyer.VATIDMissing bool json:vat_id_missing
+field ShopInvoiceBuyer.VATIDUnconfirmed string json:vat_id_unconfirmed
+field ShopInvoiceCorrected.Lines []ShopInvoiceLine json:lines
+field ShopInvoiceCorrected.NetMinor int64 json:net_minor
+field ShopInvoiceCorrected.TaxMinor int64 json:tax_minor
+field ShopInvoiceCorrected.TotalMinor int64 json:total_minor
+field ShopInvoiceEvent.AmendsInvoiceID string json:amends_invoice_id
+field ShopInvoiceEvent.BuyerBusiness bool json:buyer_business
+field ShopInvoiceEvent.BuyerCountry string json:buyer_country
+field ShopInvoiceEvent.Currency string json:currency
+field ShopInvoiceEvent.EventID string json:event_id
+field ShopInvoiceEvent.InvoiceID string json:invoice_id
+field ShopInvoiceEvent.IssueDate string json:issue_date
+field ShopInvoiceEvent.IssuedAt time.Time json:issued_at
+field ShopInvoiceEvent.Kind string json:kind
+field ShopInvoiceEvent.NetMinor int64 json:net_minor
+field ShopInvoiceEvent.Number string json:number
+field ShopInvoiceEvent.OrderID string json:order_id
+field ShopInvoiceEvent.OrderRef string json:order_ref
+field ShopInvoiceEvent.ReverseCharged bool json:reverse_charged
+field ShopInvoiceEvent.SellerCountry string json:seller_country
+field ShopInvoiceEvent.Sequence int64 json:sequence
+field ShopInvoiceEvent.TaxMinor int64 json:tax_minor
+field ShopInvoiceEvent.TotalMinor int64 json:total_minor
+field ShopInvoiceEvent.Type string json:type
+field ShopInvoiceLine.Description string json:description
+field ShopInvoiceLine.GrossMinor int64 json:gross_minor
+field ShopInvoiceLine.Kind string json:kind
+field ShopInvoiceLine.NetMinor int64 json:net_minor
+field ShopInvoiceLine.NowNetMinor int64 json:now_net_minor
+field ShopInvoiceLine.NowQuantity int64 json:now_quantity
+field ShopInvoiceLine.OrderLineID string json:order_line_id
+field ShopInvoiceLine.Position int json:position
+field ShopInvoiceLine.Quantity int64 json:quantity
+field ShopInvoiceLine.RateBps int json:rate_bps
+field ShopInvoiceLine.SKU string json:sku
+field ShopInvoiceLine.Service bool json:service
+field ShopInvoiceLine.TaxCategory string json:tax_category
+field ShopInvoiceLine.TaxMinor int64 json:tax_minor
+field ShopInvoiceLine.TaxReason string json:tax_reason
+field ShopInvoiceLine.UnitNetMinor int64 json:unit_net_minor
+field ShopInvoiceLine.WasNetMinor int64 json:was_net_minor
+field ShopInvoiceLine.WasQuantity int64 json:was_quantity
+field ShopInvoiceNationalVAT.Currency string json:currency
+field ShopInvoiceNationalVAT.Rate string json:rate
+field ShopInvoiceNationalVAT.RateDay string json:rate_day
+field ShopInvoiceNationalVAT.Source string json:source
+field ShopInvoiceNationalVAT.TaxMinor int64 json:tax_minor
+field ShopInvoicePayTo.BIC string json:bic
+field ShopInvoicePayTo.Bank string json:bank
+field ShopInvoicePayTo.Holder string json:holder
+field ShopInvoicePayTo.IBAN string json:iban
+field ShopInvoicePayTo.Reference string json:reference
+field ShopInvoicePayment.AmountMinor int64 json:amount_minor
+field ShopInvoicePayment.At time.Time json:at
+field ShopInvoicePayment.Currency string json:currency
+field ShopInvoicePayment.ID string json:id
+field ShopInvoicePayment.Kind string json:kind
+field ShopInvoicePayment.Method string json:method
+field ShopInvoicePayment.Reference string json:reference
+field ShopInvoiceRequest.InvoiceID string json:invoice_id
+field ShopInvoiceRequest.Number string json:number
+field ShopInvoiceRequest.WithContact bool json:with_contact
+field ShopInvoiceSeller.Address ShopInvoiceAddress json:address
+field ShopInvoiceSeller.Email string json:email
+field ShopInvoiceSeller.LegalForm string json:legal_form
+field ShopInvoiceSeller.Name string json:name
+field ShopInvoiceSeller.PayTo *ShopInvoicePayTo json:pay_to
+field ShopInvoiceSeller.Phone string json:phone
+field ShopInvoiceSeller.RegisterCourt string json:register_court
+field ShopInvoiceSeller.RegisterNo string json:register_number
+field ShopInvoiceSeller.VATID string json:vat_id
+field ShopInvoiceTax.NetMinor int64 json:net_minor
+field ShopInvoiceTax.RateBps int json:rate_bps
+field ShopInvoiceTax.TaxCategory string json:tax_category
+field ShopInvoiceTax.TaxMinor int64 json:tax_minor
+field ShopInvoiceTax.TaxReason string json:tax_reason
+field ShopInvoicesAnswer.Invoices []ShopInvoice json:invoices
+field ShopInvoicesAnswer.Next string json:next
+field ShopInvoicesRequest.After string json:after
+field ShopInvoicesRequest.IssuedFrom string json:issued_from
+field ShopInvoicesRequest.IssuedTo string json:issued_to
+field ShopInvoicesRequest.Kinds []string json:kinds
+field ShopInvoicesRequest.Limit int json:limit
+field ShopInvoicesRequest.OnlyBusiness bool json:only_business
+field ShopInvoicesTotal.Currency string json:currency
+field ShopInvoicesTotal.Documents int64 json:documents
+field ShopInvoicesTotal.Kind string json:kind
+field ShopInvoicesTotal.NetMinor int64 json:net_minor
+field ShopInvoicesTotal.TaxMinor int64 json:tax_minor
+field ShopInvoicesTotal.TotalMinor int64 json:total_minor
+field ShopInvoicesTotalsAnswer.Totals []ShopInvoicesTotal json:totals
+field ShopInvoicesTotalsRequest.IssuedFrom string json:issued_from
+field ShopInvoicesTotalsRequest.IssuedTo string json:issued_to
+field ShopIssuedAnswer.Invoices []ShopInvoice json:invoices
+field ShopIssuedAnswer.More bool json:more
+field ShopIssuedRequest.AfterSequence int64 json:after_sequence
+field ShopIssuedRequest.Limit int json:limit
+field ShopIssuedRequest.WithContact bool json:with_contact
+field ShopLedgerFact.AmountMinor int64 json:amount_minor
+field ShopLedgerFact.CarriedBy string json:carried_by
+field ShopLedgerFact.CorrectionNumber string json:correction_number
+field ShopLedgerFact.CreditNoteNumber string json:credit_note_number
+field ShopLedgerFact.Currency string json:currency
+field ShopLedgerFact.Day string json:day
+field ShopLedgerFact.Direction string json:direction
+field ShopLedgerFact.Estimated bool json:moved_at_estimated
+field ShopLedgerFact.FactID string json:fact_id
+field ShopLedgerFact.FeeCurrency string json:fee_currency
+field ShopLedgerFact.FeeMinor *int64 json:fee_minor
+field ShopLedgerFact.Gateway string json:gateway
+field ShopLedgerFact.GatewayReference string json:gateway_reference
+field ShopLedgerFact.Instrument string json:instrument
+field ShopLedgerFact.InvoiceNumber string json:invoice_number
+field ShopLedgerFact.Kind string json:kind
+field ShopLedgerFact.MovedAt time.Time json:moved_at
+field ShopLedgerFact.NoCreditNote string json:no_credit_note
+field ShopLedgerFact.OrderID string json:order_id
+field ShopLedgerFact.OrderRef string json:order_ref
+field ShopLedgerFact.ParentID string json:parent_id
+field ShopLedgerFact.PayoutAt *time.Time json:payout_at
+field ShopLedgerFact.PayoutID string json:payout_id
+field ShopLedgerFact.RefundID string json:refund_id
+field ShopLedgerFact.Sequence int64 json:sequence
+field ShopLedgerFact.VoucherID string json:voucher_id
+field ShopLedgerFacts.Complete bool json:complete
+field ShopLedgerFacts.Facts []ShopLedgerFact json:facts
+field ShopLedgerFacts.More bool json:more
+field ShopLedgerListRequest.AfterSequence int64 json:after_sequence
+field ShopLedgerListRequest.From string json:from
+field ShopLedgerListRequest.Limit int json:limit
+field ShopLedgerListRequest.To string json:to
+field ShopLedgerReadRequest.AfterSequence int64 json:after_sequence
+field ShopLedgerReadRequest.Limit int json:limit
+field ShopLedgerTotal.Count int json:count
+field ShopLedgerTotal.Currency string json:currency
+field ShopLedgerTotal.Gateway string json:gateway
+field ShopLedgerTotal.InMinor int64 json:in_minor
+field ShopLedgerTotal.Kind string json:kind
+field ShopLedgerTotal.OutMinor int64 json:out_minor
+field ShopLedgerTotalsAnswer.Complete bool json:complete
+field ShopLedgerTotalsAnswer.Totals []ShopLedgerTotal json:totals
+field ShopLedgerTotalsRequest.From string json:from
+field ShopLedgerTotalsRequest.To string json:to
 field ShopOrder.Currency string json:currency
 field ShopOrder.CustomerUserID string json:customer_user_id
 field ShopOrder.Email string json:email
@@ -3084,6 +3578,7 @@ field ShopOrderLine.Quantity int64 json:quantity
 field ShopOrderLine.QuantityRefunded int64 json:quantity_refunded
 field ShopOrderLine.QuoteID string json:quote_id
 field ShopOrderLine.SKU string json:sku
+field ShopOrderLine.Subscription *OrderLineSubscription json:subscription
 field ShopOrderLine.Title string json:title
 field ShopOrderLine.UnitPriceMinor int64 json:unit_price_minor
 field ShopOrderRequest.OrderID string json:order_id
@@ -3512,9 +4007,11 @@ func Contracts() ([]ServiceContract, error)
 func CurrentUser(*http.Request) (Viewer, bool)
 func DecodeBasketAnswer(io.Reader) (BasketAnswer, error)
 func DecodeExpressRequest(io.Reader) (ExpressRequest, error)
+func DecodeFulfilmentRequested([]byte) (FulfilmentRequested, error)
 func DecodeItemOptionsAnswer(io.Reader) (ItemOptionsAnswer, error)
 func DecodeLookQuoteRequest(io.Reader) (LookQuoteRequest, error)
 func DecodeMarketingConsentChanged([]byte) (MarketingConsentChanged, error)
+func DecodeShopInvoiceEvent(string, []byte) (ShopInvoiceEvent, error)
 func DecodeShopOrderEvent(string, []byte) (ShopOrderEvent, error)
 func DefaultChosenAmount() (ChosenAmount)
 func DeliverablesMethods(DeliverablesProvider) ([]ServiceMethod)
@@ -3531,6 +4028,7 @@ func DispatchFieldHook(context.Context, *Core, FieldProvider, string, []byte) ([
 func DispatchLinkTargets(context.Context, string, []byte, func(context.Context, LinkTargetsRequest) ([]LinkTarget, error)) ([]byte, bool, error)
 func DispatchMediaUsage(context.Context, string, []byte, func(context.Context, MediaUsageRequest) (MediaUsageResult, error)) ([]byte, bool, error)
 func DispatchObligations(context.Context, ObligationsHolder, string, []byte) ([]byte, bool, error)
+func DispatchPageAccess(context.Context, PageGate, string, []byte) ([]byte, bool, error)
 func DispatchPaymentConsumerHook(context.Context, *Core, PaymentConsumer, string, []byte) ([]byte, bool, error)
 func DispatchPaymentGatewayHook(context.Context, *Core, PaymentGateway, string, []byte) ([]byte, bool, error)
 func DispatchPrivacyHook(context.Context, PersonalDataHolder, string, []byte) ([]byte, bool, error)
@@ -3542,6 +4040,8 @@ func DisputeCanMove(string, string) (bool)
 func DisputeCarriesMoney(string, string) (bool)
 func DisputeFinal(string) (bool)
 func DocumentData(string, string, []byte) (DocumentRef)
+func EInvoiceMayFollow(string, string) (bool)
+func EInvoiceStates() ([]string)
 func Effects() ([]Effect)
 func EmptyFormValue(any) (bool)
 func EventOf(context.Context) (EventInfo)
@@ -3549,12 +4049,19 @@ func FieldTypes() ([]string)
 func FilterPeriods() ([]string)
 func FormFieldTypes() ([]string)
 func FormatMinor(int64, string) (string, bool)
+func FulfilmentCodes() ([]string)
+func FulfilmentMethods(FulfilmentProvider) ([]ServiceMethod)
+func FulfilmentRefusals() ([]string)
+func FulfilmentStates() ([]string)
+func GroupRefusals() ([]string)
+func GroupsMethods(GroupsProvider) ([]ServiceMethod)
 func GuardRoute(http.Handler) (http.Handler)
 func HTMLBody(string, func(HTMLImage) (string, bool)) (json.RawMessage, HTMLBodyLeft)
 func HTTPClient(time.Duration) (*http.Client)
 func HashEmailForAds(string, string) (string, error)
 func HostPluginMap() (map[int]plugin.PluginSet)
 func LabelIn(map[string]string, string) (string)
+func LedgerDirectionOf(string) (string)
 func LicenceStates() ([]LicenceState)
 func LimitDatastorePool(*sql.DB) (*sql.DB)
 func LoadWords(fs.FS, string) (*Words, error)
@@ -3618,17 +4125,27 @@ func ShopEventsMethods(ShopEventsProvider) ([]ServiceMethod)
 func ShopImportKinds() ([]string)
 func ShopImportMethods(ShopImportProvider) ([]ServiceMethod)
 func ShopImportRecordOf(string, string, any) (ShopImportRecord, error)
+func ShopInvoiceEventFor(ShopInvoice, string) (ShopInvoiceEvent)
+func ShopInvoiceEventOf(string) (string)
+func ShopInvoiceEventTypes() ([]string)
+func ShopInvoicesMethods(ShopInvoicesProvider) ([]ServiceMethod)
+func ShopLedgerMethods(ShopLedgerProvider) ([]ServiceMethod)
 func ShowPricesIncludingTax(context.Context) (bool)
 func ShowsPricesIncludingTax(*http.Request) (bool)
+func SortShopLedgerTotals([]ShopLedgerTotal)
 func SplitServiceHook(string) (string, string, bool)
 func StartHTTP(http.Handler) (string, error)
 func StartHTTPWith(http.Handler, HTTPOptions) (string, error)
 func SubscriptionEvents() ([]string)
 func SubscriptionRefusals() ([]string)
 func SubscriptionsMethods(SubscriptionsProvider) ([]ServiceMethod)
+func SumInvoiceTax([]ShopInvoiceLine) ([]ShopInvoiceTax)
+func SumShopInvoices([]ShopInvoice) ([]ShopInvoicesTotal)
+func SumShopLedger([]ShopLedgerFact) ([]ShopLedgerTotal)
 func Supports([]string, string) (bool)
 func SupportsOf(PaymentMethod) ([]string)
 func SuppressionReasons() ([]string)
+func TaxCategoryOf(string) (string)
 func TestHintFor(map[string]string, string) (string)
 func TextBody(string) (json.RawMessage)
 func TrashRestoreEffects() ([]Effect)
@@ -3691,6 +4208,22 @@ imethod DeliverablesProvider.DescribeDeliverables(context.Context) (Deliverables
 imethod DeliverablesProvider.OrderDeliverables(context.Context, DeliverablesRequest) (DeliverablesResult, error)
 imethod FieldProvider.Choices(context.Context, *Core, FieldChoicesRequest) ([]FieldChoice, error)
 imethod FieldProvider.Validate(context.Context, *Core, FieldValidateRequest) (string)
+imethod FulfilmentProvider.AddFulfilmentParcel(context.Context, FulfilmentParcel) (FulfilmentWriteAnswer, error)
+imethod FulfilmentProvider.AssignFulfilmentItem(context.Context, FulfilmentAssignRequest) (FulfilmentWriteAnswer, error)
+imethod FulfilmentProvider.FulfilmentHandover(context.Context, FulfilmentGetRequest) (FulfilmentGetAnswer, error)
+imethod FulfilmentProvider.FulfilmentHandovers(context.Context, FulfilmentListRequest) (FulfilmentList, error)
+imethod FulfilmentProvider.PutFulfilmentProduct(context.Context, FulfilmentProduct) (FulfilmentProductAnswer, error)
+imethod FulfilmentProvider.RemoveFulfilmentProduct(context.Context, UndoInput) (FulfilmentWriteAnswer, error)
+imethod FulfilmentProvider.ReportFulfilment(context.Context, FulfilmentReportRequest) (FulfilmentWriteAnswer, error)
+imethod FulfilmentProvider.UnassignFulfilmentItem(context.Context, UndoInput) (FulfilmentWriteAnswer, error)
+imethod FulfilmentProvider.VoidFulfilmentParcel(context.Context, UndoInput) (FulfilmentWriteAnswer, error)
+imethod GroupsProvider.EndGroupMember(context.Context, GroupMemberEndRequest) (GroupWriteAnswer, error)
+imethod GroupsProvider.ReadGroups(context.Context, GroupsReadRequest) (GroupsReadAnswer, error)
+imethod GroupsProvider.RemoveCustomerGroup(context.Context, UndoInput) (GroupWriteAnswer, error)
+imethod GroupsProvider.RemoveProductAccess(context.Context, UndoInput) (GroupWriteAnswer, error)
+imethod GroupsProvider.SetCustomerGroup(context.Context, GroupRequest) (GroupWriteAnswer, error)
+imethod GroupsProvider.SetGroupMember(context.Context, GroupMemberRequest) (GroupWriteAnswer, error)
+imethod GroupsProvider.SetProductAccess(context.Context, ProductAccessRequest) (GroupWriteAnswer, error)
 imethod Handler.HandleEvent(context.Context, string, []byte) (error)
 imethod Handler.HandleHook(context.Context, string, []byte) ([]byte, error)
 imethod Handler.Init(context.Context, *Core) (InitResult, error)
@@ -3705,6 +4238,7 @@ imethod OptionsProvider.ProductOptionsOf(context.Context, OptionsGetRequest) (Op
 imethod OptionsProvider.SetOptions(context.Context, OptionsSetRequest) (OptionsWriteAnswer, error)
 imethod OptionsProvider.UndoOptions(context.Context, UndoInput) (OptionsWriteAnswer, error)
 imethod OrdersProvider.ShopOrder(context.Context, ShopOrderRequest) (ShopOrderResult, error)
+imethod PageGate.PageAccess(context.Context, PageAccessRequest) (PageAccessAnswer, error)
 imethod PaymentCapturer.CapturePayment(context.Context, PaymentCaptureRequest) (PaymentCaptureResult, error)
 imethod PaymentCapturer.VoidPayment(context.Context, PaymentVoidRequest) (PaymentVoidResult, error)
 imethod PaymentConsumer.ConfirmPayment(context.Context, PaymentSession) (PaymentConfirmResult, error)
@@ -3741,6 +4275,14 @@ imethod ShopImportProvider.ShopImportPrices(context.Context, ShopImportActReques
 imethod ShopImportProvider.ShopImportRecords(context.Context, ShopImportListRequest) (ShopImportListAnswer, error)
 imethod ShopImportProvider.ShopImportSettings(context.Context, ShopImportSettingsRequest) (ShopImportSettingsResult, error)
 imethod ShopImportProvider.UndoShopImport(context.Context, ShopImportUndoRequest) (ShopImportActPage, error)
+imethod ShopInvoicesProvider.SetEInvoiceStatus(context.Context, EInvoiceStatusRequest) (EInvoiceStatusAnswer, error)
+imethod ShopInvoicesProvider.ShopInvoice(context.Context, ShopInvoiceRequest) (ShopInvoiceAnswer, error)
+imethod ShopInvoicesProvider.ShopInvoices(context.Context, ShopInvoicesRequest) (ShopInvoicesAnswer, error)
+imethod ShopInvoicesProvider.ShopInvoicesIssued(context.Context, ShopIssuedRequest) (ShopIssuedAnswer, error)
+imethod ShopInvoicesProvider.ShopInvoicesTotals(context.Context, ShopInvoicesTotalsRequest) (ShopInvoicesTotalsAnswer, error)
+imethod ShopLedgerProvider.ShopLedger(context.Context, ShopLedgerReadRequest) (ShopLedgerFacts, error)
+imethod ShopLedgerProvider.ShopLedgerPeriod(context.Context, ShopLedgerListRequest) (ShopLedgerFacts, error)
+imethod ShopLedgerProvider.ShopLedgerSums(context.Context, ShopLedgerTotalsRequest) (ShopLedgerTotalsAnswer, error)
 imethod SubscriptionLinksProvider.MethodUpdateLink(context.Context, SubscriptionMethodLinkRequest) (SubscriptionLinkAnswer, error)
 imethod SubscriptionLinksProvider.RenewalPayLink(context.Context, SubscriptionPayLinkRequest) (SubscriptionLinkAnswer, error)
 imethod SubscriptionsProvider.PlaceRenewal(context.Context, SubscriptionRenewalRequest) (SubscriptionRenewalAnswer, error)
@@ -3895,7 +4437,9 @@ method (*Secrets) Get(context.Context, string) (string, bool, error)
 method (*Secrets) Set(context.Context, string, string) (error)
 method (*Services) AccountSections(context.Context, AccountSectionsRequest) (AccountSectionsResult, error)
 method (*Services) AdIdentifiers(context.Context, AdIdentifiersRequest) (AdIdentifiersAnswer, error)
+method (*Services) AddFulfilmentParcel(context.Context, string, FulfilmentParcel) (FulfilmentWriteAnswer, error)
 method (*Services) ApplyShopImport(context.Context, string, ShopImportApplyRequest) (ShopImportActPage, error)
+method (*Services) AssignFulfilmentItem(context.Context, string, FulfilmentAssignRequest) (FulfilmentWriteAnswer, error)
 method (*Services) AttributeFields(context.Context) ([]AttributeFieldsAnswer, []ServiceMiss, error)
 method (*Services) AttributeValuesOf(context.Context, AttributeTarget) ([]AttributeValue, error)
 method (*Services) Call(context.Context, string, string, any, ServiceCallOptions) (ServiceResult, error)
@@ -3903,7 +4447,11 @@ method (*Services) CatalogDescription(context.Context) (CatalogDescription, erro
 method (*Services) CatalogPage(context.Context, CatalogPageRequest) (CatalogPage, error)
 method (*Services) CatalogProduct(context.Context, string) (CatalogProductResult, error)
 method (*Services) CreateShippingLabel(context.Context, string, LabelRequest) (LabelResult, error)
+method (*Services) CustomerGroups(context.Context) (GroupsReadAnswer, error)
 method (*Services) DeliveredSKUs(context.Context) (map[string]bool, error)
+method (*Services) EndGroupMember(context.Context, string, GroupMemberEndRequest) (GroupWriteAnswer, error)
+method (*Services) FulfilmentHandover(context.Context, string) (FulfilmentGetAnswer, error)
+method (*Services) FulfilmentHandovers(context.Context, FulfilmentListRequest) (FulfilmentList, error)
 method (*Services) IssueRewardDiscount(context.Context, string, RewardDiscountRequest) (RewardWriteAnswer, error)
 method (*Services) IssueStoreCredit(context.Context, string, RewardCreditRequest) (RewardWriteAnswer, error)
 method (*Services) MarketingContacts(context.Context, MarketingContactsRequest) (MarketingContactsAnswer, error)
@@ -3913,11 +4461,20 @@ method (*Services) OrderDeliverables(context.Context, DeliverablesRequest) ([]De
 method (*Services) PlaceRenewal(context.Context, string, SubscriptionRenewalRequest) (SubscriptionRenewalAnswer, error)
 method (*Services) PlanShopImport(context.Context, string, ShopImportActRequest) (ShopImportPlan, error)
 method (*Services) ProductOptionsOf(context.Context, string) (OptionsGetAnswer, error)
+method (*Services) PutFulfilmentProduct(context.Context, string, FulfilmentProduct) (FulfilmentProductAnswer, error)
 method (*Services) PutShopImportRecords(context.Context, string, ShopImportBatch) (ShopImportAnswer, error)
+method (*Services) RemoveCustomerGroup(context.Context, string, string) (GroupWriteAnswer, error)
+method (*Services) RemoveFulfilmentProduct(context.Context, string, string) (FulfilmentWriteAnswer, error)
+method (*Services) RemoveProductAccess(context.Context, string, string) (GroupWriteAnswer, error)
 method (*Services) RenewalPayLink(context.Context, SubscriptionPayLinkRequest) (SubscriptionLinkAnswer, error)
+method (*Services) ReportFulfilment(context.Context, string, FulfilmentReportRequest) (FulfilmentWriteAnswer, error)
 method (*Services) ResolveAddress(context.Context, string, AddressResolveRequest) (AddressResolveAnswer, error)
 method (*Services) ResolveMarketingContact(context.Context, string) (MarketingResolveAnswer, error)
 method (*Services) SetAttribute(context.Context, string, AttributeSetRequest) (AttributeWriteAnswer, error)
+method (*Services) SetCustomerGroup(context.Context, string, GroupRequest) (GroupWriteAnswer, error)
+method (*Services) SetEInvoiceStatus(context.Context, string, EInvoiceStatusRequest) (EInvoiceStatusAnswer, error)
+method (*Services) SetGroupMember(context.Context, string, GroupMemberRequest) (GroupWriteAnswer, error)
+method (*Services) SetProductAccess(context.Context, string, ProductAccessRequest) (GroupWriteAnswer, error)
 method (*Services) SetProductOptions(context.Context, string, OptionsSetRequest) (OptionsWriteAnswer, error)
 method (*Services) ShippingDocuments(context.Context, string, DocumentsRequest) (DocumentsResult, error)
 method (*Services) ShippingRates(context.Context, RatesRequest, ServiceCallOptions) ([]CarrierRatesAnswer, []ServiceMiss, error)
@@ -3926,14 +4483,23 @@ method (*Services) ShopEvents(context.Context, ShopEventsRequest) (ShopEventsAns
 method (*Services) ShopImportPrices(context.Context, string, ShopImportActRequest) (ShopImportPrices, error)
 method (*Services) ShopImportRecords(context.Context, string, ShopImportListRequest) (ShopImportListAnswer, error)
 method (*Services) ShopImportSettings(context.Context, string, ShopImportSettingsRequest) (ShopImportSettingsResult, error)
+method (*Services) ShopInvoice(context.Context, ShopInvoiceRequest) (ShopInvoiceAnswer, error)
+method (*Services) ShopInvoices(context.Context, ShopInvoicesRequest) (ShopInvoicesAnswer, error)
+method (*Services) ShopInvoicesIssued(context.Context, ShopIssuedRequest) (ShopIssuedAnswer, error)
+method (*Services) ShopInvoicesTotals(context.Context, ShopInvoicesTotalsRequest) (ShopInvoicesTotalsAnswer, error)
+method (*Services) ShopLedger(context.Context, ShopLedgerReadRequest) (ShopLedgerFacts, error)
+method (*Services) ShopLedgerPeriod(context.Context, ShopLedgerListRequest) (ShopLedgerFacts, error)
+method (*Services) ShopLedgerSums(context.Context, ShopLedgerTotalsRequest) (ShopLedgerTotalsAnswer, error)
 method (*Services) ShopOrder(context.Context, string) (ShopOrderResult, error)
 method (*Services) SuggestAddresses(context.Context, string, AddressSuggestRequest) (AddressSuggestAnswer, error)
 method (*Services) TrackShipment(context.Context, string, TrackRequest) (TrackResult, error)
+method (*Services) UnassignFulfilmentItem(context.Context, string, string) (FulfilmentWriteAnswer, error)
 method (*Services) UndoAttribute(context.Context, string, string) (AttributeWriteAnswer, error)
 method (*Services) UndoProductOptions(context.Context, string, string) (OptionsWriteAnswer, error)
 method (*Services) UndoReward(context.Context, string, string, string) (RewardWriteAnswer, error)
 method (*Services) UndoShopImport(context.Context, string, ShopImportUndoRequest) (ShopImportActPage, error)
 method (*Services) ValidateAttributes(context.Context, string, AttributeDescription, AttributeValidateRequest) (AttributeValidateAnswer, error)
+method (*Services) VoidFulfilmentParcel(context.Context, string, string) (FulfilmentWriteAnswer, error)
 method (*Services) VoidShippingLabel(context.Context, string, VoidRequest) (VoidResult, error)
 method (*Services) WithdrawMarketingConsent(context.Context, string, MarketingWithdrawRequest) (MarketingWithdrawAnswer, error)
 method (*Words) EmailDefaults(string) (map[string]EmailTemplateText)
@@ -4014,6 +4580,9 @@ method (DeliveredItem) Validate() (error)
 method (DocumentRef) Bytes() ([]byte, error)
 method (DocumentsRequest) Validate() (error)
 method (DocumentsResult) Validate() (error)
+method (EInvoiceStatus) Validate() (error)
+method (EInvoiceStatusAnswer) Validate() (error)
+method (EInvoiceStatusRequest) Validate() (error)
 method (EUVATRateSet) Reduced(string, string) ([]EUVATRate)
 method (EUVATRateSet) Standard(string) (int, bool)
 method (Effect) AlwaysAsks() (bool)
@@ -4025,6 +4594,23 @@ method (ExpressPayer) Validate() (error)
 method (ExpressRequest) Validate() (error)
 method (FormField) MarshalJSON() ([]byte, error)
 method (FormUndo) MarshalJSON() ([]byte, error)
+method (FulfilmentAssignRequest) Validate() (error)
+method (FulfilmentGetAnswer) Validate() (error)
+method (FulfilmentGetRequest) Validate() (error)
+method (FulfilmentHandover) Validate() (error)
+method (FulfilmentList) Validate() (error)
+method (FulfilmentListRequest) Validate() (error)
+method (FulfilmentMoney) Validate() (error)
+method (FulfilmentParcel) Validate() (error)
+method (FulfilmentProduct) Validate() (error)
+method (FulfilmentProductAnswer) Validate() (error)
+method (FulfilmentReportRequest) Validate() (error)
+method (FulfilmentWriteAnswer) Validate() (error)
+method (GroupMemberEndRequest) Validate() (error)
+method (GroupMemberRequest) Validate() (error)
+method (GroupRequest) Validate() (error)
+method (GroupWriteAnswer) Validate() (error)
+method (GroupsReadAnswer) Validate() (error)
 method (HTMLBodyLeft) Any() (bool)
 method (ImportCall) Validate() (error)
 method (ItemOptionsAnswer) Validate() (error)
@@ -4057,6 +4643,7 @@ method (OptionGroup) Validate() (error)
 method (OptionsGetAnswer) Validate() (error)
 method (OptionsSetRequest) Validate() (error)
 method (OptionsWriteAnswer) Validate() (error)
+method (PageAccessAnswer) Validate() (error)
 method (PageForm) MarshalJSON() ([]byte, error)
 method (PageForm) Validate() (error)
 method (Parcel) Validate() (error)
@@ -4094,6 +4681,7 @@ method (PrivacyErasure) Validate() (error)
 method (PrivacyExport) Validate(PrivacyRequest) (error)
 method (PrivacyRequest) Asked(string) (bool)
 method (PrivacyRequest) AskedPhone(string) (bool)
+method (ProductAccessRequest) Validate() (error)
 method (ProductOptionGroup) Name() (string)
 method (ProductOptions) Pick(string, map[string]json.RawMessage) (PickedOptions, error)
 method (ProvidedAccountSection) ID() (string)
@@ -4127,6 +4715,23 @@ method (ShopImportApplyRequest) Validate() (error)
 method (ShopImportBatch) Validate() (error)
 method (ShopImportRecord) Decode(any) (error)
 method (ShopImportSettings) Validate() (error)
+method (ShopInvoice) Validate() (error)
+method (ShopInvoiceAnswer) ValidateFor(ShopInvoiceRequest) (error)
+method (ShopInvoiceEvent) Validate() (error)
+method (ShopInvoiceRequest) Validate() (error)
+method (ShopInvoicesAnswer) ValidateFor(ShopInvoicesRequest) (error)
+method (ShopInvoicesRequest) Validate() (error)
+method (ShopInvoicesTotalsAnswer) ValidateFor(ShopInvoicesTotalsRequest) (error)
+method (ShopInvoicesTotalsRequest) Validate() (error)
+method (ShopIssuedAnswer) ValidateFor(ShopIssuedRequest) (error)
+method (ShopIssuedRequest) Validate() (error)
+method (ShopLedgerFact) Validate() (error)
+method (ShopLedgerFacts) ValidateForList(ShopLedgerListRequest) (error)
+method (ShopLedgerFacts) ValidateForRead(ShopLedgerReadRequest) (error)
+method (ShopLedgerListRequest) Validate() (error)
+method (ShopLedgerReadRequest) Validate() (error)
+method (ShopLedgerTotalsAnswer) Validate() (error)
+method (ShopLedgerTotalsRequest) Validate() (error)
 method (ShopOrder) Validate() (error)
 method (ShopOrderEvent) Validate() (error)
 method (ShopOrderRequest) Validate() (error)
@@ -4277,6 +4882,7 @@ type CommerceFacets
 type CommerceFacts
 type CommerceFilters
 type CommerceImage
+type CommerceMembersOnly
 type CommercePlan
 type CommercePreOrder
 type CommercePriceGroups
@@ -4306,6 +4912,9 @@ type DeliveredItem
 type DocumentRef
 type DocumentsRequest
 type DocumentsResult
+type EInvoiceStatus
+type EInvoiceStatusAnswer
+type EInvoiceStatusRequest
 type EUVATRate
 type EUVATRateSet
 type Effect
@@ -4336,7 +4945,35 @@ type FormField
 type FormReplacement
 type FormSection
 type FormUndo
+type FulfilmentAssignRequest
+type FulfilmentGetAnswer
+type FulfilmentGetRequest
+type FulfilmentHandover
+type FulfilmentLine
+type FulfilmentList
+type FulfilmentListRequest
+type FulfilmentMoney
+type FulfilmentParcel
+type FulfilmentParcelLine
+type FulfilmentProduct
+type FulfilmentProductAnswer
+type FulfilmentProductItem
+type FulfilmentProvider
+type FulfilmentReportRequest
+type FulfilmentRequested
+type FulfilmentTask
+type FulfilmentVariant
+type FulfilmentWriteAnswer
 type GRPCPlugin
+type GroupHeld
+type GroupMemberEndRequest
+type GroupMemberRequest
+type GroupPrice
+type GroupRequest
+type GroupWriteAnswer
+type GroupsProvider
+type GroupsReadAnswer
+type GroupsReadRequest
 type HTMLBodyLeft
 type HTMLImage
 type HTTPOptions
@@ -4415,8 +5052,13 @@ type OptionsSetRequest
 type OptionsWriteAnswer
 type OrderLineChoice
 type OrderLineOption
+type OrderLineSubscription
 type OrdersProvider
+type PageAccessAnswer
+type PageAccessNotice
+type PageAccessRequest
 type PageForm
+type PageGate
 type PageMobile
 type PagePick
 type Paging
@@ -4496,6 +5138,8 @@ type PrivacyLinked
 type PrivacyPolicy
 type PrivacyRecord
 type PrivacyRequest
+type ProductAccessHeld
+type ProductAccessRequest
 type ProductOptionGroup
 type ProductOptions
 type ProvidedAccountSection
@@ -4601,6 +5245,36 @@ type ShopImportStock
 type ShopImportTagData
 type ShopImportUndoRequest
 type ShopImportVariantData
+type ShopInvoice
+type ShopInvoiceAddress
+type ShopInvoiceAmends
+type ShopInvoiceAnswer
+type ShopInvoiceBuyer
+type ShopInvoiceCorrected
+type ShopInvoiceEvent
+type ShopInvoiceLine
+type ShopInvoiceNationalVAT
+type ShopInvoicePayTo
+type ShopInvoicePayment
+type ShopInvoiceRequest
+type ShopInvoiceSeller
+type ShopInvoiceTax
+type ShopInvoicesAnswer
+type ShopInvoicesProvider
+type ShopInvoicesRequest
+type ShopInvoicesTotal
+type ShopInvoicesTotalsAnswer
+type ShopInvoicesTotalsRequest
+type ShopIssuedAnswer
+type ShopIssuedRequest
+type ShopLedgerFact
+type ShopLedgerFacts
+type ShopLedgerListRequest
+type ShopLedgerProvider
+type ShopLedgerReadRequest
+type ShopLedgerTotal
+type ShopLedgerTotalsAnswer
+type ShopLedgerTotalsRequest
 type ShopOrder
 type ShopOrderEvent
 type ShopOrderLine

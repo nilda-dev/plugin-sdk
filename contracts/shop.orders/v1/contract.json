@@ -169,6 +169,28 @@
                     },
                     "offered_by": {
                       "type": "string"
+                    },
+                    "subscription": {
+                      "type": [
+                        "null",
+                        "object"
+                      ],
+                      "properties": {
+                        "agreement_id": {
+                          "type": "string"
+                        },
+                        "cycle": {
+                          "type": "integer"
+                        },
+                        "period_end": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "agreement_id",
+                        "cycle",
+                        "period_end"
+                      ]
                     }
                   },
                   "required": [

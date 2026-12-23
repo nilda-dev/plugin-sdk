@@ -1,0 +1,486 @@
+{
+  "name": "shop.groups/v1",
+  "description": "Customer groups another plugin keeps in the shop (SHOP_GROUPS.md): a group's percent off and own prices, its members until a moment, and the products only they may buy or see — write commands, keyed, kept with the plugin that wrote them. The shop prices and locks by its own rules, so a stopped plugin opens nothing: members run out, locks stay.",
+  "methods": [
+    {
+      "name": "group.set",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Make a customer group, or write one of the caller's whole: its name, a percent off everything and its own price for named items (at most 200). A buyer in several groups pays the lowest single price; reductions are never added together.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner sets plans, members and members-only products through the memberships plugin's own abilities, reads a product's lock on the shop's, and opens one there; this is how the plugin tells the shop",
+      "input": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "percent_off": {
+            "type": "integer"
+          },
+          "prices": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "sku": {
+                  "type": "string"
+                },
+                "price_minor": {
+                  "type": "integer"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sku",
+                "price_minor",
+                "currency"
+              ]
+            }
+          }
+        },
+        "required": [
+          "name",
+          "percent_off",
+          "prices"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "customer_group",
+        "undo": "group.remove",
+        "emits": "ecommerce.customer_group.set"
+      }
+    },
+    {
+      "name": "group.remove",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Take one of the caller's groups away with its prices and members. A product lock that named it stays, closed to whoever only that group let in.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner sets plans, members and members-only products through the memberships plugin's own abilities, reads a product's lock on the shop's, and opens one there; this is how the plugin tells the shop",
+      "input": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "customer_group",
+        "emits": "ecommerce.customer_group.removed"
+      }
+    },
+    {
+      "name": "member.set",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Put an account in a group until valid_until (at most 31 days ahead: a longer membership is written again before then), or move that moment. A revision not above the one the shop holds is refused stale.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner sets plans, members and members-only products through the memberships plugin's own abilities, reads a product's lock on the shop's, and opens one there; this is how the plugin tells the shop",
+      "input": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string"
+          },
+          "customer_user_id": {
+            "type": "string"
+          },
+          "valid_until": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "group_id",
+          "customer_user_id",
+          "valid_until",
+          "revision"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "customer_group_member",
+        "undo": "member.end",
+        "emits": "ecommerce.customer_group.member_set"
+      }
+    },
+    {
+      "name": "member.end",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Take an account out of a group now. It may be put back with a higher revision.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner sets plans, members and members-only products through the memberships plugin's own abilities, reads a product's lock on the shop's, and opens one there; this is how the plugin tells the shop",
+      "input": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "record_id",
+          "revision"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "customer_group_member",
+        "emits": "ecommerce.customer_group.member_ended"
+      }
+    },
+    {
+      "name": "access.set",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Lock a product to the caller's groups: buy (everybody sees it, only a member buys it) or hidden (only a member sees it). Naming no group closes it to everybody. The shop holds the lock at the basket and at every checkout, and keeps it when the plugin is gone.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner sets plans, members and members-only products through the memberships plugin's own abilities, reads a product's lock on the shop's, and opens one there; this is how the plugin tells the shop",
+      "input": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "group_ids": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "join_path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku",
+          "mode",
+          "group_ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "product_access",
+        "undo": "access.remove",
+        "emits": "ecommerce.product_access.set"
+      }
+    },
+    {
+      "name": "access.remove",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Open a product the caller locked to everybody.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner sets plans, members and members-only products through the memberships plugin's own abilities, reads a product's lock on the shop's, and opens one there; this is how the plugin tells the shop",
+      "input": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "product_access",
+        "emits": "ecommerce.product_access.removed"
+      }
+    },
+    {
+      "name": "groups.read",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. The groups and product locks the caller wrote, as the shop holds them now. A lock the owner opened in the shop is not in it.",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner sets plans, members and members-only products through the memberships plugin's own abilities, reads a product's lock on the shop's, and opens one there; this is how the plugin tells the shop",
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "groups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "group_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "percent_off": {
+                  "type": "integer"
+                },
+                "prices": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sku": {
+                        "type": "string"
+                      },
+                      "price_minor": {
+                        "type": "integer"
+                      },
+                      "currency": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sku",
+                      "price_minor",
+                      "currency"
+                    ]
+                  }
+                },
+                "members": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "group_id",
+                "name",
+                "percent_off",
+                "prices",
+                "members"
+              ]
+            }
+          },
+          "access": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "record_id": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "mode": {
+                  "type": "string"
+                },
+                "group_ids": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "page_ids": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "record_id",
+                "sku",
+                "mode",
+                "group_ids",
+                "page_ids"
+              ]
+            }
+          },
+          "opened": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "groups",
+          "access"
+        ]
+      }
+    }
+  ],
+  "status": "experimental"
+}

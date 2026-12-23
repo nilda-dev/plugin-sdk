@@ -22,6 +22,7 @@ const (
 	CapMediaWrite            = "media.write"
 	CapMenusRead             = "menus.read"
 	CapMenusWrite            = "menus.write"
+	CapPageAccess            = "page_access"
 	CapPaymentGateway        = "payment_gateway"
 	CapPaymentSession        = "payment_session"
 	CapPersonalData          = "personal_data"

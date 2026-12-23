@@ -235,7 +235,7 @@ const deliverablesAgentReason = "what was delivered is shown to its buyer; the o
 // contractDefs is every contract this module defines.
 var contractDefs = []contractDef{paymentsV1, shippingCarrierV1, shopCatalogV1, shopOrdersV1,
 	shopDeliverablesV1, siteReaderV1, shopAttributesV1, shopAttributeValuesV1, shopEventsV1, shopRewardsV1, shopSubscriptionsV1,
-	shopAccountSectionsV1, shopImportV1, shopOptionsV1, shopMarketingV1}
+	shopAccountSectionsV1, shopImportV1, shopOptionsV1, shopMarketingV1, shopFulfilmentV1, shopInvoicesV1, shopLedgerV1, shopGroupsV1}
 
 // shopOptionsV1 is door D3's option prices (SHOP_OPTIONS.md): an options plugin writes its groups onto the shop's products,
 // the shop stores, draws, checks and prices them. One shop answers, so a failure blocks; every write is a write command.
@@ -539,6 +539,74 @@ const adIdentifiersAgentReason = "a buyer's hashed email is for the ad plugin th
 
 const shopEventsAgentReason = "the owner reads orders, refunds and shipments through the shop's own abilities (list_orders, " +
 	"get_order); this is how a measuring plugin catches up on what it was told"
+
+// shopInvoicesV1 is the shop's issued documents (SHOP_INVOICES.md): the reads an e-invoice plugin and a bookkeeping
+// plugin share, and where a document's electronic copy stands. Experimental until its first plugin ships.
+var shopInvoicesV1 = contractDef{
+	name:   ContractShopInvoices,
+	status: ContractExperimental,
+	description: "The shop's issued documents — invoices, credit notes, corrected invoices — as they were issued, never " +
+		"worked out again: parties, lines with their kind, VAT category and the reason for it, VAT per rate, the document each " +
+		"amends, the order's payments, how long to keep it; one at a time, by the day of issue, or after a sequence; and where a " +
+		"document's electronic copy stands, kept as evidence (SHOP_INVOICES.md). The answers are personal data.",
+	methods: []methodDef{
+		{ContractMethod{Name: ShopInvoiceGet, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: shopInvoicesAgentReason,
+			Description: "EXPERIMENTAL. One issued document, by its id or its number, as it was issued. The buyer's email, which no document prints, is answered only when with_contact asks for it."},
+			ShopInvoiceRequest{}, ShopInvoiceAnswer{}},
+		{ContractMethod{Name: ShopInvoicesList, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: shopInvoicesAgentReason,
+			Description: "EXPERIMENTAL. The documents issued from one day to another, both included, in the order they were issued, at most 50 a page; a page may be shorter than its limit, and next says where the one after it starts."},
+			ShopInvoicesRequest{}, ShopInvoicesAnswer{}},
+		{ContractMethod{Name: ShopInvoicesTotals, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: shopInvoicesAgentReason,
+			Description: "EXPERIMENTAL. What the documents issued from one day to another, both included, add up to, per kind and currency: how many, net, VAT and total. The proof that an export missed none."},
+			ShopInvoicesTotalsRequest{}, ShopInvoicesTotalsAnswer{}},
+		{ContractMethod{Name: ShopInvoicesIssued, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: shopInvoicesAgentReason,
+			Description: "EXPERIMENTAL. The documents issued after a sequence, in the order they were committed, at most 50 a page; more says another page follows. The buyers' emails, which no document prints, are answered only when with_contact asks for them. How a subscriber of the document events catches up."},
+			ShopIssuedRequest{}, ShopIssuedAnswer{}},
+		{ContractMethod{Name: ShopInvoiceStatusSet, AnsweredBy: "provider", RetryClass: "answer", Fallback: "block",
+			Idempotent: true, Agent: "none",
+			AgentReason: "what an access point answered about a legal document is the sending plugin's to report, never a model's to " +
+				"say; the owner reads it with list_invoices and order_invoice",
+			Write: &ContractWrite{Record: EInvoiceStatusRecord, Emits: EventEInvoiceStatus,
+				Final: "where a legal document's electronic copy stood is evidence; nothing takes it back — the next state is written after it"},
+			Description: "EXPERIMENTAL. Record the next state of a document's electronic copy: pending before it is sent, then sent, delivered, accepted, rejected, failed, exported or cancelled. A state that may not follow the latest one is refused not_next, and a document another plugin holds other_plugin; a pending refused means it must not be sent."},
+			EInvoiceStatusRequest{}, EInvoiceStatusAnswer{}},
+	},
+}
+
+const shopInvoicesAgentReason = "the owner reads invoices, credit notes and corrections through the shop's own abilities " +
+	"(list_invoices, order_invoice); this is how a plugin that sends or books them reads their figures"
+
+// shopLedgerV1 is the shop's money movements (SHOP_LEDGER.md): the half of a bookkeeping plugin's reads that no document
+// states. Experimental until its first plugin ships.
+var shopLedgerV1 = contractDef{
+	name:   ContractShopLedger,
+	status: ContractExperimental,
+	description: "The shop's money movements as facts that never change (SHOP_LEDGER.md): payments, refunds, refunds a bank sent " +
+		"back, disputed money taken and given back, and gift cards and store credit that belong to no order's invoice; each with " +
+		"its own day, its direction and the document it settles, after a sequence, by period, and summed. They name orders, never " +
+		"a person.",
+	methods: []methodDef{
+		{ContractMethod{Name: ShopLedgerRead, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: shopLedgerAgentReason,
+			Description: "EXPERIMENTAL. The money movements after a sequence, in rising sequence, at most 100 a page; more says another page follows, and complete false that some movements have no sequence yet."},
+			ShopLedgerReadRequest{}, ShopLedgerFacts{}},
+		{ContractMethod{Name: ShopLedgerList, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: shopLedgerAgentReason,
+			Description: "EXPERIMENTAL. The money movements whose day is in a period, both days included, in rising sequence, at most 100 a page; go on after the last one's sequence while more is true."},
+			ShopLedgerListRequest{}, ShopLedgerFacts{}},
+		{ContractMethod{Name: ShopLedgerTotals, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: shopLedgerAgentReason,
+			Description: "EXPERIMENTAL. A period's money movements counted and summed per currency, kind and gateway, worked out apart from the pages, so a reader can prove it holds them all."},
+			ShopLedgerTotalsRequest{}, ShopLedgerTotalsAnswer{}},
+	},
+}
+
+const shopLedgerAgentReason = "the owner reads an order's money through the shop's own abilities (list_orders, sales_report); this is how " +
+	"a plugin that keeps books reads every movement once"
 
 // render builds a contract file from its definition.
 func (d contractDef) render(t *testing.T) []byte {
