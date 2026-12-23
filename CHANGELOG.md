@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## Unreleased (doors of the shop: lines somebody else makes and sends, `shop.fulfilment/v1`; its issued documents, `shop.invoices/v1`; its money movements, `shop.ledger/v1`; customer groups, member prices and members-only products, `shop.groups/v1`), a private page opened to one visitor, `page_access`, and the subscription period an order line pays for
+## v0.96.0 — 2026-12-23 (doors of the shop: lines somebody else makes and sends, `shop.fulfilment/v1`, its issued documents, `shop.invoices/v1`, its money movements, `shop.ledger/v1`, and customer groups, member prices and members-only products, `shop.groups/v1`; a private page opened to one visitor, `page_access`; the subscription period an order line pays for)
 
 ### Added
 
