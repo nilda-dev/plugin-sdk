@@ -2008,7 +2008,7 @@ well with" under the install result and on your row in Plugins: the marketplace'
 button, "installed and switched off — Switch on" for one already there, and nothing once one is on.
 `nilda.ValidateRecommendations` holds the list to Core's shape in your tests. Advice, never a requirement.
 
-**The same line on a page** (unreleased). A `list` or `settings` page may declare `"install"`: the capability or
+**The same line on a page** (v0.46.0). A `list` or `settings` page may declare `"install"`: the capability or
 contract of one entry of your `recommends` (`"install": "payment_gateway"` on a shop's Payments page,
 `"install": "shipping.carrier/v1"` on its Shipping page). Core draws that recommendation's line — the marketplace's
 plugins with an Install button, or "installed and switched off — Switch on" — at the top of the page, for a person
@@ -3340,7 +3340,7 @@ err := bin.Restore(ctx, "shop", plugin.HandleHook, items[0]) // your refusal, in
 err = bin.Purge(ctx, "shop", plugin.HandleHook, items[0])
 ```
 
-This is on plugin-sdk main (unreleased) and needs a Core that knows the `trash` capability; an older Core refuses it at
+This is in plugin-sdk v0.46.0 and later and needs a Core that knows the `trash` capability; an older Core refuses it at
 install.
 
 ### Which media you show (`media.usage`)
@@ -3395,7 +3395,7 @@ Before it changes pictures, Core sends their ids — at most `nilda.MaxMediaUsag
 `DispatchMediaUsage` refuses a request of more than 100 ids, drops any use whose `media_id` was not asked (you answer for
 your own records, never claim another plugin's or Core's media), and cuts each `name` to `nilda.MaxMediaUseNameBytes`
 (200 bytes) at a character boundary. Core asks only a plugin that lists `nilda.MediaUsageHook` in `InitResult.Hooks` and
-holds `media.read`. This is on plugin-sdk main (unreleased, v0.86.0) and needs a Core that asks it; an older Core never
+holds `media.read`. This is in plugin-sdk v0.86.0 and later and needs a Core that asks it; an older Core never
 calls the hook and its where-used index still misses your records.
 
 ### What the site's plan allows you (`limits`, `PlanLimit`)
@@ -3914,7 +3914,7 @@ to do but keep the `ctx`: a request made with `context.Background()`, or after t
 treated as any other. It is a label, not a secret (like `X-Nilda-Plugin`), and is sent on every scheme. A Core that
 does not read it ignores both.
 
-### What Core sends you: its events, the storefront's wire, a kept-data export (unreleased)
+### What Core sends you: its events, the storefront's wire, a kept-data export (v0.49.0)
 
 **Core's own events.** Subscribe by name (the `events` capability, at `Init`): `nilda.EventContentCreated`,
 `EventContentUpdated`, `EventContentPublished`, `EventContentUnpublished`, `EventContentTrashed`,
@@ -3935,7 +3935,7 @@ successor that takes such a file in decodes it as a `nilda.SchemaExport` of `nil
 `Truncated` is set or `Skipped` names a table, read each row by `Columns`, and each value by its column's `Types`
 entry (a uuid is its 16 bytes as an array, a time RFC 3339 text, a jsonb column its JSON value).
 
-### Capability names and your admin's addresses (unreleased)
+### Capability names and your admin's addresses (v0.49.0)
 
 Each capability a manifest may declare has its constant — `nilda.CapKV`, `CapTrash`, `CapVisitorTools`,
 `CapServiceConsumer`, … one per name Core registers — for `core.HasCapability(nilda.CapTrash)` and
@@ -3943,7 +3943,7 @@ Each capability a manifest may declare has its constant — `nilda.CapKV`, `CapT
 `nilda.AdminPageURL(origin, pluginKey, page)`, or one record's form with `nilda.AdminFormURL(origin, pluginKey, page, id)`
 (an empty id: the form for a new one).
 
-### A content item's body, a page's layout, a locale's direction (unreleased, v0.50.0)
+### A content item's body, a page's layout, a locale's direction (v0.50.0)
 
 **A body is a Lexical document.** Core refuses any other shape on a content write. Write plain words as one with
 `nilda.TextBody(text)` (a paragraph per blank-line block, right to left when the words are), read a body back as plain
@@ -3970,7 +3970,7 @@ takes. A manifest's `templates[].tree` is the same tree.
 **A locale's direction** is `nilda.LocaleDirection(locale)`, "rtl" or "ltr", read off the script the language is
 written in as Core decides it — for a mail, a page or a PDF your plugin lays out itself.
 
-### Core's resources, typed (unreleased, v0.50.0)
+### Core's resources, typed (v0.50.0)
 
 Core's own REST resources have typed methods on `*nilda.API`, so a plugin reads and writes them without copying Core's
 JSON. Each answers Core's `{"data": …}` unwrapped into structs carrying only fields Core's handlers really return
@@ -4678,7 +4678,7 @@ A request your resident server receives comes through Core's proxy, which strips
 sent and sets its own. Put a test request in that shape with `nildatest.AsUser(r, nilda.Viewer{...})` (signed in),
 `nildatest.AsAgent(r, nilda.Agent{...})` (an identified AI agent and its tier) and
 `nildatest.FromVisitor(r, nildatest.Visitor{Country, Locale, Key, ShowPricesIncludingTax})`; `CurrentUser`, `AgentOf`,
-`VisitorCountry`, `VisitorLocale`, `VisitorKey` and `ShowsPricesIncludingTax` read them back. (Unreleased.)
+`VisitorCountry`, `VisitorLocale`, `VisitorKey` and `ShowsPricesIncludingTax` read them back. (v0.49.0; `ShowPricesIncludingTax` v0.50.0.)
 
 `nilda.NewCoreForTest` still exists for the rare case you want your own host, but prefer `nildatest`: passing
 `nil` there gives you a `*Core` whose every host call panics on a nil pointer, and the panic names gRPC
