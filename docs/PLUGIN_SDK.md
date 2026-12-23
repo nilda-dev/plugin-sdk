@@ -170,6 +170,7 @@ var created struct {
 	Data struct {
 		ID       string `json:"id"`
 		AuthorID string `json:"author_id"` // this plugin's service account
+		Version  int    `json:"version"`   // 0 for a new item, one more for every edit
 	} `json:"data"`
 }
 err := api.Post(ctx, "/content/product", map[string]any{
@@ -182,9 +183,9 @@ err := api.Post(ctx, "/content/product", map[string]any{
 var page struct{ Data []map[string]any `json:"data"` }
 err = api.Get(ctx, "/content/product", url.Values{"status": {"published"}}, &page)
 
-// Edit, publish, delete.
+// Edit, publish, delete. An edit names the version it was made against.
 id := created.Data.ID
-err = api.Patch(ctx, "/content/product/"+id, map[string]any{"title": "Blue Widget v2"}, nil)
+err = api.Patch(ctx, "/content/product/"+id, map[string]any{"title": "Blue Widget v2", "version": created.Data.Version}, nil)
 err = api.Post(ctx, "/content/product/"+id+"/publish", nil, nil)
 err = api.Delete(ctx, "/content/product/"+id)
 
@@ -192,6 +193,21 @@ err = api.Delete(ctx, "/content/product/"+id)
 // creates 500 products in ten.
 err = api.Post(ctx, "/batch", batchOps, &batchResult)
 ```
+
+**An edit names the version it read.** A content item starts at version 0 and every accepted `PATCH` adds 1; publishing,
+filing it under terms and writing its layout do not. Send the `version` you last read (every content answer carries it).
+When somebody edited the item since, Core answers 409 and changes nothing (`APIError.Conflict`): read the item again, decide
+again, and send its new version. A `PATCH` without a `version` is held to version 0, so it works on an item nobody has edited
+and is a 409 on every other. A `PATCH`'s `values` are merged key by key, and a new `body` leaves the `excerpt` as it was; send
+`"excerpt": ""` for one made from the new body.
+
+**A slug is one item's per language**, and `PageBySlug` answers in the site's default language: a page in another one is a 404
+there, also under a slug nothing else has. Ask for it with its language, `api.Get(ctx, "/pages/"+slug, url.Values{"locale":
+{"de"}}, &out)`.
+
+**A translation** is `POST /content/{type}/{id}/translations/{lang}`: Core answers 201 with a draft copy in that language (the
+title, slug, body, excerpt and values), an item of its own with its own version, linked to the first. A language that is none,
+the item's own, or one it already has is a 422.
 
 Other resources: `/media`, `/media/:id`, `/users/:id`, `/taxonomies`, `/taxonomies/:key/terms`,
 `/terms/:id`, `/menus`, `/site`. GraphQL is at Core's `/api/graphql`.
@@ -771,13 +787,14 @@ plugin arrives, with no page edit. Declare which forms, by slug, and which of YO
 ```
 
 At most 4 entries, at most 8 slugs each, a slug matching `^[a-z0-9][a-z0-9-]{1,58}$`, and `widget` is one of
-your own widget types — the declaration needs the `widget` capability. Core acts on it twice, and never edits
-a live page behind the owner's back: on a page Core BUILDs for the site (the hosted build) your widget is
-written where the form was; and on the plugin's FIRST enable on an existing site — the first time it
-completes an Init — Core copies each matching page, swaps the form for your widget, and offers the result as
-a release named after your plugin for the owner to review and publish. The live page, its working version and
-its live tree are untouched until they do; on a plan without releases nothing is created, and the owner is
-told to add the widget by hand.
+your own widget types — the declaration needs the `widget` capability. Core acts on it each time your plugin
+is switched on, and when a whole-site template is applied while it runs (for the pages that apply made): it
+copies each matching page, swaps the form for your widget, and offers the result as a release named after your
+plugin for the owner to review and publish. The live page, its working version and its live tree are untouched
+until they do; on a plan without releases nothing is created, and the owner is told to add the widget by hand.
+The offer is made to a person who may publish; a plugin that was already on asks nothing. The hosted build,
+where Core writes a new site's pages itself, does not read your declaration: it places only Nilda's own
+booking widget.
 
 ### Core's bounds on a manifest (`MaxManifest…`, v0.50.0)
 
@@ -4076,7 +4093,10 @@ shows — it would break them — with a 422 that names them; ask the owner to u
 
 **In a test**, `nildatest.NewSite()` serves all of these from memory as Core answers them — the full-replace PUT, the 403
 for a scope your capabilities lack, the 422 for a body `nilda.CheckBody` refuses or a tree that is not one, the 409 for a
-stale `basedOn` — plus the content routes a plugin makes its pages with (`POST/GET/PATCH/DELETE /content/{type}/{id}`).
+stale `basedOn` — plus the content routes a plugin makes its pages with (`POST/GET/PATCH/DELETE /content/{type}/{id}`,
+`/publish` and `/translations/{lang}`), whose versions, statuses, excerpts and dates move as Core's do: a `PATCH` with a stale
+`version`, or with none on an item edited before, is the 409 it is on a site. `AddPage` over an id the site has is somebody
+else's edit of that item, so a test can hand your plugin a stale version: `p, _ := site.Page(id)`, change `p`, `site.AddPage(p)`.
 `(*nildatest.Site).Core(key, grants...)` builds the Core; set it up with `SetSite`, `AddUser`, `RemoveUser`,
 `AddPage` (a `nildatest.SitePage`), `AddTaxonomy`, `AddTerm`, `FileUnder`, `AddMenu`, `AddMenuItem`, `SetMediaFile`
 and `FailNext(status)`, and read what your plugin did with `Page(id)`, `Layout(id)`, `Terms(id)` and

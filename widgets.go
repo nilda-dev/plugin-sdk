@@ -213,15 +213,12 @@ type WidgetDef struct {
 // plugin's OWN widget types: the local name of WidgetDef, not "<key>.<type>". Config is the widget's
 // settings, written the way the page builder stores them.
 //
-// Core acts on it in two places, and never edits a live page behind the owner's back:
-//
-//   - at BUILD time, on a page Core builds for the site (the hosted build), the widget is written where the
-//     form was;
-//   - on an EXISTING site, on the plugin's FIRST enable — the first time it completes an Init — Core copies
-//     each page whose layout holds a matching form widget, swaps the form for yours, and offers the result
-//     as a release for the OWNER to review and publish: the page, its working version and its live tree are
-//     untouched until they do, and on a plan without releases nothing is created — the owner is told to add
-//     the widget by hand instead.
+// Core acts on it each time the plugin is switched on, and when a whole-site template is applied while it runs (for the
+// pages that apply made), and never edits a live page behind the owner's back: it copies each page whose layout holds a
+// matching form widget, swaps the form for yours, and offers the result as a release for the OWNER to review and publish.
+// The page, its working version and its live tree are untouched until they do, and on a plan without releases nothing is
+// created — the owner is told to add the widget by hand instead. The hosted build, where Core writes a new site's pages
+// itself, does not read this: it places only Nilda's own booking widget.
 type FormReplacement struct {
 	FormSlugs []string       `json:"form_slugs"`
 	Widget    string         `json:"widget"`

@@ -46,6 +46,23 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 ### Changed
 
 - `nildatest.Site` takes a page to `private`, as Core does.
+- **`nildatest.Site` keeps a content item's version, and refuses a stale one, as Core does. A test that was green may go
+  red: the plugin was wrong on a real site.** Every item was at version 1 for ever and a `PATCH` was never refused.
+  - An item starts at version 0 and every accepted `PATCH` adds 1. A `PATCH` whose `version` is not the item's is a 409, and
+    nothing is written; one that sends no `version` is held to 0, so it is a 409 on any item edited before. Read the item, send
+    its `version`, and on a 409 (`APIError.Conflict`) read it again. An `If-Match` that does not hold is a 412.
+  - Answers carry `version`, `values`, `excerpt`, `published_at`, `scheduled_at`, `created_at` and `updated_at`, and `body` is
+    `{}` for an item with none. What a plugin sends in `values`, `excerpt` and `locale` is kept, where it was dropped.
+    `PageBySlug` answers the excerpt, the values and the date too, and only a page in the site's default language: one in
+    another language is a 404 without `?locale=`, on a real site as well.
+  - `POST /content/{type}/{id}/translations/{lang}` is served.
+  - Refused with a 422, as by Core: an item with no title, a status Core has not or may not move to from the present one, and a
+    `scheduled` one with no future `scheduled_at`. `pending` and `scheduled` are taken.
+  - `DELETE /content/{type}/{id}` answers 204 with no body; a slug is unique per type and language.
+  - `SitePage` has `Excerpt`, `Values`, `Version` and `PublishedAt`, and `AddPage` over an id the site has is somebody else's
+    edit: one version on.
+- The guide's first `PATCH` sends its `version`, and says what a 409 asks for. `form_replacements` and `FormReplacement` say
+  what Core does with the declaration: an offer each time the plugin is switched on, and nothing in the hosted build.
 
 ## v0.95.0 — 2026-12-22 (a download that can go on where it stopped, `OpenMediaFile`; a renewal's quote names its day, `PeriodStart`)
 

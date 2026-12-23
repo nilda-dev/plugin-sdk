@@ -30,6 +30,17 @@ import (
 //   - PUT /content/{type}/{id}/terms REPLACES the item's terms across every taxonomy, as Core's does;
 //   - a content body Core would refuse (nilda.CheckBody) is a 422, so is a layout that is not a tree, a menu item
 //     without the field its type needs, a term id that does not exist;
+//   - a content item starts at version 0 and every accepted PATCH adds 1, whatever it changed. The PATCH names the
+//     version it read ("version" in its body, or If-Match): a stale one is a 409 (412 for If-Match), and one that
+//     names none is held to version 0, so it is a 409 on any item edited before. What is wrong with the request itself
+//     (an empty title, a body CheckBody refuses, a status its status may not move to) is a 422 first, and a refused
+//     write changes nothing. Publishing, filing under terms and writing a layout leave the version alone;
+//   - a content answer carries version, values, excerpt (the body's first words when nobody wrote one), published_at (a
+//     published or private item's first publish date; none for any other), created_at and updated_at; a PATCH's values
+//     are merged key by key;
+//   - POST /content/{type}/{id}/translations/{lang} answers 201 with a linked draft copy in that language: the title,
+//     slug, body, excerpt and values, not the layout or the terms. A language that is none, the item's own, or one it
+//     already has is a 422;
 //   - a layout written to a published page goes to its working version (written_to), and a write based on an old
 //     stamp is a 409;
 //   - a private media item (SetMediaPrivate, or an upload with private=true: POST /media takes the multipart upload
@@ -37,7 +48,11 @@ import (
 //     one the site shows (SetMediaUsedOn) private is a 422 naming where;
 //   - an id the fake does not have is a 404, one that is not even a uuid a 422 (Core parses every id).
 //
-// Its pages draw no real permalinks: an item's address in a crumb or a menu entry is "/" + its slug. In a test:
+// Left to Core: a content type's own rules for its values (required fields, defaults, unique and shared ones), approval
+// chains and publish checks, the recycle bin (a deleted item is gone) and the tick that publishes a scheduled item.
+//
+// Its pages draw no real permalinks: an item's address in a crumb or a menu entry is "/" + its slug. Its clock is its own
+// (it starts on 2026-11-03 and moves a second a write), so a scheduled_at is held to that date. In a test:
 //
 //	site := nildatest.NewSite()
 //	site.SetSite(nilda.Site{Title: "Santoor", BaseURL: "https://santoor.example"})
@@ -70,23 +85,29 @@ type SitePage struct {
 	Type  string
 	Title string
 	Slug  string
-	// Status is "published" when empty, or "draft".
+	// Status is "published" when empty, or another of Core's: "draft", "pending", "private", or "scheduled", which AddPage
+	// dates a day ahead.
 	Status   string
 	Body     json.RawMessage
 	HeadMeta *nilda.HeadMeta
 	// Layout is the page's layout — after a plugin's write to a published page, the working version it wrote.
 	Layout *nilda.LayoutTree
+	// Locale is the item's language; empty is the site's.
 	Locale string
+	// Excerpt is the body's first words when empty, as Core derives it.
+	Excerpt string
+	// Values are the item's custom-field values, by field name. nil, for an item the site already has, keeps its own.
+	Values map[string]any
+	// Version is how many times the item was edited, 0 for a new one: what a PATCH must name.
+	Version int
+	// PublishedAt is when the item was first published; nil for one that is neither published nor private. AddPage
+	// fills it for one that is.
+	PublishedAt *time.Time
 }
 
 type siteUser struct {
 	nilda.User
 	roles []string
-}
-
-type sitePageState struct {
-	SitePage
-	stamp time.Time
 }
 
 type siteTerm struct {
@@ -172,7 +193,10 @@ func (s *Site) RemoveUser(id string) {
 	}
 }
 
-// AddPage adds a content item and answers its id (one is made when ID is empty).
+// AddPage adds a content item and answers its id (one is made when ID is empty). Over an ID the site has, it is somebody
+// else's edit of that item (the owner in Core's editor): the item is what p says, one version on from what it was,
+// whatever p.Version is. So page, _ := site.Page(id); page.Title = "…"; site.AddPage(page) leaves a plugin holding the
+// version it read before with a stale one.
 func (s *Site) AddPage(p SitePage) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -186,9 +210,9 @@ func (s *Site) AddPage(p SitePage) string {
 		p.Status = "published"
 	}
 	if p.Slug == "" {
-		p.Slug = s.uniqueSlug(p.Type, slugOf(p.Title), "")
+		p.Slug = s.uniqueSlug(p.Type, s.localeOf(&sitePageState{SitePage: p}), slugOf(p.Title), p.ID)
 	}
-	s.put(p)
+	s.putPage(p)
 	return p.ID
 }
 
@@ -200,7 +224,9 @@ func (s *Site) Page(id string) (SitePage, bool) {
 	if !ok {
 		return SitePage{}, false
 	}
-	return it.SitePage, true
+	p := it.SitePage
+	p.Values, p.PublishedAt = cloneValues(it.Values), copyTime(it.PublishedAt)
+	return p, true
 }
 
 // Layout is the layout last written to a content item (its working version, for a published page); false when it has
@@ -381,6 +407,10 @@ func (s *Site) serve(h *Host, w http.ResponseWriter, r *http.Request) {
 	var body map[string]json.RawMessage
 	if r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodPatch {
 		raw, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		if route == "POST content/*" || route == "PATCH content/*/*" {
+			s.writeContent(w, r, parts, raw)
+			return
+		}
 		if len(raw) > 0 && json.Unmarshal(raw, &body) != nil {
 			writeError(w, invalid("the body is not a JSON object"))
 			return
@@ -411,11 +441,17 @@ func (s *Site) serve(h *Host, w http.ResponseWriter, r *http.Request) {
 	case "GET site":
 		answer(w, http.StatusOK, s.site, nil)
 	case "GET pages/*":
+		locale := s.locale() // an item and its translation share a slug, so the request's language says which
+		if code, ok := languageCode(q.Get("locale")); ok {
+			locale = code
+		}
 		for _, id := range s.order {
 			it := s.items[id]
-			if it.Slug == parts[1] && it.Status == "published" && (q.Get("type") == "" || it.Type == q.Get("type")) {
+			if it.Slug == parts[1] && it.Status == "published" && s.localeOf(it) == locale &&
+				(q.Get("type") == "" || it.Type == q.Get("type")) {
 				answer(w, http.StatusOK, nilda.PublishedPage{ID: it.ID, Type: it.Type, Title: it.Title, Slug: it.Slug,
-					Body: it.Body, HeadMeta: it.HeadMeta, Locale: it.Locale}, nil)
+					Excerpt: it.Excerpt, Body: it.Body, PublishedAt: it.PublishedAt, Values: it.Values, HeadMeta: it.HeadMeta,
+					Locale: it.Locale}, nil)
 				return
 			}
 		}
@@ -631,66 +667,23 @@ func (s *Site) serve(h *Host, w http.ResponseWriter, r *http.Request) {
 		answer(w, http.StatusOK, out, nil)
 	case "POST content/*/*/publish":
 		if it, ok := s.typed(w, parts); ok {
-			it.Status, it.stamp = "published", s.tick()
+			s.publishContent(it)
 			answer(w, http.StatusOK, nilda.PublishResult{Status: "published"}, nil)
 		}
-	case "POST content/*":
-		var in struct {
-			Title, Slug, Status string
-			Body                json.RawMessage
+	case "POST content/*/*/translations/*":
+		if src, ok := s.typed(w, parts); ok {
+			it, err := s.translateContent(src, parts[4])
+			if err != nil {
+				writeError(w, err)
+				return
+			}
+			answer(w, http.StatusCreated, contentAnswer(it), nil)
 		}
-		if err := decodeInto(body, &in); err != nil {
-			writeError(w, err)
-			return
-		}
-		if err := nilda.CheckBody(in.Body); err != nil {
-			writeError(w, invalid("body: %s", err.Error()))
-			return
-		}
-		if in.Status == "" {
-			in.Status = "draft"
-		}
-		slug := in.Slug
-		if slug == "" {
-			slug = slugOf(in.Title)
-		}
-		p := SitePage{ID: newID(), Type: parts[1], Title: in.Title, Slug: s.uniqueSlug(parts[1], slug, ""), Status: in.Status,
-			Body: in.Body}
-		s.put(p)
-		answer(w, http.StatusCreated, contentAnswer(s.items[p.ID]), nil)
 	case "GET content/*/*":
 		if it, ok := s.typed(w, parts); ok {
+			w.Header().Set("ETag", versionTag(it))
 			answer(w, http.StatusOK, contentAnswer(it), nil)
 		}
-	case "PATCH content/*/*":
-		it, ok := s.typed(w, parts)
-		if !ok {
-			return
-		}
-		if raw, has := body["body"]; has {
-			if err := nilda.CheckBody(raw); err != nil {
-				writeError(w, invalid("body: %s", err.Error()))
-				return
-			}
-			it.Body = raw
-		}
-		_ = json.Unmarshal(body["title"], &it.Title)
-		var status string
-		if json.Unmarshal(body["status"], &status) == nil && status != "" {
-			// Private too (v0.96.0): Core's graph takes a page there from every status, and a shop hides a members-only
-			// product's page that way.
-			if status != "draft" && status != "published" && status != "private" {
-				writeError(w, invalid("status is draft, published or private, not %q", status))
-				return
-			}
-			it.Status = status // as Core's PATCH: a page published or put back to draft
-		}
-		var slug string
-		if json.Unmarshal(body["slug"], &slug) == nil && slug != "" {
-			it.Slug = s.uniqueSlug(it.Type, slug, it.ID)
-		}
-		it.stamp = s.tick()
-		answer(w, http.StatusOK, contentAnswer(it), nil)
 	case "DELETE content/*/*":
 		if _, ok := s.typed(w, parts); ok {
 			delete(s.items, parts[2])
@@ -701,7 +694,7 @@ func (s *Site) serve(h *Host, w http.ResponseWriter, r *http.Request) {
 					break
 				}
 			}
-			answer(w, http.StatusOK, map[string]bool{"ok": true}, nil)
+			w.WriteHeader(http.StatusNoContent)
 		}
 	case "GET media/*":
 		if m, ok := s.media[parts[1]]; ok {
@@ -836,13 +829,6 @@ func (s *Site) typed(w http.ResponseWriter, parts []string) (*sitePageState, boo
 	return it, true
 }
 
-func (s *Site) put(p SitePage) {
-	if _, ok := s.items[p.ID]; !ok {
-		s.order = append(s.order, p.ID)
-	}
-	s.items[p.ID] = &sitePageState{SitePage: p, stamp: s.tick()}
-}
-
 func (s *Site) tick() time.Time {
 	s.clock = s.clock.Add(time.Second)
 	return s.clock
@@ -930,15 +916,16 @@ func (s *Site) count(termID string) int {
 	return n
 }
 
-func (s *Site) uniqueSlug(contentType, slug, self string) string {
+// uniqueSlug is slug, or the next free "-2", "-3": a slug is one item's per type and language, as in Core.
+func (s *Site) uniqueSlug(contentType, locale, slug, self string) string {
 	if slug == "" {
-		slug = "untitled"
+		slug = "item"
 	}
 	base := slug
 	for n := 2; ; n++ {
 		taken := false
 		for _, it := range s.items {
-			if it.Type == contentType && it.Slug == slug && it.ID != self {
+			if it.Type == contentType && s.localeOf(it) == locale && it.Slug == slug && it.ID != self {
 				taken = true
 				break
 			}
@@ -1148,15 +1135,6 @@ func uuidShape(id string) bool {
 		}
 	}
 	return true
-}
-
-func contentAnswer(it *sitePageState) map[string]any {
-	out := map[string]any{"id": it.ID, "type": it.Type, "status": it.Status, "title": it.Title, "slug": it.Slug,
-		"version": 1, "trashed": false, "values": map[string]any{}, "locale": it.Locale}
-	if len(it.Body) > 0 {
-		out["body"] = it.Body
-	}
-	return out
 }
 
 func checkNodes(nodes []nilda.LayoutNode) error {
