@@ -274,6 +274,15 @@ func (p CommerceProduct) Validate() error {
 		!commerceLine(p.PriceNote, MaxCommerceNote) {
 		return fail("unit_price, stock_note and price_note are one plain line of at most %d characters each", MaxCommerceNote)
 	}
+	if m := p.MembersOnly; m != nil {
+		if strings.TrimSpace(m.Text) == "" || !commerceLine(m.Text, MaxCommerceNote) || !commerceLine(m.JoinLabel, MaxCommerceNote) ||
+			(m.JoinLabel == "") != (m.JoinPath == "") {
+			return fail("members_only is one plain line, and a join link's label with its path or neither")
+		}
+		if err := sitePath("members_only.join_path", m.JoinPath); err != nil {
+			return fail("%v", err)
+		}
+	}
 	currency := ""
 	if p.Facts != nil {
 		if err := p.Facts.Validate(); err != nil {

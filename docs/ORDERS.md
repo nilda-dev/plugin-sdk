@@ -14,6 +14,11 @@ The plugin reads the rest here.
 |---|---|---|
 | `order.get` | `ShopOrderRequest`: the order's id | `ShopOrderResult`: `found`, and the `ShopOrder` — reference, status, `paid`, the buyer's email (only for a plugin that delivers a line of the order, "" for any other) and the language the shop writes to them in, currency, total, and each line's SKU, title, quantity and `quantity_refunded` |
 
+A line bought on a subscription carries `subscription` (`OrderLineSubscription`: `agreement_id`, `cycle`, `period_end`; v0.96.0,
+EXPERIMENTAL) — on the first order and on every renewal, each an order of its own. A plugin that gives something for a line — a
+membership, access — gives it until `period_end`: the next paid renewal brings the next end, and a subscription that stops brings
+none. No stop has to be heard for access to end, and nobody else's agreement has to be read.
+
 One shop answers; nobody answering is an error (fallback `block`), and the plugin tries again at its next pass. The
 buyer's email is personal data: a plugin that requires this contract says in its manifest's `processing` what it does
 with it. The shop gives the address only to a plugin that delivers a line of that order — one whose

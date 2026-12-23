@@ -1,3 +1,5 @@
+const AccessBuy
+const AccessHidden
 const AccountDisconnectHook
 const AccountFinishHook
 const AccountNavAttr
@@ -114,6 +116,7 @@ const CapMediaRead
 const CapMediaWrite
 const CapMenusRead
 const CapMenusWrite
+const CapPageAccess
 const CapPaymentGateway
 const CapPaymentSession
 const CapPersonalData
@@ -221,6 +224,7 @@ const ContractShopCatalog
 const ContractShopDeliverables
 const ContractShopEvents
 const ContractShopFulfilment
+const ContractShopGroups
 const ContractShopImport
 const ContractShopInvoices
 const ContractShopLedger
@@ -315,6 +319,8 @@ const EventContentTrashed
 const EventContentUnpublished
 const EventContentUpdated
 const EventCreditNoteIssued
+const EventCustomerGroupRemoved
+const EventCustomerGroupSet
 const EventEInvoiceStatus
 const EventEmailSuppressed
 const EventFormSubmitted
@@ -327,9 +333,13 @@ const EventFulfilmentProductPut
 const EventFulfilmentProductRemoved
 const EventFulfilmentReported
 const EventFulfilmentRequested
+const EventGroupMemberEnded
+const EventGroupMemberSet
 const EventInvoiceCorrected
 const EventInvoiceIssued
 const EventMarketingConsentChanged
+const EventProductAccessRemoved
+const EventProductAccessSet
 const EventProductOptionsSet
 const EventProductOptionsUndone
 const EventRenewalFailed
@@ -443,6 +453,24 @@ const FulfilmentWaiting
 const FulfilmentWantsCancel
 const FulfilmentWantsNothing
 const FulfilmentWantsSubmit
+const GroupMemberRecord
+const GroupNameTaken
+const GroupNoCustomer
+const GroupProductLocked
+const GroupRecord
+const GroupStale
+const GroupUndoneAlready
+const GroupUnknown
+const GroupUnknownSKU
+const GroupUnknownWrite
+const GroupWrongCurrency
+const GroupsAccessRemove
+const GroupsAccessSet
+const GroupsGroupRemove
+const GroupsGroupSet
+const GroupsMemberEnd
+const GroupsMemberSet
+const GroupsRead
 const HookAuthComplete
 const HookAuthDescribe
 const HookAuthStart
@@ -455,6 +483,7 @@ const HookCommerceProductForContent
 const HookCommerceProducts
 const HookFieldChoices
 const HookFieldValidate
+const HookPageAccess
 const HookPaymentCapture
 const HookPaymentConfirm
 const HookPaymentDescribe
@@ -546,6 +575,7 @@ const MarketingPending
 const MarketingSubscribed
 const MarketingUnknownContact
 const MarketingUnsubscribed
+const MaxAccessGroup
 const MaxAccountSectionLabel
 const MaxAccountSectionOrder
 const MaxAccountSectionPath
@@ -604,6 +634,9 @@ const MaxFulfilmentImages
 const MaxFulfilmentLines
 const MaxFulfilmentQuantity
 const MaxFulfilmentVariants
+const MaxGroupMemberAhead
+const MaxGroupName
+const MaxGroupPrices
 const MaxImportBatch
 const MaxImportCallID
 const MaxImportInputBytes
@@ -724,6 +757,9 @@ const MaxOptionProblem
 const MaxOptionSKUs
 const MaxOptionText
 const MaxPageBulkActions
+const MaxPageNoticeLabel
+const MaxPageNoticeText
+const MaxPageNoticeTitle
 const MaxPaymentAgreement
 const MaxPaymentCycle
 const MaxPaymentLineName
@@ -887,6 +923,7 @@ const PrivacyBasisLegalObligation
 const PrivacyHookBudget
 const PrivacyLinkMerged
 const PrivacyLinkTypedByAccount
+const ProductAccessRecord
 const ProductOptionsRecord
 const ProtocolVersion
 const RatesInvalid
@@ -1642,6 +1679,9 @@ field CommerceImage.Alt string json:alt
 field CommerceImage.MediaID string json:media_id
 field CommerceImage.Selection map[string]string json:selection
 field CommerceImage.URL string json:url
+field CommerceMembersOnly.JoinLabel string json:join_label
+field CommerceMembersOnly.JoinPath string json:join_path
+field CommerceMembersOnly.Text string json:text
 field CommercePlan.Cancel string json:cancel
 field CommercePlan.ID string json:id
 field CommercePlan.Interval string json:interval
@@ -1664,6 +1704,7 @@ field CommerceProduct.ID string json:id
 field CommerceProduct.Image string json:image
 field CommerceProduct.Images []CommerceImage json:images
 field CommerceProduct.InStock bool json:in_stock
+field CommerceProduct.MembersOnly *CommerceMembersOnly json:members_only
 field CommerceProduct.OldPrice string json:old_price
 field CommerceProduct.Plans []CommercePlan json:plans
 field CommerceProduct.PreOrder *CommercePreOrder json:pre_order
@@ -2023,6 +2064,30 @@ field FulfilmentVariant.SKU string json:sku
 field FulfilmentVariant.Values []string json:values
 field FulfilmentWriteAnswer.Refused string json:refused
 field GRPCPlugin.Impl contract.PluginServiceServer
+field GroupHeld.GroupID string json:group_id
+field GroupHeld.Members int64 json:members
+field GroupHeld.Name string json:name
+field GroupHeld.PercentOff int json:percent_off
+field GroupHeld.Prices []GroupPrice json:prices
+field GroupMemberEndRequest.RecordID string json:record_id
+field GroupMemberEndRequest.Revision int64 json:revision
+field GroupMemberRequest.CustomerUserID string json:customer_user_id
+field GroupMemberRequest.GroupID string json:group_id
+field GroupMemberRequest.Revision int64 json:revision
+field GroupMemberRequest.ValidUntil time.Time json:valid_until
+field GroupPrice.Currency string json:currency
+field GroupPrice.PriceMinor int64 json:price_minor
+field GroupPrice.SKU string json:sku
+field GroupRequest.GroupID string json:group_id
+field GroupRequest.Name string json:name
+field GroupRequest.PercentOff int json:percent_off
+field GroupRequest.Prices []GroupPrice json:prices
+field GroupWriteAnswer.Item string json:item
+field GroupWriteAnswer.Refused string json:refused
+field GroupsReadAnswer.Access []ProductAccessHeld json:access
+field GroupsReadAnswer.Currency string json:currency
+field GroupsReadAnswer.Groups []GroupHeld json:groups
+field GroupsReadAnswer.Opened []string json:opened
 field HTMLBodyLeft.Parts []string
 field HTMLBodyLeft.Pictures int
 field HTMLImage.Alt string
@@ -2371,6 +2436,19 @@ field OrderLineOption.Label string json:label
 field OrderLineOption.Plugin string json:plugin
 field OrderLineOption.PriceMinor int64 json:price_minor
 field OrderLineOption.Text string json:text
+field OrderLineSubscription.AgreementID string json:agreement_id
+field OrderLineSubscription.Cycle int64 json:cycle
+field OrderLineSubscription.PeriodEnd time.Time json:period_end
+field PageAccessAnswer.Allowed bool json:allowed
+field PageAccessAnswer.Gated bool json:gated
+field PageAccessAnswer.Notice *PageAccessNotice json:notice
+field PageAccessNotice.ButtonLabel string json:button_label
+field PageAccessNotice.ButtonPath string json:button_path
+field PageAccessNotice.Text string json:text
+field PageAccessNotice.Title string json:title
+field PageAccessRequest.ContentID string json:content_id
+field PageAccessRequest.Locale string json:locale
+field PageAccessRequest.UserID string json:user_id
 field PageForm.AlwaysAsk bool json:always_ask
 field PageForm.Ask string json:ask
 field PageForm.Confirm string json:confirm
@@ -2744,6 +2822,15 @@ field PrivacyRecord.Phone string json:phone
 field PrivacyRequest.Emails []string json:emails
 field PrivacyRequest.Phones []string json:phones
 field PrivacyRequest.RequestID string json:request_id
+field ProductAccessHeld.GroupIDs []string json:group_ids
+field ProductAccessHeld.Mode string json:mode
+field ProductAccessHeld.PageIDs []string json:page_ids
+field ProductAccessHeld.RecordID string json:record_id
+field ProductAccessHeld.SKU string json:sku
+field ProductAccessRequest.GroupIDs []string json:group_ids
+field ProductAccessRequest.JoinPath string json:join_path
+field ProductAccessRequest.Mode string json:mode
+field ProductAccessRequest.SKU string json:sku
 field ProductOptionGroup.Plugin string json:plugin
 field ProvidedAccountSection.Provider string
 field PublishResult.BecameFrontPage bool json:became_front_page
@@ -3490,6 +3577,7 @@ field ShopOrderLine.Quantity int64 json:quantity
 field ShopOrderLine.QuantityRefunded int64 json:quantity_refunded
 field ShopOrderLine.QuoteID string json:quote_id
 field ShopOrderLine.SKU string json:sku
+field ShopOrderLine.Subscription *OrderLineSubscription json:subscription
 field ShopOrderLine.Title string json:title
 field ShopOrderLine.UnitPriceMinor int64 json:unit_price_minor
 field ShopOrderRequest.OrderID string json:order_id
@@ -3939,6 +4027,7 @@ func DispatchFieldHook(context.Context, *Core, FieldProvider, string, []byte) ([
 func DispatchLinkTargets(context.Context, string, []byte, func(context.Context, LinkTargetsRequest) ([]LinkTarget, error)) ([]byte, bool, error)
 func DispatchMediaUsage(context.Context, string, []byte, func(context.Context, MediaUsageRequest) (MediaUsageResult, error)) ([]byte, bool, error)
 func DispatchObligations(context.Context, ObligationsHolder, string, []byte) ([]byte, bool, error)
+func DispatchPageAccess(context.Context, PageGate, string, []byte) ([]byte, bool, error)
 func DispatchPaymentConsumerHook(context.Context, *Core, PaymentConsumer, string, []byte) ([]byte, bool, error)
 func DispatchPaymentGatewayHook(context.Context, *Core, PaymentGateway, string, []byte) ([]byte, bool, error)
 func DispatchPrivacyHook(context.Context, PersonalDataHolder, string, []byte) ([]byte, bool, error)
@@ -3963,6 +4052,8 @@ func FulfilmentCodes() ([]string)
 func FulfilmentMethods(FulfilmentProvider) ([]ServiceMethod)
 func FulfilmentRefusals() ([]string)
 func FulfilmentStates() ([]string)
+func GroupRefusals() ([]string)
+func GroupsMethods(GroupsProvider) ([]ServiceMethod)
 func GuardRoute(http.Handler) (http.Handler)
 func HTMLBody(string, func(HTMLImage) (string, bool)) (json.RawMessage, HTMLBodyLeft)
 func HTTPClient(time.Duration) (*http.Client)
@@ -4125,6 +4216,13 @@ imethod FulfilmentProvider.RemoveFulfilmentProduct(context.Context, UndoInput) (
 imethod FulfilmentProvider.ReportFulfilment(context.Context, FulfilmentReportRequest) (FulfilmentWriteAnswer, error)
 imethod FulfilmentProvider.UnassignFulfilmentItem(context.Context, UndoInput) (FulfilmentWriteAnswer, error)
 imethod FulfilmentProvider.VoidFulfilmentParcel(context.Context, UndoInput) (FulfilmentWriteAnswer, error)
+imethod GroupsProvider.EndGroupMember(context.Context, GroupMemberEndRequest) (GroupWriteAnswer, error)
+imethod GroupsProvider.ReadGroups(context.Context, GroupsReadRequest) (GroupsReadAnswer, error)
+imethod GroupsProvider.RemoveCustomerGroup(context.Context, UndoInput) (GroupWriteAnswer, error)
+imethod GroupsProvider.RemoveProductAccess(context.Context, UndoInput) (GroupWriteAnswer, error)
+imethod GroupsProvider.SetCustomerGroup(context.Context, GroupRequest) (GroupWriteAnswer, error)
+imethod GroupsProvider.SetGroupMember(context.Context, GroupMemberRequest) (GroupWriteAnswer, error)
+imethod GroupsProvider.SetProductAccess(context.Context, ProductAccessRequest) (GroupWriteAnswer, error)
 imethod Handler.HandleEvent(context.Context, string, []byte) (error)
 imethod Handler.HandleHook(context.Context, string, []byte) ([]byte, error)
 imethod Handler.Init(context.Context, *Core) (InitResult, error)
@@ -4139,6 +4237,7 @@ imethod OptionsProvider.ProductOptionsOf(context.Context, OptionsGetRequest) (Op
 imethod OptionsProvider.SetOptions(context.Context, OptionsSetRequest) (OptionsWriteAnswer, error)
 imethod OptionsProvider.UndoOptions(context.Context, UndoInput) (OptionsWriteAnswer, error)
 imethod OrdersProvider.ShopOrder(context.Context, ShopOrderRequest) (ShopOrderResult, error)
+imethod PageGate.PageAccess(context.Context, PageAccessRequest) (PageAccessAnswer, error)
 imethod PaymentCapturer.CapturePayment(context.Context, PaymentCaptureRequest) (PaymentCaptureResult, error)
 imethod PaymentCapturer.VoidPayment(context.Context, PaymentVoidRequest) (PaymentVoidResult, error)
 imethod PaymentConsumer.ConfirmPayment(context.Context, PaymentSession) (PaymentConfirmResult, error)
@@ -4347,7 +4446,9 @@ method (*Services) CatalogDescription(context.Context) (CatalogDescription, erro
 method (*Services) CatalogPage(context.Context, CatalogPageRequest) (CatalogPage, error)
 method (*Services) CatalogProduct(context.Context, string) (CatalogProductResult, error)
 method (*Services) CreateShippingLabel(context.Context, string, LabelRequest) (LabelResult, error)
+method (*Services) CustomerGroups(context.Context) (GroupsReadAnswer, error)
 method (*Services) DeliveredSKUs(context.Context) (map[string]bool, error)
+method (*Services) EndGroupMember(context.Context, string, GroupMemberEndRequest) (GroupWriteAnswer, error)
 method (*Services) FulfilmentHandover(context.Context, string) (FulfilmentGetAnswer, error)
 method (*Services) FulfilmentHandovers(context.Context, FulfilmentListRequest) (FulfilmentList, error)
 method (*Services) IssueRewardDiscount(context.Context, string, RewardDiscountRequest) (RewardWriteAnswer, error)
@@ -4361,13 +4462,18 @@ method (*Services) PlanShopImport(context.Context, string, ShopImportActRequest)
 method (*Services) ProductOptionsOf(context.Context, string) (OptionsGetAnswer, error)
 method (*Services) PutFulfilmentProduct(context.Context, string, FulfilmentProduct) (FulfilmentProductAnswer, error)
 method (*Services) PutShopImportRecords(context.Context, string, ShopImportBatch) (ShopImportAnswer, error)
+method (*Services) RemoveCustomerGroup(context.Context, string, string) (GroupWriteAnswer, error)
 method (*Services) RemoveFulfilmentProduct(context.Context, string, string) (FulfilmentWriteAnswer, error)
+method (*Services) RemoveProductAccess(context.Context, string, string) (GroupWriteAnswer, error)
 method (*Services) RenewalPayLink(context.Context, SubscriptionPayLinkRequest) (SubscriptionLinkAnswer, error)
 method (*Services) ReportFulfilment(context.Context, string, FulfilmentReportRequest) (FulfilmentWriteAnswer, error)
 method (*Services) ResolveAddress(context.Context, string, AddressResolveRequest) (AddressResolveAnswer, error)
 method (*Services) ResolveMarketingContact(context.Context, string) (MarketingResolveAnswer, error)
 method (*Services) SetAttribute(context.Context, string, AttributeSetRequest) (AttributeWriteAnswer, error)
+method (*Services) SetCustomerGroup(context.Context, string, GroupRequest) (GroupWriteAnswer, error)
 method (*Services) SetEInvoiceStatus(context.Context, string, EInvoiceStatusRequest) (EInvoiceStatusAnswer, error)
+method (*Services) SetGroupMember(context.Context, string, GroupMemberRequest) (GroupWriteAnswer, error)
+method (*Services) SetProductAccess(context.Context, string, ProductAccessRequest) (GroupWriteAnswer, error)
 method (*Services) SetProductOptions(context.Context, string, OptionsSetRequest) (OptionsWriteAnswer, error)
 method (*Services) ShippingDocuments(context.Context, string, DocumentsRequest) (DocumentsResult, error)
 method (*Services) ShippingRates(context.Context, RatesRequest, ServiceCallOptions) ([]CarrierRatesAnswer, []ServiceMiss, error)
@@ -4499,6 +4605,11 @@ method (FulfilmentProduct) Validate() (error)
 method (FulfilmentProductAnswer) Validate() (error)
 method (FulfilmentReportRequest) Validate() (error)
 method (FulfilmentWriteAnswer) Validate() (error)
+method (GroupMemberEndRequest) Validate() (error)
+method (GroupMemberRequest) Validate() (error)
+method (GroupRequest) Validate() (error)
+method (GroupWriteAnswer) Validate() (error)
+method (GroupsReadAnswer) Validate() (error)
 method (HTMLBodyLeft) Any() (bool)
 method (ImportCall) Validate() (error)
 method (ItemOptionsAnswer) Validate() (error)
@@ -4531,6 +4642,7 @@ method (OptionGroup) Validate() (error)
 method (OptionsGetAnswer) Validate() (error)
 method (OptionsSetRequest) Validate() (error)
 method (OptionsWriteAnswer) Validate() (error)
+method (PageAccessAnswer) Validate() (error)
 method (PageForm) MarshalJSON() ([]byte, error)
 method (PageForm) Validate() (error)
 method (Parcel) Validate() (error)
@@ -4568,6 +4680,7 @@ method (PrivacyErasure) Validate() (error)
 method (PrivacyExport) Validate(PrivacyRequest) (error)
 method (PrivacyRequest) Asked(string) (bool)
 method (PrivacyRequest) AskedPhone(string) (bool)
+method (ProductAccessRequest) Validate() (error)
 method (ProductOptionGroup) Name() (string)
 method (ProductOptions) Pick(string, map[string]json.RawMessage) (PickedOptions, error)
 method (ProvidedAccountSection) ID() (string)
@@ -4768,6 +4881,7 @@ type CommerceFacets
 type CommerceFacts
 type CommerceFilters
 type CommerceImage
+type CommerceMembersOnly
 type CommercePlan
 type CommercePreOrder
 type CommercePriceGroups
@@ -4850,6 +4964,15 @@ type FulfilmentTask
 type FulfilmentVariant
 type FulfilmentWriteAnswer
 type GRPCPlugin
+type GroupHeld
+type GroupMemberEndRequest
+type GroupMemberRequest
+type GroupPrice
+type GroupRequest
+type GroupWriteAnswer
+type GroupsProvider
+type GroupsReadAnswer
+type GroupsReadRequest
 type HTMLBodyLeft
 type HTMLImage
 type HTTPOptions
@@ -4928,8 +5051,13 @@ type OptionsSetRequest
 type OptionsWriteAnswer
 type OrderLineChoice
 type OrderLineOption
+type OrderLineSubscription
 type OrdersProvider
+type PageAccessAnswer
+type PageAccessNotice
+type PageAccessRequest
 type PageForm
+type PageGate
 type PageMobile
 type PagePick
 type Paging
@@ -5009,6 +5137,8 @@ type PrivacyLinked
 type PrivacyPolicy
 type PrivacyRecord
 type PrivacyRequest
+type ProductAccessHeld
+type ProductAccessRequest
 type ProductOptionGroup
 type ProductOptions
 type ProvidedAccountSection

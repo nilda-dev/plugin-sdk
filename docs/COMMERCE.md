@@ -237,6 +237,13 @@ distinct `ID` of at most `MaxCommercePlanID` bytes; a name, a price and every pr
 `MaxCommerceNote` characters; a rhythm `plan.set` takes; terms `SubscriptionCycles.Validate` takes; a choice naming only
 the product's plans, each once, with a price. An older Core ignores `Plans` and draws the one-time purchase alone.
 
+### For members only: `MembersOnly` (v0.96.0, EXPERIMENTAL)
+
+An item this call's viewer may see and not buy answers `MembersOnly` (`CommerceMembersOnly`: one line, and a join link to a
+path of this site). Core draws it in place of the buying controls. It holds nothing by itself: your add-to-cart and your
+checkout refuse the sale, and an older Core, which ignores the field, draws a button whose add you answer with 409. Decide
+it by the viewer's price group alone, as a price is (`docs/SHOP_GROUPS.md`).
+
 ### Machine facts (`Facts`)
 
 `Price` is for a person and Core never parses it. `Facts` (`CommerceFacts`) is the same product for a machine, written into
