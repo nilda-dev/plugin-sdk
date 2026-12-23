@@ -324,6 +324,8 @@ type ShopInvoice struct {
 	IssueDate string    `json:"issue_date"`
 	IssuedAt  time.Time `json:"issued_at"`
 	// SupplyDate is when the sale was made or delivered (Art. 226(7)); DueDate when an unpaid invoice is due.
+	// An invoice with a sum open and no DueDate asks nobody for it: the payment service holds the money, or its order is over,
+	// or all its money went back. It is how things stand when the document is read, as PayTo is.
 	SupplyDate string `json:"supply_date"`
 	DueDate    string `json:"due_date,omitempty"`
 	OrderID    string `json:"order_id"`
