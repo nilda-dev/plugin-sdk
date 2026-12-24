@@ -37,12 +37,7 @@ var aheadOfCore = map[string]struct {
 
 	// Core landed the catalogue effect (v0.92.0: EffectCatalogue, Rule.AssistantOnly) in core claude/effect-catalogue.
 
-	// A private page a plugin may open to one visitor (pageaccess.go; the memberships plugin): Core registers the capability
-	// and asks the question in the step that takes the tag of this surface (core claude/memberships-page-access).
-	"capability page_access": {"Core registers CapPageAccess with the tag that has pageaccess.go",
-		[]string{"internal", "plugin", "schema_capabilities.go"}, `CapPageAccess`},
-	"hook page.access": {"Core's filterHooks admits page.access by page_access with the same tag",
-		[]string{"internal", "plugin", "renderassets.go"}, `HookPageAccess`},
+	// Core landed the private page a plugin may open to one visitor (v0.96.0: page_access, page.access) in core #1394.
 }
 
 // coreLacks reports whether item is SDK surface Core does not serve yet (aheadOfCore).

@@ -203,7 +203,7 @@ func TestTheGuideSaysAHostedSiteWithoutThePlanRunsOnlyReadAbilities(t *testing.T
 		!strings.Contains(changes, "ctx, ok := s.undoSession(ctx, opt.Record)") ||
 		!strings.Contains(changes, "ctx, signedIn := s.undoSession(ctx, false) if call.Check != nil { return signedIn && s.undoStillHolds(ctx, call.Check) }") ||
 		// …or asks the tool's own comparison (Core's StillAsLeft, 2026-12-22), a read of one of Core's own tools.
-		!strings.Contains(changes, "holds, err := t.StillAsLeft(module.WithLedgerUndo(ctx), v, call.Args)") ||
+		!strings.Contains(changes, "holds, err := t.StillAsLeft(module.WithLedgerUndo(ctx), v, onlyStagedWas(call.Args, fields))") ||
 		!strings.Contains(changes, "ctx = withPersonsUndo(withPanelSession(ctx, user, string(ClassAccess)))") ||
 		!strings.Contains(changes, "doc, err := s.invokeForCore(ctx, call.Tool, call.Args)") ||
 		// invokeForCore is still the ordinary door: InvokeForChat, so enter() and its policy gate decide the inverse like
@@ -211,6 +211,15 @@ func TestTheGuideSaysAHostedSiteWithoutThePlanRunsOnlyReadAbilities(t *testing.T
 		!strings.Contains(flat(coreSource(t, "internal", "agent", "plannedsource.go")),
 			"return decodePlannedResult(s.InvokeForChat(withCoreReading(ctx), tool, args))") {
 		t.Error("core's way past the AI-execution line is no longer a person's Undo alone (RunUndo) — re-read the guide's hosted-site sentence")
+	}
+	// Core's undoover.go opens the same session twice more (UndoOver, UndoStanding): both only read and preview what an undo would
+	// find, and run no inverse. Counted over the whole package, so a door in any other file cannot appear unread.
+	over := flat(coreSource(t, "internal", "agent", "undoover.go"))
+	if strings.Count(over, "undoSession(") != 2 ||
+		!strings.Contains(over, "func (s *Service) UndoOver(ctx context.Context, raw json.RawMessage, later []json.RawMessage) aichanges.Found {") ||
+		!strings.Contains(over, "func (s *Service) UndoStanding(ctx context.Context, raw json.RawMessage) (aichanges.Standing, bool) {") ||
+		strings.Contains(over, "runInverse(") {
+		t.Error("core's undoover.go opens the undo session for more than reading what stands there — re-read the guide's hosted-site sentence")
 	}
 	// The canvas mark's one setter is the module-tool wrapper (Core's own verbs, from their CanvasEdit declaration): its
 	// declaration and that one call are the only two mentions in Core's agent package, and the ability runner is not one.
@@ -225,11 +234,18 @@ func TestTheGuideSaysAHostedSiteWithoutThePlanRunsOnlyReadAbilities(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	marks := 0
+	marks, undoDoors, undoMarks := 0, 0, 0
 	for _, e := range entries {
 		if n := e.Name(); strings.HasSuffix(n, ".go") && !strings.HasSuffix(n, "_test.go") {
-			marks += strings.Count(coreSource(t, "internal", "agent", n), "withCanvasEdit(")
+			src := coreSource(t, "internal", "agent", n)
+			marks += strings.Count(src, "withCanvasEdit(")
+			undoDoors += strings.Count(src, "undoSession(")
+			undoMarks += strings.Count(src, "withPersonsUndo(")
 		}
+	}
+	if undoDoors != 5 || undoMarks != 2 {
+		t.Errorf("core's agent package mentions undoSession( %d times and withPersonsUndo( %d times, want 5 and 2 — "+
+			"re-read the guide's hosted-site sentence", undoDoors, undoMarks)
 	}
 	if marks != 2 {
 		t.Errorf("core's agent package mentions withCanvasEdit( %d times, want its declaration and the module-tool "+
