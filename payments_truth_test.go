@@ -759,9 +759,9 @@ func TestAHoldReportsRulesAreCores(t *testing.T) {
 	kit := flat(readText(t, "nildatest/paymentcapture.go"))
 	for _, c := range []struct{ core, kit, rule string }{
 		{"case !at.After(now): return now", "case !at.After(now): return now", "a deadline already past is kept as now"},
-		{"if cur.CaptureRequestedMinor != nil || cur.VoidRequested { if cur.Status == StatusAuthorized { return false, nil",
-			"if s.CaptureRequestedMinor > 0 || s.VoidRequested { if s.Status == nilda.PaymentAuthorized { return *s, nil",
-			"a capture or void asked decides the hold"},
+		{"if (cur.CaptureRequestedMinor != nil || cur.VoidRequested) && !pageOpen(cur) { if cur.Status == StatusAuthorized { return false, nil",
+			"if (s.CaptureRequestedMinor > 0 || s.VoidRequested) && !pageOpen(*s) { // a hold on a page being ended: taken, then let go if s.Status == nilda.PaymentAuthorized { return *s, nil",
+			"a capture or void asked decides the hold, but one of a page being ended"},
 		{"if held(cur.Status, cur.FailureCode) { return false, apperr.Conflict(",
 			"if s.Status == nilda.PaymentPending && s.FailureCode == nilda.PaymentFailAmountMismatch { return nil, &apiError{http.StatusConflict",
 			"a session held for a person refuses a hold"},
@@ -798,6 +798,8 @@ func TestDoorD5sRulesAreCores(t *testing.T) {
 	inperson := flat(corePaymentsSource(t, "internal", "payments", "inperson.go"))
 	saved := flat(corePaymentsSource(t, "internal", "payments", "saved.go"))
 	capture := flat(corePaymentsSource(t, "internal", "payments", "capture.go"))
+	endpage := flat(corePaymentsSource(t, "internal", "payments", "endpage.go"))
+	service := flat(corePaymentsSource(t, "internal", "payments", "service.go"))
 	kit := flat(readText(t, "nildatest/paymentinperson.go"))
 	kitSaved := flat(readText(t, "nildatest/paymentsaved.go"))
 	kitCapture := flat(readText(t, "nildatest/paymentcapture.go"))
@@ -837,7 +839,7 @@ func TestDoorD5sRulesAreCores(t *testing.T) {
 		{inperson, "inperson.go", "utf8.RuneCountInString(r.Label) > maxReaderLabel || !plainLine(r.Label) {"},
 		{sdkInPerson, "paymentinperson.go", "utf8.RuneCountInString(r.Label) > maxReaderLabel || !plainLine(r.Label) {"},
 		// What a void may let go, and when it is no longer owed.
-		{inperson, "inperson.go", "return cur.Status == StatusAuthorized || (cur.Status == StatusPending && cur.Reader != \"\" && cur.FailureCode != FailAmountMismatch)"},
+		{inperson, "inperson.go", "return cur.Status == StatusAuthorized || pageOpen(cur) || (cur.Status == StatusPending && cur.Reader != \"\" && cur.FailureCode != FailAmountMismatch)"},
 		{capture, "capture.go", "case !voidable(cur): return false, conflict(cur.Status)"},
 		{capture, "capture.go", "return voidable(cur) && cur.VoidRequested &&"},
 		// Core states the owed-hold rule once, in holdOwed (core #378), and asks it as !holdOwed(cur): the same rule as before.
@@ -846,7 +848,15 @@ func TestDoorD5sRulesAreCores(t *testing.T) {
 		{kitCapture, "nildatest/paymentcapture.go", "if s.Status == nilda.PaymentAuthorized || (s.VoidRequested && voidable(*s)) { return false }"},
 		{capture, "capture.go", "case cur.Status == StatusCreated && cur.Reader != \"\":"},
 		{kitCapture, "nildatest/paymentcapture.go", "case s.Status == nilda.PaymentCreated && s.Reader != \"\":"},
-		{kit, "nildatest/paymentinperson.go", "return s.Status == nilda.PaymentAuthorized || (s.Status == nilda.PaymentPending && s.Reader != \"\" && s.FailureCode != nilda.PaymentFailAmountMismatch)"},
+		{kit, "nildatest/paymentinperson.go", "return s.Status == nilda.PaymentAuthorized || pageOpen(s) || (s.Status == nilda.PaymentPending && s.Reader != \"\" && s.FailureCode != nilda.PaymentFailAmountMismatch)"},
+		// A payment page its payer left (end_session): what is one, and the two asks that refuse each other.
+		{endpage, "endpage.go", `const SupportEndSession = "` + SupportEndSession + `"`},
+		{endpage, "endpage.go", "return cur.Status == StatusRedirected && slices.Contains(cur.Supports, SupportEndSession)"},
+		{kit, "nildatest/paymentinperson.go", "return s.Status == nilda.PaymentRedirected && nilda.Supports(s.Supports, nilda.SupportEndSession)"},
+		{endpage, "endpage.go", "case cur.ConfirmAskedAt != nil: return apperr.Conflict("},
+		{service, "service.go", "if row.VoidRequested { return ConfirmResult{}, errEnding()"},
+		{capture, "capture.go", "case StatusPending, StatusRedirected: if cur.Status != StatusRedirected {"},
+		{capture, "capture.go", "if r.AmountMinor <= 0 || cur.Status == StatusRedirected {"},
 		// A reader left waiting: Core's figures, the kit's too.
 		{inperson, "inperson.go", "readerWait = 5 * time.Minute"},
 		{kit, "nildatest/paymentinperson.go", "readerWait = 5 * time.Minute"},

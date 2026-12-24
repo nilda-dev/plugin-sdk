@@ -1146,6 +1146,7 @@ const SubscriptionUnknownSKU
 const SubscriptionUnknownWrite
 const SupportCardPresent
 const SupportDisputes
+const SupportEndSession
 const SupportManualCapture
 const SupportPartialRefund
 const SupportRefund

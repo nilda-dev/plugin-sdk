@@ -1307,9 +1307,14 @@ func (p *Payments) confirm(ctx context.Context, s nilda.PaymentSession) (any, er
 		return nil, conflict(&s)
 	}
 	// The payer approved at the processor: the amount they approved is the amount, so the session is re-priced no more.
+	// One its consumer is calling off is refused, as Core refuses it: the page was given up, so nothing may be taken there.
 	p.mu.Lock()
 	p.approved[s.ID] = true
+	callingOff := p.sessions[s.ID].VoidRequested
 	p.mu.Unlock()
+	if callingOff {
+		return nil, errCallingOff()
+	}
 	c, ok := p.installedConsumer(s.Consumer)
 	if !ok {
 		return nil, &apiError{http.StatusServiceUnavailable, "UNAVAILABLE",
@@ -1339,8 +1344,21 @@ func (p *Payments) confirm(ctx context.Context, s nilda.PaymentSession) (any, er
 			p.move(live, nilda.PaymentRejected)
 		}
 		p.mu.Unlock()
+		return res, nil
+	}
+	// Ended while the consumer was asked: its yes is about a payment that is over (Core's keepOpenForCapture).
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if live := p.sessions[s.ID]; live.Status != nilda.PaymentCreated && live.Status != nilda.PaymentRedirected &&
+		live.Status != nilda.PaymentPending {
+		return nil, conflict(live)
 	}
 	return res, nil
+}
+
+// errCallingOff is Core's answer to a gateway that would take the money of a payment its consumer is calling off.
+func errCallingOff() error {
+	return &apiError{http.StatusConflict, "CONFLICT", "this payment is being called off; take nothing"}
 }
 
 func (p *Payments) createRefund(ctx context.Context, caller, sessionID string, params nilda.PaymentRefundParams) (nilda.PaymentRefund, error) {

@@ -7,6 +7,17 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
+## Unreleased (ending a payment page its payer left)
+
+### Added
+
+- **`SupportEndSession`** (`end_session`; docs/PAYMENTS.md, "Ending a payment page"): a method whose payment page can be ended.
+  `Payments.Void` then also takes a `redirected` session, and the gateway's `VoidPayment` answers for its page: `rejected` (nobody
+  can pay there any more) and, for such a session alone, `pending` (the payer had finished; the money is the gateway's own report,
+  so `resolved` is refused) or `redirected` (this page cannot be ended; the consumer hears 409). A gateway that lists it implements `PaymentCapturer`. Once a
+  void was asked, `Payments.Confirm` is refused with 409, and once `Confirm` was asked the void is: an ended page is never captured.
+  Every gateway written before keeps working: without the token the void is refused as it was. `nildatest.Payments` holds the rules.
+
 ## v0.96.0 — 2026-12-23 (doors of the shop: lines somebody else makes and sends, `shop.fulfilment/v1`, its issued documents, `shop.invoices/v1`, its money movements, `shop.ledger/v1`, and customer groups, member prices and members-only products, `shop.groups/v1`; a private page opened to one visitor, `page_access`; the subscription period an order line pays for)
 
 ### Added

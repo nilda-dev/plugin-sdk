@@ -549,7 +549,8 @@ var providerHooks = []struct {
 		_, is := h.(SavedMethodPayer)
 		return gw && is
 	}, []string{HookPaymentForget}},
-	// payment.capture and payment.void only for a gateway that holds money for a later capture (PaymentCapturer).
+	// payment.capture and payment.void only for a gateway that holds money for a later capture, or ends a payment page
+	// (PaymentCapturer).
 	{"PaymentCapturer", func(h Handler) bool {
 		_, gw := h.(PaymentGateway)
 		_, is := h.(PaymentCapturer)

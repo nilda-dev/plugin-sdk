@@ -179,7 +179,7 @@ gateway reporting one is refused:
 | `authentication_required` | gateway | a kept method's charge the payer's bank takes only with the payer present: send them a link to pay on-session (v0.30.0) |
 | `amount_mismatch` | Core, then a person | the processor took a different amount or currency; held `pending` for a person — and kept as the code when that person rejects it |
 | `consumer_refused` | Core | the consumer's confirm step said no |
-| `voided` | Core | the consumer let a hold go (`Payments.Void`, v0.58.0). A hold the PROCESSOR dropped is the gateway's `cancelled` or `expired`, and a hold that passed its deadline uncaptured is Core's `expired` |
+| `voided` | Core | the consumer let a hold go, or ended a payment page (`Payments.Void`, v0.58.0). A hold the PROCESSOR dropped is the gateway's `cancelled` or `expired`, and a hold that passed its deadline uncaptured is Core's `expired` |
 
 **FailureReason** (v0.91.0), a closed set beside `declined` only: WHY the processor said no, when it said and the payer
 may be told. A consumer words it for the payer from its own translation files; `failure_message` stays the processor's
@@ -331,7 +331,7 @@ return nilda.PaymentStartResult{Status: nilda.PaymentRedirected, RedirectURL: ch
 
 ### What else a gateway may do (v0.10.4)
 
-- **Say what each method supports** (`Supports`: `refund`, `partial_refund`, `disputes`, `sync`). Core copies it
+- **Say what each method supports** (`Supports`: `refund`, `partial_refund`, `disputes`, `sync`, `end_session`). Core copies it
   onto every session paid that way and decides refunds by it.
 - **Read the payer's addresses** from the session (`Fulfilment`, `BillingAddress`, `ShippingAddress`) when the
   consumer sent them — for the processor's fraud checks and seller protection; never required.
@@ -386,7 +386,8 @@ lists it implements **`nilda.PaymentCapturer`**, and Serve subscribes it to `pay
      deadline when you learn it, even after a report that named none; a report that names none changes nothing.
    - **Once a capture or void was asked, a hold report moves nothing**: while the session is still `authorized` it is
      the same hold (its deadline included), and once the ask moved it — a slow capture is `pending` — it is refused
-     (409). The processor's "authorized" webhook redelivered after its capture event is the usual case; acknowledge it.
+     (409). The processor's "authorized" webhook redelivered after its capture event is the usual case; acknowledge it. One exception: a hold
+     placed on a page being ended (below) is taken, and the same void then lets it go.
    - **A session held for a person** (`pending`, `amount_mismatch`: the processor reported taking another amount) is
      money taken: a hold on it is refused (409), and the amount reported stays for the person who decides it.
 2. **Capture.** `CapturePayment(ctx, nilda.PaymentCaptureRequest{Session, AmountMinor, IdempotencyKey})` takes
@@ -406,11 +407,29 @@ same capture arrives afterwards and changes nothing. **An answer you do not have
 processor could not be reached, or did not say. Core keeps the capture (or void) asked and asks again, with the same
 key, until it is answered — the error is an answer, not counted against your plugin, as for a refund.
 
+**Ending a payment page (`end_session`).** A payer who presses back, or changes their order, leaves a page somebody can
+still pay on. A method that lists **`end_session`** (`nilda.SupportEndSession`) can end it: Core then sends `payment.void`
+for a session that is still `redirected` — same hook, same key — and you answer what the processor says of the page:
+
+| Answer | When | What Core does |
+|---|---|---|
+| `rejected` | nobody can pay there any more: the processor ended the page (Stripe: expire the Checkout Session), or you take money only after `Payments.Confirm`, which Core refuses from now on (PayPal, a hold) | the session ends `rejected`, `voided` |
+| `pending` | the payer had finished: they paid, or the processor is deciding (a bank debit) | the session is `pending`; your `Resolve` or `Reject` ends it, as always |
+| `redirected` | the processor cannot end this page | nothing changes; the consumer is told 409 |
+
+`resolved` is refused for a page: the money is your report to make, with the instrument, the risk verdict and the kept method a
+void's answer has no room for. Read the page again when the processor refuses to end it: a refusal alone does not say which of
+these it is. Never answer
+`rejected` for a page a payer can still pay on: money reported on a rejected session is refused (409) and left to a person.
+**A void and a `Confirm` never both win**: once the void was asked your `Confirm` is refused with 409 — take nothing — and once
+you asked `Confirm` the void is refused. A void of a page you leave unanswered eight times is dropped, and the session stays
+as it was.
+
 **A void whose answer was lost.** When the processor's own word that the hold is gone arrives first (Stripe's
 `payment_intent.canceled`, PayPal's `PAYMENT.AUTHORIZATION.VOIDED`), report it as you would any cancel —
 `Reject` with `cancelled`, or `expired` for a lapse. On an `authorized` session whose void was asked, Core ends it as
 the void's answer would: `rejected`, `voided`, and the void is no longer owed — so the consumer that let the hold go
-hears that it was voided, never that the payer cancelled.
+hears that it was voided, never that the payer cancelled. The same for a page being ended (`checkout.session.expired`).
 
 **A hold past its deadline.** When `authorization_expires_at` passes and nobody captured, Core asks the gateway to
 look first (`payment.sync`, if you implement `PaymentSyncer`): a capture made at the processor is money, so report
@@ -883,6 +902,11 @@ s, err = pay.Void(ctx, "cancel-"+order.ID, s.ID)                                
 - **Void** lets the hold go: the session ends `rejected` with `voided` (or `resolved`, if the processor had already
   taken it). A session whose capture was asked cannot be voided; voiding twice is no error. `void_requested` is set
   while the gateway has not yet said it let go.
+- **Void also ends a payment page**, while the session is `redirected` and its method lists `end_session`: ask it before you
+  call off an order whose payer went away. `rejected`, `voided`: call the order off, nobody can pay for it now. `resolved` or
+  `pending`: they had paid, so keep it. **409**: the page cannot be ended — an older gateway, a processor that will not, or a payer
+  who has approved — and **503**: no answer yet, Core keeps asking. After both, money may still come; you decide whether the order
+  waits for it.
 - **A refund of an authorized session is refused (409)**: nothing was taken. Void it.
 - **A hold nobody captured** ends `rejected`, `expired` after its deadline (`authorization_expires_at`), once Core
   has asked the gateway whether it was captured at the processor after all. Warn the owner before it does.
