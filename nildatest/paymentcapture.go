@@ -299,7 +299,7 @@ func (p *Payments) authorize(s *nilda.PaymentSession, body []byte) (any, error) 
 	if s.Capture != nilda.CaptureManual {
 		return nil, invalid("this payment was asked to take the money at once, not to hold it; report its money with resolve")
 	}
-	if (s.CaptureRequestedMinor > 0 || s.VoidRequested) && !pageOpen(*s) { // a hold on a page being ended: taken, then let go
+	if (s.CaptureRequestedMinor > 0 || s.VoidRequested) && !pageVoidOwed(*s) { // a hold on a page being ended: taken, then let go
 		if s.Status == nilda.PaymentAuthorized {
 			return *s, nil // the same hold, its capture or void being asked
 		}

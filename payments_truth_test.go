@@ -759,8 +759,8 @@ func TestAHoldReportsRulesAreCores(t *testing.T) {
 	kit := flat(readText(t, "nildatest/paymentcapture.go"))
 	for _, c := range []struct{ core, kit, rule string }{
 		{"case !at.After(now): return now", "case !at.After(now): return now", "a deadline already past is kept as now"},
-		{"if (cur.CaptureRequestedMinor != nil || cur.VoidRequested) && !pageOpen(cur) { if cur.Status == StatusAuthorized { return false, nil",
-			"if (s.CaptureRequestedMinor > 0 || s.VoidRequested) && !pageOpen(*s) { // a hold on a page being ended: taken, then let go if s.Status == nilda.PaymentAuthorized { return *s, nil",
+		{"if (cur.CaptureRequestedMinor != nil || cur.VoidRequested) && !pageVoidOwed(cur) { if cur.Status == StatusAuthorized { return false, nil",
+			"if (s.CaptureRequestedMinor > 0 || s.VoidRequested) && !pageVoidOwed(*s) { // a hold on a page being ended: taken, then let go if s.Status == nilda.PaymentAuthorized { return *s, nil",
 			"a capture or void asked decides the hold, but one of a page being ended"},
 		{"if held(cur.Status, cur.FailureCode) { return false, apperr.Conflict(",
 			"if s.Status == nilda.PaymentPending && s.FailureCode == nilda.PaymentFailAmountMismatch { return nil, &apiError{http.StatusConflict",
@@ -853,6 +853,8 @@ func TestDoorD5sRulesAreCores(t *testing.T) {
 		{endpage, "endpage.go", `const SupportEndSession = "` + SupportEndSession + `"`},
 		{endpage, "endpage.go", "return cur.Status == StatusRedirected && slices.Contains(cur.Supports, SupportEndSession)"},
 		{kit, "nildatest/paymentinperson.go", "return s.Status == nilda.PaymentRedirected && nilda.Supports(s.Supports, nilda.SupportEndSession)"},
+		{endpage, "endpage.go", "return pageOpen(cur) || (cur.Status == StatusExpired && cur.VoidRequested)"},
+		{kit, "nildatest/paymentinperson.go", "return pageOpen(s) || (s.Status == nilda.PaymentExpired && s.VoidRequested)"},
 		{endpage, "endpage.go", "case cur.ConfirmAskedAt != nil: return apperr.Conflict("},
 		{service, "service.go", "if row.VoidRequested { return ConfirmResult{}, errEnding()"},
 		{capture, "capture.go", "case StatusPending, StatusRedirected: if cur.Status != StatusRedirected {"},
