@@ -102,6 +102,8 @@ func (p *Payments) mayReprice(s nilda.PaymentSession) error {
 	case s.Status != nilda.PaymentCreated && s.Status != nilda.PaymentRedirected:
 		return &apiError{http.StatusConflict, "CONFLICT",
 			fmt.Sprintf("this payment is already %s; only one its payer has not approved can be re-priced", s.Status)}
+	case s.VoidRequested:
+		return &apiError{http.StatusConflict, "CONFLICT", "this payment is being called off; its amount is no longer changed"}
 	case p.approved[s.ID]:
 		return &apiError{http.StatusConflict, "CONFLICT",
 			"the payer approved this payment at the processor; the amount they approved is the amount"}

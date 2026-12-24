@@ -29,10 +29,22 @@ func atReader(m nilda.PaymentMethod, params nilda.PaymentSessionParams) error {
 }
 
 // voidable is Core's rule for what a void may let go: a hold (authorized), or a payment still waiting at its card reader
-// (pending, in person) — never one held for a person because the processor took another amount.
+// (pending, in person) — never one held for a person because the processor took another amount — or a payment page its method
+// can end (redirected, end_session).
 func voidable(s nilda.PaymentSession) bool {
-	return s.Status == nilda.PaymentAuthorized ||
+	return s.Status == nilda.PaymentAuthorized || pageOpen(s) ||
 		(s.Status == nilda.PaymentPending && s.Reader != "" && s.FailureCode != nilda.PaymentFailAmountMismatch)
+}
+
+// pageOpen is Core's: a payment still at the processor's page, through a method that can end it.
+func pageOpen(s nilda.PaymentSession) bool {
+	return s.Status == nilda.PaymentRedirected && nilda.Supports(s.Supports, nilda.SupportEndSession)
+}
+
+// pageVoidOwed is Core's: a void asked of the page still lets go of a hold reported now — the page is open, or expired
+// while its gateway still owed its answer (holdDue). Callers hold p.mu.
+func (p *Payments) pageVoidOwed(s nilda.PaymentSession) bool {
+	return pageOpen(s) || (s.Status == nilda.PaymentExpired && s.VoidRequested && p.holdDue[s.ID])
 }
 
 // Core's figures for a reader left waiting (core's internal/payments/inperson.go): a reader's payment waits readerWait

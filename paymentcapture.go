@@ -54,7 +54,13 @@ const (
 // a gateway that implements PaymentCapturer; a describe answer that says otherwise is refused (DispatchPaymentGatewayHook).
 const SupportManualCapture = "manual_capture"
 
-// PaymentFailVoided — Core's: the consumer let the hold go (Payments.Void). Like amount_mismatch and consumer_refused,
+// SupportEndSession: the method can end a payment page its payer has not paid on, so nobody pays there afterwards. The
+// consumer asks with Payments.Void while the session is redirected — its payer pressed back, or changed the order — and the
+// gateway answers payment.void. Core refuses the void (409) on a method that does not list it, as it always did. A method that
+// lists it belongs to a gateway that implements PaymentCapturer (DispatchPaymentGatewayHook).
+const SupportEndSession = "end_session"
+
+// PaymentFailVoided — Core's: the consumer let the hold go, or ended the payment page (Payments.Void). Like amount_mismatch and consumer_refused,
 // a gateway reporting it is refused: a hold the PROCESSOR dropped is reported as cancelled or expired.
 const PaymentFailVoided = "voided"
 
@@ -124,7 +130,8 @@ type PaymentCaptureResult struct {
 	FailureMessage string `json:"failure_message,omitempty"`
 }
 
-// PaymentVoidRequest is what HookPaymentVoid carries: let the session's hold go, under IdempotencyKey.
+// PaymentVoidRequest is what HookPaymentVoid carries: let the session's hold go — or, while Session is redirected, end its
+// payment page — under IdempotencyKey.
 type PaymentVoidRequest struct {
 	Session        PaymentSession `json:"session"`
 	IdempotencyKey string         `json:"idempotency_key"`
@@ -134,6 +141,13 @@ type PaymentVoidRequest struct {
 // no money moves, and Core closes the session rejected / voided — or resolved, when the processor had already taken
 // the money (AmountMinor, as it says): Core books it, and the consumer refunds it if it wants it back. An error, as
 // for a capture, keeps the void asked.
+//
+// For a REDIRECTED session (SupportEndSession) rejected says more: no money can come from that page any more — the processor
+// ended it, or this gateway takes money only after Payments.Confirm, which Core now refuses. Never answer it for a page a
+// payer can still pay on: money reported on a rejected session is a person's to give back. Two more answers are for such a
+// session alone: pending — the payer had finished: they paid, or the processor is deciding — and redirected — the processor
+// cannot end this page: the session stays as it is and Core tells the consumer so (409). Resolved is refused for it: money is
+// your report to make (Resolve), with the instrument, the risk verdict and the kept method this answer has no room for.
 type PaymentVoidResult struct {
 	Status      string `json:"status"`
 	AmountMinor int64  `json:"amount_minor,omitempty"`
@@ -200,12 +214,21 @@ func validCaptureResult(r PaymentCaptureResult) error {
 	return validProviderRef(r.ProviderRef)
 }
 
-func validVoidResult(r PaymentVoidResult) error {
+func validVoidResult(r PaymentVoidResult, s PaymentSession) error {
 	switch r.Status {
 	case PaymentRejected:
+	case PaymentPending, PaymentRedirected:
+		if s.Status != PaymentRedirected {
+			return fmt.Errorf("nilda: payment.void answered %s for a %s session; only a redirected one's page may be paid "+
+				"already or impossible to end", r.Status, s.Status)
+		}
 	case PaymentResolved:
 		if r.AmountMinor <= 0 {
 			return fmt.Errorf("nilda: payment.void answered resolved without the amount the processor had taken")
+		}
+		if s.Status == PaymentRedirected {
+			return fmt.Errorf("nilda: payment.void answered resolved for a payment page; answer pending, and report the money " +
+				"with Payments.Resolve as always")
 		}
 	default:
 		return fmt.Errorf("nilda: payment.void answered status %q; it answers rejected (released) or resolved (already taken)", r.Status)
@@ -254,7 +277,7 @@ func dispatchCaptureHook(ctx context.Context, g PaymentGateway, hook string, pay
 		if err != nil {
 			return nil, true, err
 		}
-		if err := validVoidResult(res); err != nil {
+		if err := validVoidResult(res, in.Session); err != nil {
 			return nil, true, err
 		}
 		b, err := json.Marshal(res)
@@ -310,6 +333,12 @@ func (p *Payments) Capture(ctx context.Context, idempotencyKey, sessionID string
 // Void lets an authorized session's hold go: Core asks the gateway, under the session's lock, and the session ends
 // rejected with FailureCode "voided" — or resolved, if the processor had already taken the money. A session whose
 // capture was asked cannot be voided (409); voiding twice is no error. A 503 is as for Capture.
+//
+// It ends a payment page too: a redirected session whose method lists SupportEndSession, when the payer went away or their
+// order changed. Rejected with "voided": nobody can pay there any more. Pending, or resolved: they had paid. 409: the page
+// cannot be ended (the method does not list it, the processor will not, or the payer has approved and the gateway is taking
+// the money), and the session stays as it was — money may still come. So ask BEFORE you call the order off, and believe the
+// answer.
 func (p *Payments) Void(ctx context.Context, idempotencyKey, sessionID string) (PaymentSession, error) {
 	if err := validIdempotencyKey(idempotencyKey); err != nil {
 		return PaymentSession{}, err

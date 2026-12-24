@@ -86,7 +86,8 @@ func (p *Payments) capture(ctx context.Context, caller, id string, amount int64)
 	return p.askHold(ctx, id)
 }
 
-// void is Core's Void: the consumer's own authorized session's hold let go — or its payment still waiting at a card
+// void is Core's Void: the consumer's own authorized session's hold let go, its payment page ended (redirected, a method
+// listing end_session, its payer not approved yet) — or its payment still waiting at a card
 // reader called off (v0.58.0, door D5). A reader's payment whose start the gateway has not answered yet records the
 // till's Cancel, handed to the reader the moment the start answers (voidAskAfter); a void Core stopped asking is asked
 // again.
@@ -116,6 +117,10 @@ func (p *Payments) void(ctx context.Context, caller, id string) (nilda.PaymentSe
 	case !voidable(*s):
 		p.mu.Unlock()
 		return nilda.PaymentSession{}, conflict(s)
+	case pageOpen(*s) && (p.approved[id] || p.asking[id]):
+		p.mu.Unlock()
+		return nilda.PaymentSession{}, &apiError{http.StatusConflict, "CONFLICT", "the payer approved this payment, or its " +
+			"amount is being changed; it cannot be called off now"}
 	default:
 		s.VoidRequested = true
 		s.UpdatedAt = time.Now().UTC()
@@ -179,9 +184,12 @@ func (p *Payments) askHold(ctx context.Context, id string) (nilda.PaymentSession
 	}
 	if err != nil {
 		p.mu.Lock()
-		if s.Reader != "" && s.CaptureRequestedMinor == 0 {
+		if (s.Reader != "" || pageOpen(*s)) && s.CaptureRequestedMinor == 0 {
 			if p.holdAsks[id]++; p.holdAsks[id] >= maxReaderVoidAsks {
 				delete(p.holdDue, id) // a reader that will not stop: left pending, its void asked, for a person (Decide)
+				if s.Reader == "" {
+					s.VoidRequested = false // a page nobody could end: open until it expires, as if never asked
+				}
 			}
 		}
 		p.mu.Unlock()
@@ -192,6 +200,9 @@ func (p *Payments) askHold(ctx context.Context, id string) (nilda.PaymentSession
 	defer p.mu.Unlock()
 	if p.holdMoot(s) {
 		return *s, nil // settled while the gateway was asked: its answer is about a payment that is over
+	}
+	if pageOpen(snapshot) && s.Status == nilda.PaymentAuthorized {
+		return unanswered(errors.New("it answered for the page, and a hold was placed meanwhile")) // still owed: the hold
 	}
 	delete(p.holdDue, id)
 	delete(p.holdAsks, id)
@@ -210,7 +221,14 @@ func (p *Payments) askHold(ctx context.Context, id string) (nilda.PaymentSession
 		return unanswered(err)
 	}
 	s.VoidRequested = false
-	if res.Status == nilda.PaymentRejected {
+	switch res.Status {
+	case nilda.PaymentRedirected:
+		return nilda.PaymentSession{}, &apiError{http.StatusConflict, "CONFLICT",
+			"the processor cannot end this payment's page; the payer may still pay there"}
+	case nilda.PaymentPending:
+		p.takeAnswer(s, nilda.PaymentPending, 0, res.ProviderRef, "", "")
+		return *s, nil
+	case nilda.PaymentRejected:
 		if res.ProviderRef != "" {
 			s.ProviderRef = res.ProviderRef
 		}
@@ -281,7 +299,7 @@ func (p *Payments) authorize(s *nilda.PaymentSession, body []byte) (any, error) 
 	if s.Capture != nilda.CaptureManual {
 		return nil, invalid("this payment was asked to take the money at once, not to hold it; report its money with resolve")
 	}
-	if s.CaptureRequestedMinor > 0 || s.VoidRequested {
+	if (s.CaptureRequestedMinor > 0 || s.VoidRequested) && !p.pageVoidOwed(*s) { // a hold on a page being ended: taken, then let go
 		if s.Status == nilda.PaymentAuthorized {
 			return *s, nil // the same hold, its capture or void being asked
 		}

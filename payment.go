@@ -797,6 +797,10 @@ func DispatchPaymentGatewayHook(ctx context.Context, _ *Core, g PaymentGateway, 
 					return nil, true, fmt.Errorf("nilda: payment.describe: method %q supports %s, and this gateway "+
 						"does not implement PaymentCapturer — nothing could take what it holds", m.Key, SupportManualCapture)
 				}
+				if Supports(m.Supports, SupportEndSession) {
+					return nil, true, fmt.Errorf("nilda: payment.describe: method %q supports %s, and this gateway "+
+						"does not implement PaymentCapturer — nothing could end its page", m.Key, SupportEndSession)
+				}
 				// The till's cancel is a void: a payment left waiting at a reader must be one the gateway can call off.
 				if Supports(m.Supports, SupportCardPresent) {
 					return nil, true, fmt.Errorf("nilda: payment.describe: method %q supports %s, and this gateway "+
