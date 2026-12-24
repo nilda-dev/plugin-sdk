@@ -42,9 +42,9 @@ func pageOpen(s nilda.PaymentSession) bool {
 }
 
 // pageVoidOwed is Core's: a void asked of the page still lets go of a hold reported now — the page is open, or expired
-// while its gateway had not answered.
-func pageVoidOwed(s nilda.PaymentSession) bool {
-	return pageOpen(s) || (s.Status == nilda.PaymentExpired && s.VoidRequested)
+// while its gateway still owed its answer (holdDue). Callers hold p.mu.
+func (p *Payments) pageVoidOwed(s nilda.PaymentSession) bool {
+	return pageOpen(s) || (s.Status == nilda.PaymentExpired && s.VoidRequested && p.holdDue[s.ID])
 }
 
 // Core's figures for a reader left waiting (core's internal/payments/inperson.go): a reader's payment waits readerWait
