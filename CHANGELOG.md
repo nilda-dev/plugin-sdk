@@ -7,6 +7,16 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
+## v0.98.0 — unreleased (a wait that does not fit is not waited)
+
+### Changed
+
+- **A `Retry-After` longer than a call can wait is no longer waited.** Past ten seconds, or past the context's deadline,
+  `core.API()` returns the `*APIError` at once, where it slept up to ten seconds three times (thirty inside a hook Core
+  stops after five). A wait that fits is waited as before. **A bulk job must now pause for `RetryAfter` and go on**
+  where it relied on the client to sit out a refusal of 11 to 30 seconds.
+- `APIError.RetryAfter` is the server's figure (at most 24 hours); it was cut to ten seconds.
+
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
 ### Added
