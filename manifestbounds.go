@@ -145,7 +145,7 @@ const (
 	// Tables (`tables`).
 
 	// MaxManifestTables bounds tables: a count.
-	MaxManifestTables = 128
+	MaxManifestTables = 152
 	// MaxManifestTableColumns bounds one table's columns: a count.
 	MaxManifestTableColumns = 64
 	// MaxManifestTableNameLen bounds a table's name and a column's: bytes (the name is lowercase ASCII).
@@ -186,7 +186,7 @@ const (
 	// MaxManifestNoticeBodyLen bounds a notice's body, before its {field}s are filled: characters.
 	MaxManifestNoticeBodyLen = 200
 	// MaxManifestProcessing bounds processing: a count.
-	MaxManifestProcessing = 16
+	MaxManifestProcessing = 32
 	// MaxManifestProcessingTextLen bounds a processing entry's what, recipient and retention, each: characters.
 	MaxManifestProcessingTextLen = 400
 
