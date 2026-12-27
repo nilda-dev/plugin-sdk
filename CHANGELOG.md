@@ -14,7 +14,7 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 - **`shop.channels/v1`** (EXPERIMENTAL; `shopchannels.go`; docs/SHOP_CHANNELS.md; the shop's door D7): a plugin that sells the
   shop's goods on a marketplace asks how many of each item can be sold (`stock.get`), sets units aside for a pending order
   (`stock.hold`), records each paid marketplace order as an order to ship (`order.record`, once per marketplace order, with
-  no buyer's email), reads its parcels (`order.get`), and records the parcels, cancellations and refunds the marketplace made.
+  no buyer's email), reads its parcels (`order.get`), and records the parcels, cancellations and refunds the marketplace made; `buyers.forget` removes a disconnected channel's buyers.
   `ChannelShop` and `ChannelMethods` for the shop; `Services.RecordChannelOrder` and its siblings for the plugin;
   `nildatest.ChannelShop` to test against. Nothing provides it until the shop's release that does.
 

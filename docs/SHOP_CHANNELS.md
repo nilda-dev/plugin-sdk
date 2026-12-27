@@ -26,6 +26,7 @@ shop says how many of each item it can sell, so the marketplace offers no more. 
 | `order.cancel` | write, final | units cancelled before they left, and the money given back: they go back on sale |
 | `order.refund` | write, final | money given back for goods that left, or goodwill: no stock moves |
 | `order.notice` | write, final | the buyer asked to cancel, or a person must look: a note and an alert |
+| `buyers.forget` | write, final | the plugin is disconnected or removed: buyers of its sent and cancelled orders are removed now |
 
 Every write follows `WRITE_COMMANDS.md`: a "no" is the answer's `refused` (`ChannelRefusals()`), never an error. The
 client methods make the idempotency key from what the write is for, and the shop also keeps one order per marketplace
@@ -62,6 +63,10 @@ One rule is enough for the plugin: an amount the merchant never receives is neve
 sending, or cancellation). Marketplaces set such limits (Amazon's Data Protection Policy, for one); the plugin holds the
 number as an editable setting, pre-filled with its source. An invoice the law requires keeps its own copy.
 
+A marketplace whose permission ends also asks for its data to go (Amazon's policy 1.7: within 30 days of a seller
+removing the connector's access): the plugin calls `buyers.forget` for that channel when its merchant disconnects it and
+when it winds down to be removed. An order still to be sent keeps its buyer until it is.
+
 The plugin keeps no buyer's address: it reads what it must from the marketplace and hands it to `order.record`.
 
 ## 6. What the plugin holds to
@@ -71,7 +76,7 @@ The plugin keeps no buyer's address: it reads what it must from the marketplace 
 2. Record a parcel back to the marketplace once (`order.get`'s `parcels`; one with `parcel_ref` came from the
    marketplace and is not told back).
 3. Before cancelling at the marketplace for the owner, read `order.get`: a unit that left is refunded, not cancelled.
-4. Before removing itself, offer 0 of every item on the marketplace.
+4. Before removing itself, offer 0 of every item on the marketplace and call `buyers.forget`.
 
 ## 7. Testing
 

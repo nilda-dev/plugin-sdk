@@ -54,7 +54,9 @@ type ChannelShopOrder struct {
 	State  nilda.ChannelOrderState
 	// Notices are what order.notice put on it, in order.
 	Notices []nilda.ChannelNotice
-	refs    map[string]string // "cancel:<ref>", "refund:<ref>", "parcel:<ref>" -> record id
+	// Forgotten: its buyer was removed (buyers.forget).
+	Forgotten bool
+	refs      map[string]string // "cancel:<ref>", "refund:<ref>", "parcel:<ref>" -> record id
 }
 
 // NewChannelShop is a shop that sells in currency and holds no item yet.
@@ -378,6 +380,26 @@ func (s *ChannelShop) NoteChannelOrder(ctx context.Context, req nilda.ChannelNot
 		o.Notices = append(o.Notices, req)
 		return s.next("notice"), ""
 	})
+}
+
+// ForgetChannelBuyers answers buyers.forget.
+func (s *ChannelShop) ForgetChannelBuyers(ctx context.Context, req nilda.ChannelForgetRequest) (nilda.ChannelForgetAnswer, error) {
+	return channelOnce(ctx, s, nilda.ChannelBuyersForget, func(a *nilda.ChannelForgetAnswer) { a.Already = true },
+		func(caller string) (nilda.ChannelForgetAnswer, bool) {
+			var a nilda.ChannelForgetAnswer
+			for _, o := range s.orders {
+				switch {
+				case o.Plugin != caller || o.State.Channel != req.Channel || o.Forgotten:
+				case len(o.left()) > 0:
+					a.Kept++
+				default:
+					o.Sent.ShipTo, o.Forgotten = nilda.ShipAddress{Country: o.Sent.ShipTo.Country}, true
+					a.Forgotten++
+				}
+			}
+			a.RecordID = s.next("forget")
+			return a, true
+		})
 }
 
 // ---- inside ------------------------------------------------------------------------------------------------------

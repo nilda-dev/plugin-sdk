@@ -4344,8 +4344,9 @@ answers `stock.get` (`ChannelStockRequest` → `ChannelStockAnswer` of `ChannelS
 `ChannelOrderAnswer`), `order.get` (`ChannelOrderGetRequest` → `ChannelOrderGetAnswer`, a `ChannelOrderState` of
 `ChannelOrderLine`s and `ChannelParcel`s), `order.ship` (`ChannelShipment`), `order.cancel` (`ChannelCancellation`),
 `order.refund` (`ChannelRefund` of `ChannelRefundLine`s; `order.ship`, `order.cancel` and a parcel name units as
-`ChannelParcelLine`s) and `order.notice` (`ChannelNotice`); the last four answer a
-`ChannelWriteAnswer`, and a `Refused` is one of `ChannelRefusals()`. `Serve` finds it by itself. A marketplace plugin asks
+`ChannelParcelLine`s), `order.notice` (`ChannelNotice`) and `buyers.forget` (`ChannelForgetRequest` →
+`ChannelForgetAnswer`, `Services.ForgetChannelBuyers`); `order.ship`, `order.cancel`, `order.refund`, `order.notice` and
+`stock.release` answer a `ChannelWriteAnswer`, and a `Refused` is one of `ChannelRefusals()`. `Serve` finds it by itself. A marketplace plugin asks
 with `Services.ChannelStock`, `HoldChannelStock`, `ReleaseChannelStock`, `RecordChannelOrder`, `ChannelOrderState`,
 `ShipChannelOrder`, `CancelChannelOrder`, `RefundChannelOrder` and `NoteChannelOrder`; each makes its write's key itself.
 `ship_to.email` is always empty. Test against `nildatest.ChannelShop` (`NewChannelShop`).

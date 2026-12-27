@@ -20,7 +20,7 @@ import (
 // such a buyer, and is told of every cancellation and refund the marketplace made.
 //
 //	shop.channels/v1  the shop PROVIDES, a marketplace plugin USES: stock.get, stock.hold, stock.release, order.record,
-//	                  order.get, order.ship, order.cancel, order.refund, order.notice.
+//	                  order.get, order.ship, order.cancel, order.refund, order.notice, buyers.forget.
 
 // ContractShopChannels is the shop's door for a plugin that sells the shop's goods elsewhere.
 const ContractShopChannels = "shop.channels/v1"
@@ -36,6 +36,7 @@ const (
 	ChannelOrderCancel  = "order.cancel"
 	ChannelOrderRefund  = "order.refund"
 	ChannelOrderNotice  = "order.notice"
+	ChannelBuyersForget = "buyers.forget"
 )
 
 // The records its writes keep, and the events they emit.
@@ -46,14 +47,16 @@ const (
 	ChannelCancelRecord = "channel.cancellation"
 	ChannelRefundRecord = "channel.refund"
 	ChannelNoticeRecord = "channel.notice"
+	ChannelForgetRecord = "channel.forget"
 
-	EventChannelStockHeld      = "ecommerce.channel_stock_held"
-	EventChannelStockReleased  = "ecommerce.channel_stock_released"
-	EventChannelOrderRecorded  = "ecommerce.channel_order_recorded"
-	EventChannelOrderShipped   = "ecommerce.channel_order_shipped"
-	EventChannelOrderCancelled = "ecommerce.channel_order_cancelled"
-	EventChannelOrderRefunded  = "ecommerce.channel_order_refunded"
-	EventChannelOrderNoticed   = "ecommerce.channel_order_noticed"
+	EventChannelStockHeld       = "ecommerce.channel_stock_held"
+	EventChannelStockReleased   = "ecommerce.channel_stock_released"
+	EventChannelOrderRecorded   = "ecommerce.channel_order_recorded"
+	EventChannelOrderShipped    = "ecommerce.channel_order_shipped"
+	EventChannelOrderCancelled  = "ecommerce.channel_order_cancelled"
+	EventChannelOrderRefunded   = "ecommerce.channel_order_refunded"
+	EventChannelOrderNoticed    = "ecommerce.channel_order_noticed"
+	EventChannelBuyersForgotten = "ecommerce.channel_buyers_forgotten"
 )
 
 // Who collected the sale's tax and pays it to the state.
@@ -560,6 +563,37 @@ func (r ChannelNotice) Validate() error {
 		attributeText("note", r.Note, maxChannelText, false))
 }
 
+// ChannelForgetRequest is buyers.forget: the plugin no longer has the marketplace's permission to hold its buyers' data
+// (its merchant disconnected it, or is removing it), so the shop removes them now from every order of that channel that is
+// sent or cancelled. An order still to be sent keeps them, for it must be delivered; personal_data_days removes them
+// after. Ref is the plugin's name for this disconnection: one ref is one write.
+type ChannelForgetRequest struct {
+	Channel string `json:"channel"`
+	Ref     string `json:"ref"`
+}
+
+// Validate refuses a request that names no channel or no ref.
+func (r ChannelForgetRequest) Validate() error {
+	return errors.Join(channelName(r.Channel), attributeText("ref", r.Ref, maxChannelRef, true))
+}
+
+// ChannelForgetAnswer is buyers.forget's answer: how many orders' buyers were removed now, and how many are still to be
+// sent and keep them until then.
+type ChannelForgetAnswer struct {
+	WriteAnswer
+	Refused   string `json:"refused,omitempty"`
+	Forgotten int64  `json:"forgotten"`
+	Kept      int64  `json:"kept"`
+}
+
+// Validate refuses an answer that is neither a record nor a known refusal, or both.
+func (a ChannelForgetAnswer) Validate() error {
+	if a.Forgotten < 0 || a.Kept < 0 {
+		return errors.New("nilda: a count is not below 0")
+	}
+	return channelAnswer(a.WriteAnswer, a.Refused)
+}
+
 // ChannelWriteAnswer is the answer of order.ship, order.cancel, order.refund, order.notice and stock.release.
 type ChannelWriteAnswer struct {
 	WriteAnswer
@@ -617,6 +651,7 @@ type ChannelShop interface {
 	CancelChannelOrder(ctx context.Context, req ChannelCancellation) (ChannelWriteAnswer, error)
 	RefundChannelOrder(ctx context.Context, req ChannelRefund) (ChannelWriteAnswer, error)
 	NoteChannelOrder(ctx context.Context, req ChannelNotice) (ChannelWriteAnswer, error)
+	ForgetChannelBuyers(ctx context.Context, req ChannelForgetRequest) (ChannelForgetAnswer, error)
 }
 
 // ChannelMethods are the shop's channel methods, each checking the request before the shop sees it and the answer before
@@ -638,6 +673,7 @@ func ChannelMethods(p ChannelShop) []ServiceMethod {
 		channelMethod(ChannelOrderCancel, ChannelCancellation.Validate, p.CancelChannelOrder),
 		channelMethod(ChannelOrderRefund, ChannelRefund.Validate, p.RefundChannelOrder),
 		channelMethod(ChannelOrderNotice, ChannelNotice.Validate, p.NoteChannelOrder),
+		channelMethod(ChannelBuyersForget, ChannelForgetRequest.Validate, p.ForgetChannelBuyers),
 	}
 }
 
@@ -706,6 +742,11 @@ func (s *Services) RefundChannelOrder(ctx context.Context, req ChannelRefund) (C
 // NoteChannelOrder puts a notice on a marketplace order.
 func (s *Services) NoteChannelOrder(ctx context.Context, req ChannelNotice) (ChannelWriteAnswer, error) {
 	return channelCall[ChannelWriteAnswer](ctx, s, ChannelOrderNotice, channelKey("notice", req.OrderID, req.NoticeRef), req, req.Validate())
+}
+
+// ForgetChannelBuyers asks the shop to remove a channel's buyers from its sent and cancelled orders now.
+func (s *Services) ForgetChannelBuyers(ctx context.Context, req ChannelForgetRequest) (ChannelForgetAnswer, error) {
+	return channelCall[ChannelForgetAnswer](ctx, s, ChannelBuyersForget, channelKey("forget", req.Channel, req.Ref), req, req.Validate())
 }
 
 // channelKey is a write's idempotency key: the parts, or their digest when they are past what a key holds.

@@ -172,7 +172,9 @@ const CatalogPageMax
 const CatalogProductGet
 const CatalogProductsPage
 const ChannelAlreadyRecorded
+const ChannelBuyersForget
 const ChannelCancelRecord
+const ChannelForgetRecord
 const ChannelHoldRecord
 const ChannelNoticeAttention
 const ChannelNoticeCancelRequested
@@ -338,6 +340,7 @@ const EmailTransactional
 const EmailURL
 const EventAttributeSet
 const EventAttributeUndone
+const EventChannelBuyersForgotten
 const EventChannelOrderCancelled
 const EventChannelOrderNoticed
 const EventChannelOrderRecorded
@@ -1659,6 +1662,11 @@ field ChannelCancellation.CancelRef string json:cancel_ref
 field ChannelCancellation.Lines []ChannelParcelLine json:lines
 field ChannelCancellation.OrderID string json:order_id
 field ChannelCancellation.Reason string json:reason
+field ChannelForgetAnswer.Forgotten int64 json:forgotten
+field ChannelForgetAnswer.Kept int64 json:kept
+field ChannelForgetAnswer.Refused string json:refused
+field ChannelForgetRequest.Channel string json:channel
+field ChannelForgetRequest.Ref string json:ref
 field ChannelHoldAnswer.Refused string json:refused
 field ChannelHoldAnswer.Short []ChannelQuantity json:short
 field ChannelHoldAnswer.UnknownSKUs []string json:unknown_skus
@@ -4340,6 +4348,7 @@ imethod CatalogProvider.DescribeCatalog(context.Context) (CatalogDescription, er
 imethod ChannelShop.CancelChannelOrder(context.Context, ChannelCancellation) (ChannelWriteAnswer, error)
 imethod ChannelShop.ChannelOrderByID(context.Context, ChannelOrderGetRequest) (ChannelOrderGetAnswer, error)
 imethod ChannelShop.ChannelStockOf(context.Context, ChannelStockRequest) (ChannelStockAnswer, error)
+imethod ChannelShop.ForgetChannelBuyers(context.Context, ChannelForgetRequest) (ChannelForgetAnswer, error)
 imethod ChannelShop.HoldChannelStock(context.Context, ChannelHoldRequest) (ChannelHoldAnswer, error)
 imethod ChannelShop.NoteChannelOrder(context.Context, ChannelNotice) (ChannelWriteAnswer, error)
 imethod ChannelShop.RecordChannelOrder(context.Context, ChannelOrder) (ChannelOrderAnswer, error)
@@ -4603,6 +4612,7 @@ method (*Services) CreateShippingLabel(context.Context, string, LabelRequest) (L
 method (*Services) CustomerGroups(context.Context) (GroupsReadAnswer, error)
 method (*Services) DeliveredSKUs(context.Context) (map[string]bool, error)
 method (*Services) EndGroupMember(context.Context, string, GroupMemberEndRequest) (GroupWriteAnswer, error)
+method (*Services) ForgetChannelBuyers(context.Context, ChannelForgetRequest) (ChannelForgetAnswer, error)
 method (*Services) FulfilmentHandover(context.Context, string) (FulfilmentGetAnswer, error)
 method (*Services) FulfilmentHandovers(context.Context, FulfilmentListRequest) (FulfilmentList, error)
 method (*Services) HoldChannelStock(context.Context, ChannelHoldRequest) (ChannelHoldAnswer, error)
@@ -4712,6 +4722,8 @@ method (CatalogProductRequest) Validate() (error)
 method (CatalogProductResult) Validate() (error)
 method (CatalogVariant) Validate() (error)
 method (ChannelCancellation) Validate() (error)
+method (ChannelForgetAnswer) Validate() (error)
+method (ChannelForgetRequest) Validate() (error)
 method (ChannelHoldAnswer) Validate() (error)
 method (ChannelHoldRequest) Validate() (error)
 method (ChannelNotice) Validate() (error)
@@ -5038,6 +5050,8 @@ type CatalogProvider
 type CatalogUnitPricing
 type CatalogVariant
 type ChannelCancellation
+type ChannelForgetAnswer
+type ChannelForgetRequest
 type ChannelHoldAnswer
 type ChannelHoldRequest
 type ChannelLine

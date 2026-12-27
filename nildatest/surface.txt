@@ -28,6 +28,7 @@ field AttributeRefusal.Unanswered []string
 field AttributeSnapshot.Label string
 field AttributeSnapshot.OnOrder bool
 field AttributeSnapshot.Type string
+field ChannelShopOrder.Forgotten bool
 field ChannelShopOrder.Notices []nilda.ChannelNotice
 field ChannelShopOrder.Plugin string
 field ChannelShopOrder.Sent nilda.ChannelOrder
@@ -235,6 +236,7 @@ method (*ChannelShop) CancelChannelOrder(context.Context, nilda.ChannelCancellat
 method (*ChannelShop) ChannelOrderByID(context.Context, nilda.ChannelOrderGetRequest) (nilda.ChannelOrderGetAnswer, error)
 method (*ChannelShop) ChannelStockOf(context.Context, nilda.ChannelStockRequest) (nilda.ChannelStockAnswer, error)
 method (*ChannelShop) Expire(time.Time)
+method (*ChannelShop) ForgetChannelBuyers(context.Context, nilda.ChannelForgetRequest) (nilda.ChannelForgetAnswer, error)
 method (*ChannelShop) HoldChannelStock(context.Context, nilda.ChannelHoldRequest) (nilda.ChannelHoldAnswer, error)
 method (*ChannelShop) NoteChannelOrder(context.Context, nilda.ChannelNotice) (nilda.ChannelWriteAnswer, error)
 method (*ChannelShop) Order(string) (ChannelShopOrder, bool)

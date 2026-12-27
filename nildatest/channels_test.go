@@ -133,6 +133,28 @@ func TestAChannelOrderIsShippedCancelledAndRefunded(t *testing.T) {
 	}
 }
 
+func TestAChannelsBuyersAreForgottenOnceSent(t *testing.T) {
+	ctx := context.Background()
+	shop, s := channelDesk(t)
+	first, err := s.RecordChannelOrder(ctx, sale("555-1", 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RecordChannelOrder(ctx, sale("555-2", 1)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := shop.Ship(first.RecordID, "DHL", "JD"); err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.ForgetChannelBuyers(ctx, nilda.ChannelForgetRequest{Channel: "amazon", Ref: "disconnect-1"})
+	if err != nil || a.Forgotten != 1 || a.Kept != 1 {
+		t.Fatalf("%+v, %v", a, err)
+	}
+	if o, _ := shop.Order(first.RecordID); o.Sent.ShipTo.Name != "" || o.Sent.ShipTo.Country != "DE" {
+		t.Fatalf("%+v", o.Sent.ShipTo)
+	}
+}
+
 func TestAnotherPluginsChannelOrderReadsAsNone(t *testing.T) {
 	ctx := context.Background()
 	shop := nildatest.NewChannelShop("EUR")
