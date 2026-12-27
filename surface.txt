@@ -2130,6 +2130,15 @@ field GroupsReadAnswer.Access []ProductAccessHeld json:access
 field GroupsReadAnswer.Currency string json:currency
 field GroupsReadAnswer.Groups []GroupHeld json:groups
 field GroupsReadAnswer.Opened []string json:opened
+field HMRCRateSet.Attribution string json:attribution
+field HMRCRateSet.FetchedAt time.Time json:fetched_at
+field HMRCRateSet.From string json:from
+field HMRCRateSet.LicenceURL string json:licence_url
+field HMRCRateSet.Month string json:month
+field HMRCRateSet.Rates map[string]string json:rates
+field HMRCRateSet.Source string json:source
+field HMRCRateSet.SourceURL string json:source_url
+field HMRCRateSet.To string json:to
 field HTMLBodyLeft.Parts []string
 field HTMLBodyLeft.Pictures int
 field HTMLImage.Alt string
@@ -4568,6 +4577,7 @@ method (*Payments) SupersedeDispute(context.Context, string, string) (PaymentDis
 method (*Payments) Void(context.Context, string, string) (PaymentSession, error)
 method (*Reference) EUVATRates(context.Context, time.Time) (EUVATRateSet, error)
 method (*Reference) ExchangeRates(context.Context, time.Time) (ExchangeRateSet, error)
+method (*Reference) HMRCRates(context.Context, time.Time) (HMRCRateSet, error)
 method (*Reference) PrivacyPolicy(context.Context) (PrivacyPolicy, error)
 method (*Reference) Seller(context.Context) (Seller, error)
 method (*Reference) TaxTable(context.Context, time.Time) (TaxTable, error)
@@ -4757,6 +4767,7 @@ method (GroupMemberRequest) Validate() (error)
 method (GroupRequest) Validate() (error)
 method (GroupWriteAnswer) Validate() (error)
 method (GroupsReadAnswer) Validate() (error)
+method (HMRCRateSet) Rate(string, string) (*big.Rat, bool)
 method (HTMLBodyLeft) Any() (bool)
 method (ImportCall) Validate() (error)
 method (ItemOptionsAnswer) Validate() (error)
@@ -5130,6 +5141,7 @@ type GroupWriteAnswer
 type GroupsProvider
 type GroupsReadAnswer
 type GroupsReadRequest
+type HMRCRateSet
 type HTMLBodyLeft
 type HTMLImage
 type HTTPOptions
@@ -5554,6 +5566,7 @@ var AccountVocabulary
 var ErrAddressSuggestLimited
 var ErrCarrierCustomsUnfiled
 var ErrCycleNotHeld
+var ErrHMRCRatesNotHeld
 var ErrImportAnswer
 var ErrMediaStalled
 var ErrNotABody

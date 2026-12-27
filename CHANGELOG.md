@@ -22,6 +22,9 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 
   Nothing uses either until the shop's release that does. Core must be built with this version before it installs a plugin whose
   manifest names one of them.
+- **`Reference().HMRCRates(ctx, at)`** and `HMRCRateSet`: HMRC's exchange rates for the month an instant falls in, in the UK, for UK VAT on
+  a price in another currency. A month that is not held is `ErrHMRCRatesNotHeld`, never another month's rates; an older Core answers the
+  same. `nildatest.Reference` has `SetHMRCRates`. Needs the Core release built on it.
 
 ### Changed
 

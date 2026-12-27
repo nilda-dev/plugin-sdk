@@ -3,6 +3,7 @@ package nilda
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -119,5 +120,46 @@ func TestTheEuroRatesAreReadForAnInstantAndCrossRatesAreExact(t *testing.T) {
 	}
 	if _, ok := set.Rate("EUR", "EUR"); !ok {
 		t.Fatal("EUR to EUR is 1")
+	}
+}
+
+// HMRC'S MONTH is asked for by an instant, a cross rate goes through the pound exactly, and a month that is not held is told apart from a
+// Core that could not answer: a shop stops for the first and tries again for the second.
+func TestHMRCsRatesAreReadForAnInstantAndAMissingMonthIsNoOutage(t *testing.T) {
+	var asked string
+	status := http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = r.URL.Path + "?" + r.URL.Query().Get("at")
+		if status != http.StatusOK {
+			w.WriteHeader(status)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": HMRCRateSet{Month: "2026-07", From: "2026-07-01", To: "2026-07-31",
+			Rates: map[string]string{"USD": "1.3158", "EUR": "1.1408"}, Attribution: "credit", LicenceURL: "https://example.test/ogl"}})
+	}))
+	defer srv.Close()
+	ref := NewCoreForTest("shop", nil, nil, srv.URL, "t", nil).API().Reference()
+	at := time.Date(2026, 7, 1, 0, 30, 0, 0, time.FixedZone("BST", 3600))
+	set, err := ref.HMRCRates(context.Background(), at)
+	if err != nil || asked != "/reference/hmrc-rates?2026-06-30T23:30:00Z" || set.Month != "2026-07" || set.Attribution != "credit" || set.LicenceURL == "" {
+		t.Fatalf("asked %q (%v): %+v", asked, err, set)
+	}
+	if r, ok := set.Rate("EUR", "GBP"); !ok || r.Cmp(big.NewRat(10000, 11408)) != 0 {
+		t.Errorf("GBP per EUR = %v %v", r, ok)
+	}
+	if r, ok := set.Rate("EUR", "USD"); !ok || r.Cmp(big.NewRat(13158, 11408)) != 0 {
+		t.Errorf("USD per EUR = %v %v", r, ok)
+	}
+	if _, ok := set.Rate("GBP", "XXX"); ok {
+		t.Error("an unknown currency has a rate")
+	}
+	status = http.StatusNotFound
+	var refused *APIError
+	if _, err := ref.HMRCRates(context.Background(), at); !errors.Is(err, ErrHMRCRatesNotHeld) || !errors.As(err, &refused) {
+		t.Errorf("a month not held: %v", err)
+	}
+	status = http.StatusForbidden
+	if _, err := ref.HMRCRates(context.Background(), at); err == nil || errors.Is(err, ErrHMRCRatesNotHeld) {
+		t.Errorf("a refusal: %v, want an error that is not \"not held\"", err)
 	}
 }

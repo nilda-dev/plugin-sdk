@@ -2,6 +2,8 @@ package nilda
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"math/big"
 	"net/url"
 	"strings"
@@ -109,12 +111,17 @@ type ExchangeRateSet struct {
 // (a *big.Rat): round it only once, at the amount. ok is false when either currency has no rate in the set; a currency to
 // itself is 1.
 func (s ExchangeRateSet) Rate(from, to string) (*big.Rat, bool) {
+	return rateThrough("EUR", s.Rates, from, to)
+}
+
+// rateThrough is the cross rate of a table of units per 1 base.
+func rateThrough(base string, rates map[string]string, from, to string) (*big.Rat, bool) {
 	from, to = strings.ToUpper(strings.TrimSpace(from)), strings.ToUpper(strings.TrimSpace(to))
 	per := func(cur string) (*big.Rat, bool) {
-		if cur == "EUR" {
+		if cur == base {
 			return big.NewRat(1, 1), true
 		}
-		v, ok := s.Rates[cur]
+		v, ok := rates[cur]
 		if !ok {
 			return nil, false
 		}
@@ -152,6 +159,50 @@ func (r *Reference) ExchangeRates(ctx context.Context, at time.Time) (ExchangeRa
 	q := url.Values{"at": {at.UTC().Format(time.RFC3339)}}
 	if err := r.api.Get(ctx, "/reference/exchange-rates", q, &out); err != nil {
 		return ExchangeRateSet{}, err
+	}
+	return out.Data, nil
+}
+
+// HMRCRateSet is HMRC's exchange rates for one month — the period rates a seller may state UK VAT in sterling at when a price is in another
+// currency (VAT Notice 700, 7.6). Rates are written as HMRC writes them: units of the currency per 1 GBP, as decimal strings, never
+// floats. Month is yyyy-mm; From and To are its first and last day (yyyy-mm-dd), UK time. Show Attribution, with a link to LicenceURL,
+// wherever these rates are shown: the Open Government Licence asks for it.
+type HMRCRateSet struct {
+	Month       string            `json:"month"`
+	From        string            `json:"from"`
+	To          string            `json:"to"`
+	Rates       map[string]string `json:"rates"`
+	Source      string            `json:"source"`
+	SourceURL   string            `json:"source_url"`
+	FetchedAt   time.Time         `json:"fetched_at"`
+	Attribution string            `json:"attribution"`
+	LicenceURL  string            `json:"licence_url"`
+}
+
+// Rate is how many units of to one unit of from buys, through the pound: rates[to] / rates[from], with GBP = 1. Exact (a *big.Rat): round
+// it only once, at the amount. ok is false when either currency has no rate in the set; a currency to itself is 1.
+func (s HMRCRateSet) Rate(from, to string) (*big.Rat, bool) {
+	return rateThrough("GBP", s.Rates, from, to)
+}
+
+// ErrHMRCRatesNotHeld is HMRCRates' answer when the month's rates are not held: HMRC has not published them, nobody has read them yet, or
+// this Core is older than the route. No other month's rates and no other source's stand in for them. Any other error means that the
+// question could not be answered now (match with errors.Is; the APIError stays underneath).
+var ErrHMRCRatesNotHeld = errors.New("nilda: HMRC's exchange rates for that month are not held")
+
+// HMRCRates reads HMRC's rates for the month an instant falls in, in the UK: 23:30 UTC on 30 June is in July there. Ask for an instant of
+// next month to know in time whether its rates are held; Central holds them about a week before it begins. No capability is needed.
+func (r *Reference) HMRCRates(ctx context.Context, at time.Time) (HMRCRateSet, error) {
+	var out struct {
+		Data HMRCRateSet `json:"data"`
+	}
+	q := url.Values{"at": {at.UTC().Format(time.RFC3339)}}
+	if err := r.api.Get(ctx, "/reference/hmrc-rates", q, &out); err != nil {
+		var refused *APIError
+		if errors.As(err, &refused) && refused.NotFound() {
+			return HMRCRateSet{}, fmt.Errorf("%w: %w", ErrHMRCRatesNotHeld, err)
+		}
+		return HMRCRateSet{}, err
 	}
 	return out.Data, nil
 }
