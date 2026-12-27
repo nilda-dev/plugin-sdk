@@ -91,6 +91,47 @@ func TestASecondHoldOfAnOrderReplacesTheFirst(t *testing.T) {
 	}
 }
 
+// A hold taken back and asked again in the same words is a new hold, and can be taken back again.
+func TestAHoldAskedAgainAfterItsReleaseHoldsAgain(t *testing.T) {
+	ctx := context.Background()
+	shop, s := channelDesk(t)
+	ask := nilda.ChannelHoldRequest{Channel: "amazon", ExternalID: "222-8",
+		Lines: []nilda.ChannelQuantity{{SKU: "TEE", Quantity: 2}}, ExpiresAt: time.Now().Add(time.Hour)}
+	for range 2 {
+		h, err := s.HoldChannelStock(ctx, ask)
+		if err != nil || h.Already || shop.Available("TEE") != 1 {
+			t.Fatalf("hold: %+v, %v, left %d", h, err, shop.Available("TEE"))
+		}
+		r, err := s.ReleaseChannelStock(ctx, h.RecordID)
+		if err != nil || r.Refused != "" || r.Already || shop.Available("TEE") != 3 {
+			t.Fatalf("release: %+v, %v, left %d", r, err, shop.Available("TEE"))
+		}
+	}
+}
+
+// A cancellation says where its money is told: with it, or nothing (0) and a refund of its own.
+func TestAChannelCancellationMayCarryNoMoney(t *testing.T) {
+	ctx := context.Background()
+	shop, s := channelDesk(t)
+	a, err := s.RecordChannelOrder(ctx, sale("333-2", 2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	none := int64(0)
+	c, err := s.CancelChannelOrder(ctx, nilda.ChannelCancellation{OrderID: a.RecordID, CancelRef: "c", AmountMinor: &none})
+	if err != nil || c.Refused != "" || shop.Available("TEE") != 3 {
+		t.Fatalf("%+v, %v, left %d", c, err, shop.Available("TEE"))
+	}
+	st, err := s.ChannelOrderState(ctx, nilda.ChannelOrderGetRequest{OrderID: a.RecordID})
+	if err != nil || !st.Order.Cancelled || st.Order.RefundedMinor != 0 {
+		t.Fatalf("%+v, %v", st.Order, err)
+	}
+	r, err := s.RefundChannelOrder(ctx, nilda.ChannelRefund{OrderID: a.RecordID, RefundRef: "r", AmountMinor: 2500})
+	if err != nil || r.Refused != "" {
+		t.Fatalf("%+v, %v", r, err)
+	}
+}
+
 func TestAHoldIsGivenBackByTheOrderOrARelease(t *testing.T) {
 	ctx := context.Background()
 	shop, s := channelDesk(t)

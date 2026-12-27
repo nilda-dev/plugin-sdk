@@ -682,7 +682,10 @@
             }
           },
           "amount_minor": {
-            "type": "integer"
+            "type": [
+              "null",
+              "integer"
+            ]
           },
           "reason": {
             "type": "string"
@@ -763,6 +766,9 @@
             }
           },
           "shipping_minor": {
+            "type": "integer"
+          },
+          "fee_minor": {
             "type": "integer"
           },
           "reason": {

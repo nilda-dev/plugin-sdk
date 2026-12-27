@@ -1657,7 +1657,7 @@ field CatalogVariant.Title string json:title
 field CatalogVariant.UnitPricing *CatalogUnitPricing json:unit_pricing
 field CatalogVariant.Unlisted bool json:unlisted
 field CatalogVariant.WeightGrams *int64 json:weight_grams
-field ChannelCancellation.AmountMinor int64 json:amount_minor
+field ChannelCancellation.AmountMinor *int64 json:amount_minor
 field ChannelCancellation.CancelRef string json:cancel_ref
 field ChannelCancellation.Lines []ChannelParcelLine json:lines
 field ChannelCancellation.OrderID string json:order_id
@@ -1737,6 +1737,7 @@ field ChannelParcelLine.Quantity int64 json:quantity
 field ChannelQuantity.Quantity int64 json:quantity
 field ChannelQuantity.SKU string json:sku
 field ChannelRefund.AmountMinor int64 json:amount_minor
+field ChannelRefund.FeeMinor int64 json:fee_minor
 field ChannelRefund.Lines []ChannelRefundLine json:lines
 field ChannelRefund.OrderID string json:order_id
 field ChannelRefund.Reason string json:reason

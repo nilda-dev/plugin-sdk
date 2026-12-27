@@ -340,12 +340,14 @@ func (s *ChannelShop) CancelChannelOrder(ctx context.Context, req nilda.ChannelC
 			}
 			return "", nilda.ChannelTooMany
 		}
-		amount := req.AmountMinor
-		if amount == 0 {
+		var amount int64
+		switch {
+		case req.AmountMinor != nil:
+			amount = *req.AmountMinor
+		case o.shippedNone() && o.takesAll(lines):
+			amount = o.State.TotalMinor - o.State.RefundedMinor // the whole order: its delivery too
+		default:
 			amount = o.worth(lines)
-			if len(req.Lines) == 0 && o.shippedNone() {
-				amount = o.State.TotalMinor - o.State.RefundedMinor
-			}
 		}
 		if amount > o.State.TotalMinor-o.State.RefundedMinor {
 			return "", nilda.ChannelTooMuch
@@ -538,6 +540,23 @@ func (o *ChannelShopOrder) fits(lines []nilda.ChannelParcelLine) bool {
 	for _, l := range lines {
 		x := o.line(l.ExternalLineID)
 		if x == nil || l.Quantity > x.Quantity-x.Shipped-x.Cancelled {
+			return false
+		}
+	}
+	return true
+}
+
+// takesAll: calling these units off leaves nothing to send.
+func (o *ChannelShopOrder) takesAll(lines []nilda.ChannelParcelLine) bool {
+	left := o.left()
+	for _, l := range left {
+		n := l.Quantity
+		for _, t := range lines {
+			if t.ExternalLineID == l.ExternalLineID {
+				n -= t.Quantity
+			}
+		}
+		if n > 0 {
 			return false
 		}
 	}

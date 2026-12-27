@@ -38,6 +38,11 @@ order and one cancellation, refund and parcel per ref for as long as it keeps th
 an absolute figure: push it to the marketplace as it is (less a buffer the owner may set), never as a change. To keep
 pushes in order, one run at a time reads and pushes a SKU; a later read is never older than an earlier one.
 
+**The order of a run matters.** Read the marketplace's new orders, record or hold them, then `stock.get`, then push. A
+figure read before a marketplace sale reached the shop offers that unit a second time. An order the shop refused
+(`unknown_item`, say) is still sold: the plugin takes its units off what it pushes until it is recorded. Offer nothing
+above 0 when the new orders could not be read.
+
 - `known` false: the shop has no item with that SKU that a marketplace can sell (also a deleted one). Offer 0.
 - `counted` false: the shop sells it without counting. `quantity` says nothing.
 - An item on backorder is offered no more than what is there.
@@ -56,6 +61,13 @@ merchant gets more or cancels on the marketplace.
   issues no invoice for it.
 
 One rule is enough for the plugin: an amount the merchant never receives is never in a price.
+
+**Money back, once.** A marketplace that tells a cancellation's money with it: `order.cancel` with `amount_minor` (or
+none, for what the units cost). One that tells it as a refund of its own: `order.cancel` with `amount_minor` 0, and
+`order.refund` when the refund comes — its lines, if it names any, with quantity 0, as those units are called off already.
+
+**Currency.** The shop keeps an order in the currency the marketplace gives; it converts nothing. **Test orders**
+(`test`) take stock like any other and count in no money report.
 
 ## 5. Personal data
 

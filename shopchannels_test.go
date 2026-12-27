@@ -107,6 +107,31 @@ func TestAChannelRefundsPartsAddUp(t *testing.T) {
 	if err := (ChannelRefund{OrderID: "o", RefundRef: "r", AmountMinor: 1400}).Validate(); err != nil {
 		t.Fatalf("money by amount alone: %v", err)
 	}
+	if err := (ChannelRefund{OrderID: "o", RefundRef: "r", AmountMinor: 200, FeeMinor: 200}).Validate(); err != nil {
+		t.Fatalf("other charges alone: %v", err)
+	}
+}
+
+func TestAChannelHoldEndsAndATrackingLinkIsSecure(t *testing.T) {
+	hold := ChannelHoldRequest{Channel: "amazon", ExternalID: "1", Lines: []ChannelQuantity{{SKU: "TEE", Quantity: 1}}}
+	for _, ends := range []time.Duration{-time.Hour, MaxChannelHold + time.Hour} {
+		hold.ExpiresAt = time.Now().Add(ends)
+		if hold.Validate() == nil {
+			t.Fatalf("a hold ending in %v was accepted", ends)
+		}
+	}
+	hold.ExpiresAt = time.Now().Add(MaxChannelHold)
+	if err := hold.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	parcel := ChannelShipment{OrderID: "o", ParcelRef: "p", ShippedAt: time.Now()}
+	for u, good := range map[string]bool{"": true, "https://t.example/1": true, "HTTPS://t.example/1": true,
+		"http://t.example/1": false, "javascript:alert(1)": false} {
+		parcel.TrackingURL = u
+		if (parcel.Validate() == nil) != good {
+			t.Fatalf("tracking_url %q: %v", u, parcel.Validate())
+		}
+	}
 }
 
 func TestAChannelWritesKeyNamesWhatItIsFor(t *testing.T) {

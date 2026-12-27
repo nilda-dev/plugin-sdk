@@ -2,6 +2,7 @@ package nilda
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -9,6 +10,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -214,8 +216,9 @@ func (r ChannelHoldRequest) Validate() error {
 			return fmt.Errorf("nilda: a hold of %s is of 1 to %d units", l.SKU, MaxChannelQuantity)
 		}
 	}
-	if r.ExpiresAt.IsZero() {
-		return errors.New("nilda: a hold says when it ends (expires_at)")
+	// A hold ends, and not for ever: a minute's difference between two clocks is let pass.
+	if now := time.Now(); !r.ExpiresAt.After(now.Add(-time.Minute)) || r.ExpiresAt.After(now.Add(MaxChannelHold+time.Minute)) {
+		return fmt.Errorf("nilda: a hold says when it ends (expires_at), from now up to %d days", int(MaxChannelHold.Hours()/24))
 	}
 	return nil
 }
@@ -441,6 +444,19 @@ func (a ChannelOrderGetAnswer) Validate() error {
 		if len(o.Lines) == 0 {
 			return errors.New("nilda: a marketplace order has lines")
 		}
+		for _, p := range o.Parcels {
+			if err := channelTrackingURL(p.TrackingURL); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// channelTrackingURL: a tracking link is shown to people and passed on, so it is a secure web address or none.
+func channelTrackingURL(u string) error {
+	if u != "" && (len(u) < len("https://") || !strings.EqualFold(u[:len("https://")], "https://")) {
+		return errors.New("nilda: a tracking_url is an https address")
 	}
 	return nil
 }
@@ -464,7 +480,7 @@ type ChannelShipment struct {
 func (r ChannelShipment) Validate() error {
 	if err := errors.Join(attributeText("order_id", r.OrderID, maxChannelRecord, true), attributeText("parcel_ref", r.ParcelRef, maxChannelRef, true),
 		attributeText("carrier", r.Carrier, maxChannelRef, false), attributeText("tracking_number", r.TrackingNumber, maxChannelRecord, false),
-		attributeText("tracking_url", r.TrackingURL, maxChannelText*4, false)); err != nil {
+		attributeText("tracking_url", r.TrackingURL, maxChannelText*4, false), channelTrackingURL(r.TrackingURL)); err != nil {
 		return err
 	}
 	if r.ShippedAt.IsZero() {
@@ -474,13 +490,19 @@ func (r ChannelShipment) Validate() error {
 }
 
 // ChannelCancellation is order.cancel: the marketplace cancelled units that had not left, and gave their money back.
-// Lines empty: everything not yet sent. AmountMinor 0: what those units cost as recorded (the whole order: all of it).
+// Lines empty: everything not yet sent. A cancellation that leaves nothing to send, with nothing sent, is of the whole
+// order: its delivery goes with it.
+//
+// SAY WHERE ITS MONEY IS TOLD, ONCE. A marketplace that reports a cancellation's money with it: AmountMinor is that
+// figure, or nil for what those units cost as recorded (the whole order: all the order still holds). A marketplace that
+// reports the money as a refund of its own: AmountMinor 0, and the refund comes by order.refund. Both would count it twice.
 type ChannelCancellation struct {
-	OrderID     string              `json:"order_id"`
-	CancelRef   string              `json:"cancel_ref"`
-	Lines       []ChannelParcelLine `json:"lines,omitempty"`
-	AmountMinor int64               `json:"amount_minor,omitempty"`
-	Reason      string              `json:"reason,omitempty"`
+	OrderID   string              `json:"order_id"`
+	CancelRef string              `json:"cancel_ref"`
+	Lines     []ChannelParcelLine `json:"lines,omitempty"`
+	// AmountMinor is the money given back with it; nil: what the units cost as recorded; 0: none with this one.
+	AmountMinor *int64 `json:"amount_minor,omitempty"`
+	Reason      string `json:"reason,omitempty"`
 }
 
 // Validate refuses a cancellation the shop could not record once.
@@ -489,7 +511,7 @@ func (r ChannelCancellation) Validate() error {
 		attributeText("reason", r.Reason, maxChannelText, false)); err != nil {
 		return err
 	}
-	if r.AmountMinor < 0 || r.AmountMinor > maxChannelAmount {
+	if r.AmountMinor != nil && (*r.AmountMinor < 0 || *r.AmountMinor > maxChannelAmount) {
 		return errors.New("nilda: an amount given back is not below 0")
 	}
 	return channelLines(r.Lines, true)
@@ -511,7 +533,9 @@ type ChannelRefund struct {
 	AmountMinor   int64               `json:"amount_minor"`
 	Lines         []ChannelRefundLine `json:"lines,omitempty"`
 	ShippingMinor int64               `json:"shipping_minor,omitempty"`
-	Reason        string              `json:"reason,omitempty"`
+	// FeeMinor is the part that gives back other charges, such as gift wrapping.
+	FeeMinor int64  `json:"fee_minor,omitempty"`
+	Reason   string `json:"reason,omitempty"`
 }
 
 // Validate refuses a refund of nothing, or parts that do not add up to it.
@@ -520,10 +544,10 @@ func (r ChannelRefund) Validate() error {
 		attributeText("reason", r.Reason, maxChannelText, false)); err != nil {
 		return err
 	}
-	if r.AmountMinor <= 0 || r.AmountMinor > maxChannelAmount || r.ShippingMinor < 0 || len(r.Lines) > MaxChannelLines {
+	if r.AmountMinor <= 0 || r.AmountMinor > maxChannelAmount || r.ShippingMinor < 0 || r.FeeMinor < 0 || len(r.Lines) > MaxChannelLines {
 		return errors.New("nilda: a refund gives back an amount above 0")
 	}
-	sum := r.ShippingMinor
+	sum := r.ShippingMinor + r.FeeMinor
 	seen := map[string]bool{}
 	for _, l := range r.Lines {
 		if err := attributeText("external_line_id", l.ExternalLineID, maxChannelRef, true); err != nil {
@@ -535,8 +559,8 @@ func (r ChannelRefund) Validate() error {
 		seen[l.ExternalLineID] = true
 		sum += l.AmountMinor
 	}
-	if (len(r.Lines) > 0 || r.ShippingMinor > 0) && sum != r.AmountMinor {
-		return fmt.Errorf("nilda: the refund's lines and delivery add up to %d, not its amount_minor %d", sum, r.AmountMinor)
+	if (len(r.Lines) > 0 || r.ShippingMinor > 0 || r.FeeMinor > 0) && sum != r.AmountMinor {
+		return fmt.Errorf("nilda: the refund's lines, delivery and fees add up to %d, not its amount_minor %d", sum, r.AmountMinor)
 	}
 	return nil
 }
@@ -719,13 +743,16 @@ func (s *Services) ChannelStock(ctx context.Context, skus []string) (ChannelStoc
 
 // HoldChannelStock sets aside the units of a marketplace's order that is not paid yet.
 func (s *Services) HoldChannelStock(ctx context.Context, req ChannelHoldRequest) (ChannelHoldAnswer, error) {
-	return channelCall[ChannelHoldAnswer](ctx, s, ChannelStockHold, channelAskKey("hold", req.Channel, req.ExternalID, req), req, req.Validate())
+	// Its own key every call: a hold taken back and asked again is a new hold, and the same one asked twice replaces
+	// itself. The retries inside this call share it.
+	return channelCall[ChannelHoldAnswer](ctx, s, ChannelStockHold, channelKey("hold", req.Channel, req.ExternalID, channelNonce()), req, req.Validate())
 }
 
 // ReleaseChannelStock gives a hold's units back.
 func (s *Services) ReleaseChannelStock(ctx context.Context, recordID string) (ChannelWriteAnswer, error) {
 	req := UndoInput{RecordID: recordID}
-	return channelCall[ChannelWriteAnswer](ctx, s, ChannelStockRelease, channelKey("release", recordID), req, channelUndo(req))
+	// Its own key every call too: a later hold of the same order has the same record to release.
+	return channelCall[ChannelWriteAnswer](ctx, s, ChannelStockRelease, channelKey("release", recordID, channelNonce()), req, channelUndo(req))
 }
 
 // RecordChannelOrder records a paid marketplace order in the shop.
@@ -764,9 +791,18 @@ func (s *Services) ForgetChannelBuyers(ctx context.Context, req ChannelForgetReq
 }
 
 // channelKey is a write's idempotency key: the parts, or their digest when they are past what a key holds.
+// channelNonce tells one call's key from another's.
+func channelNonce() string {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return strconv.FormatInt(time.Now().UnixNano(), 16)
+	}
+	return hex.EncodeToString(b[:])
+}
+
 // channelAskKey is the key of a write that may be refused now and accepted later (an item the shop does not have yet), or
-// sent again with other words (a mapping the merchant changed). The shop writes an order, and keeps a hold, once by the
-// marketplace's own id, so the key only has to repeat for the same words: it names them, and the hour, since Core keeps a
+// sent again with other words (a mapping the merchant changed). The shop writes an order once by the marketplace's own
+// id, so the key only has to repeat for the same words: it names them, and the hour, since Core keeps a
 // refusal under its key for a day.
 func channelAskKey(what, channel, external string, req any) string {
 	raw, err := json.Marshal(req)
