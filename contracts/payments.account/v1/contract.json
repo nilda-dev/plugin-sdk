@@ -1,0 +1,216 @@
+{
+  "name": "payments.account/v1",
+  "description": "The merchant's own money at a payment gateway (PAYMENTS_ACCOUNT.md): its balance and its latest payouts to their bank, read at the gateway when asked. A payment plugin provides it and only the site's shop calls it. Read only: no method moves money or changes a payout schedule. A figure the gateway did not say is absent, never zero.",
+  "methods": [
+    {
+      "name": "read",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. This gateway's balance, per currency, and its latest payouts to the merchant's bank, asked now. Each part says whether it was read; a part that was not holds no figure.",
+      "budget_ms": 15000,
+      "retry_class": "failure",
+      "fallback": "skip",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the merchant's money is the shop's to show: its own ability reads it for whoever holds the shop's permission, and each gateway's account_balance for who configures that gateway",
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "test_mode": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "read_at": {
+            "type": "string",
+            "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z)?$"
+          },
+          "balance": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "read",
+                  "permission_missing",
+                  "key_rejected",
+                  "refused",
+                  "unavailable",
+                  "not_connected"
+                ]
+              },
+              "why": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "balances": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    },
+                    "available_minor": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "pending_minor": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "held_minor": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "total_minor": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "currency"
+                  ]
+                },
+                "maxItems": 64
+              },
+              "reserves_reported": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "state",
+              "reserves_reported"
+            ]
+          },
+          "payouts": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "read",
+                  "permission_missing",
+                  "key_rejected",
+                  "refused",
+                  "unavailable",
+                  "not_connected"
+                ]
+              },
+              "why": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "list": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^([A-Z]{3})?$"
+                    },
+                    "amount_minor": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "in_transit",
+                        "paid",
+                        "failed",
+                        "canceled",
+                        "reversed",
+                        "unknown"
+                      ]
+                    },
+                    "created_on": {
+                      "type": "string",
+                      "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$"
+                    },
+                    "expected_on": {
+                      "type": "string",
+                      "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$"
+                    },
+                    "automatic": {
+                      "type": [
+                        "null",
+                        "boolean"
+                      ]
+                    },
+                    "bank_name": {
+                      "type": "string",
+                      "maxLength": 80,
+                      "pattern": "^[^\\x00-\\x1F\\x7F]*$"
+                    },
+                    "bank_last4": {
+                      "type": "string",
+                      "pattern": "^([0-9A-Za-z]{4})?$"
+                    },
+                    "failure_message": {
+                      "type": "string",
+                      "maxLength": 300,
+                      "pattern": "^[^\\x00-\\x1F\\x7F]*$"
+                    }
+                  },
+                  "required": [
+                    "currency",
+                    "status"
+                  ]
+                },
+                "maxItems": 50
+              },
+              "more": {
+                "type": "boolean"
+              },
+              "since_days": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3660
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "connected",
+          "read_at",
+          "balance",
+          "payouts"
+        ]
+      }
+    }
+  ],
+  "status": "experimental"
+}

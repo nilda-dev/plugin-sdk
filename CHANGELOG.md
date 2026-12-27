@@ -7,6 +7,14 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
+## Unreleased
+
+### Added
+
+- **`payments.account/v1`** (experimental; docs/PAYMENTS_ACCOUNT.md): a payment plugin says what the merchant's account at
+  the gateway holds and what it paid out; the site's shop asks. Read only. `PaymentsAccountProvider`,
+  `Services.PaymentsAccounts`.
+
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
 ### Added

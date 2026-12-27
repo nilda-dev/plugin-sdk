@@ -2,14 +2,20 @@ const AccessBuy
 const AccessHidden
 const AccountDisconnectHook
 const AccountFinishHook
+const AccountKeyRejected
 const AccountNavAttr
+const AccountNotConnected
+const AccountPermissionMissing
 const AccountProfileSlot
+const AccountRead
+const AccountRefused
 const AccountSectionOutsideRoutes
 const AccountSectionParam
 const AccountSectionView
 const AccountSectionsDescribe
 const AccountStartHook
 const AccountStatusHook
+const AccountUnavailable
 const AdBrowserKept
 const AdEmailGoogle
 const AdEmailSHA256
@@ -216,6 +222,7 @@ const ConsentGranted
 const ConsentNotTold
 const ConsentUnknown
 const ContractExperimental
+const ContractPaymentsAccount
 const ContractShippingCarrier
 const ContractShopAccountSections
 const ContractShopAttributeValues
@@ -902,6 +909,14 @@ const PaymentReasonTryAgainLater
 const PaymentRedirected
 const PaymentRejected
 const PaymentResolved
+const PaymentsAccountRead
+const PayoutCanceled
+const PayoutFailed
+const PayoutInTransit
+const PayoutPaid
+const PayoutPending
+const PayoutReversed
+const PayoutUnknown
 const PeriodLast30
 const PeriodLastMonth
 const PeriodLastWeek
@@ -2065,6 +2080,8 @@ field FulfilmentVariant.SKU string json:sku
 field FulfilmentVariant.Values []string json:values
 field FulfilmentWriteAnswer.Refused string json:refused
 field GRPCPlugin.Impl contract.PluginServiceServer
+field GatewayAccount.Provider string
+field GatewayAccount.Report PaymentsAccountReport
 field GroupHeld.GroupID string json:group_id
 field GroupHeld.Members int64 json:members
 field GroupHeld.Name string json:name
@@ -2755,6 +2772,35 @@ field PaymentVoidRequest.Session PaymentSession json:session
 field PaymentVoidResult.AmountMinor int64 json:amount_minor
 field PaymentVoidResult.ProviderRef string json:provider_ref
 field PaymentVoidResult.Status string json:status
+field PaymentsAccountBalance.Balances []PaymentsBalanceLine json:balances
+field PaymentsAccountBalance.ReservesReported bool json:reserves_reported
+field PaymentsAccountBalance.State string json:state
+field PaymentsAccountBalance.Why string json:why
+field PaymentsAccountPayouts.List []PaymentsPayout json:list
+field PaymentsAccountPayouts.More bool json:more
+field PaymentsAccountPayouts.SinceDays int json:since_days
+field PaymentsAccountPayouts.State string json:state
+field PaymentsAccountPayouts.Why string json:why
+field PaymentsAccountReport.Balance PaymentsAccountBalance json:balance
+field PaymentsAccountReport.Connected bool json:connected
+field PaymentsAccountReport.Note string json:note
+field PaymentsAccountReport.Payouts PaymentsAccountPayouts json:payouts
+field PaymentsAccountReport.ReadAt string json:read_at
+field PaymentsAccountReport.TestMode *bool json:test_mode
+field PaymentsBalanceLine.AvailableMinor *int64 json:available_minor
+field PaymentsBalanceLine.Currency string json:currency
+field PaymentsBalanceLine.HeldMinor *int64 json:held_minor
+field PaymentsBalanceLine.PendingMinor *int64 json:pending_minor
+field PaymentsBalanceLine.TotalMinor *int64 json:total_minor
+field PaymentsPayout.AmountMinor *int64 json:amount_minor
+field PaymentsPayout.Automatic *bool json:automatic
+field PaymentsPayout.BankLast4 string json:bank_last4
+field PaymentsPayout.BankName string json:bank_name
+field PaymentsPayout.CreatedOn string json:created_on
+field PaymentsPayout.Currency string json:currency
+field PaymentsPayout.ExpectedOn string json:expected_on
+field PaymentsPayout.FailureMessage string json:failure_message
+field PaymentsPayout.Status string json:status
 field PaymentsReadiness.Gateways []PaymentGatewayState json:gateways
 field PaymentsReadiness.MethodsOn int json:methods_on
 field PaymentsReadiness.Test bool json:test
@@ -4097,6 +4143,7 @@ func ParseMinor(string, string) (int64, error)
 func PaymentCanMove(string, string) (bool)
 func PaymentFailureReasons() ([]string)
 func PaymentMarks() ([]string)
+func PaymentsAccountMethods(PaymentsAccountProvider) ([]ServiceMethod)
 func ProtocolForSDK(string) (int, bool)
 func ReadImportCall([]byte) (ImportCall, error)
 func RefundCanMove(string, string) (bool)
@@ -4251,6 +4298,7 @@ imethod PaymentGateway.RefundPayment(context.Context, PaymentRefund, PaymentSess
 imethod PaymentGateway.StartPayment(context.Context, PaymentSession) (PaymentStartResult, error)
 imethod PaymentRepricer.RepricePayment(context.Context, PaymentRepriceRequest) (PaymentRepriceResult, error)
 imethod PaymentSyncer.SyncPayment(context.Context, PaymentSession) (error)
+imethod PaymentsAccountProvider.ReadPaymentsAccount(context.Context) (PaymentsAccountReport, error)
 imethod PersonalDataHolder.ErasePersonalData(context.Context, PrivacyRequest) (PrivacyErasure, error)
 imethod PersonalDataHolder.ExportPersonalData(context.Context, PrivacyRequest) (PrivacyExport, error)
 imethod RewardsProvider.IssueCredit(context.Context, RewardCreditRequest) (RewardWriteAnswer, error)
@@ -4459,6 +4507,7 @@ method (*Services) MarketingContacts(context.Context, MarketingContactsRequest) 
 method (*Services) MarketingOrderContact(context.Context, string) (MarketingOrderContactAnswer, error)
 method (*Services) MethodUpdateLink(context.Context, SubscriptionMethodLinkRequest) (SubscriptionLinkAnswer, error)
 method (*Services) OrderDeliverables(context.Context, DeliverablesRequest) ([]DeliveredItem, int, error)
+method (*Services) PaymentsAccounts(context.Context) ([]GatewayAccount, []ServiceMiss, error)
 method (*Services) PlaceRenewal(context.Context, string, SubscriptionRenewalRequest) (SubscriptionRenewalAnswer, error)
 method (*Services) PlanShopImport(context.Context, string, ShopImportActRequest) (ShopImportPlan, error)
 method (*Services) ProductOptionsOf(context.Context, string) (OptionsGetAnswer, error)
@@ -4676,6 +4725,7 @@ method (PaymentSaved) Validate() (error)
 method (PaymentSavedToken) GoString() (string)
 method (PaymentSavedToken) String() (string)
 method (PaymentSessionParams) Validate() (error)
+method (PaymentsAccountReport) Validate() (error)
 method (PickedOptions) Choices() (map[string]json.RawMessage)
 method (PickedOptions) Key() (string)
 method (PrivacyErasure) Validate() (error)
@@ -4966,6 +5016,7 @@ type FulfilmentTask
 type FulfilmentVariant
 type FulfilmentWriteAnswer
 type GRPCPlugin
+type GatewayAccount
 type GroupHeld
 type GroupMemberEndRequest
 type GroupMemberRequest
@@ -5120,6 +5171,13 @@ type PaymentSyncer
 type PaymentVoidRequest
 type PaymentVoidResult
 type Payments
+type PaymentsAccountBalance
+type PaymentsAccountPayouts
+type PaymentsAccountProvider
+type PaymentsAccountReport
+type PaymentsAccountRequest
+type PaymentsBalanceLine
+type PaymentsPayout
 type PaymentsReadiness
 type PermissionDecl
 type PersonalDataHolder
