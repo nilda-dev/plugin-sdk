@@ -790,7 +790,6 @@ func (s *Services) ForgetChannelBuyers(ctx context.Context, req ChannelForgetReq
 	return channelCall[ChannelForgetAnswer](ctx, s, ChannelBuyersForget, channelKey("forget", req.Channel, req.Ref), req, req.Validate())
 }
 
-// channelKey is a write's idempotency key: the parts, or their digest when they are past what a key holds.
 // channelNonce tells one call's key from another's.
 func channelNonce() string {
 	var b [8]byte
@@ -813,6 +812,7 @@ func channelAskKey(what, channel, external string, req any) string {
 	return channelKey(what, channel, external, hex.EncodeToString(sum[:8]), time.Now().UTC().Format("2006010215"))
 }
 
+// channelKey is a write's idempotency key: the parts, or their digest when they are past what a key holds.
 func channelKey(parts ...string) string {
 	k := strings.Join(parts, ":")
 	if validIdempotencyKey(k) == nil {
