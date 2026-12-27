@@ -39,10 +39,8 @@ var aheadOfCore = map[string]struct {
 
 	// Core landed the private page a plugin may open to one visitor (v0.96.0: page_access, page.access) in core #1394.
 
-	// The two agreements a kept method may stand under (MandatePostPurchase, MandateTrial): core #1456.
-	"session payer_present": {"core #1456", []string{"internal", "payments", "types.go"}, `json:"payer_present`},
-	"mandate post_purchase": {"core #1456", []string{"internal", "payments", "saved.go"}, "mandatePostPurchase"},
-	"mandate trial":         {"core #1456", []string{"internal", "payments", "saved.go"}, "mandateTrial"},
+	// Core landed the two agreements a kept method may stand under (MandatePostPurchase, MandateTrial) and the session's
+	// payer_present in core #1456.
 }
 
 // coreLacks reports whether item is SDK surface Core does not serve yet (aheadOfCore).
