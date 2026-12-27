@@ -312,6 +312,7 @@ const EmailURL
 const EventAttributeSet
 const EventAttributeUndone
 const EventCommerceCatalogChanged
+const EventCommerceEndpointsChanged
 const EventCommerceSKURenamed
 const EventContentCreated
 const EventContentDeleted

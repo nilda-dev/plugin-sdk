@@ -326,6 +326,11 @@ provider puts in the form on your server, with the merchant's secret, over your 
 visitor whose browser shows no check, and never ask it of a door that cannot show it (a wallet's sheet, a JSON call, an
 agent): send that buyer to your checkout page instead.
 
+After the owner switches the check on or off, emit `commerce.endpoints.changed` (`EventCommerceEndpointsChanged`), or Core
+keeps the old answer until your plugin starts again. Core asks you in the background and serves the old answer for those
+few seconds. A place whose script did not arrive is marked `data-pb-challenge-failed`, so your fragment can offer its other
+way on.
+
 ### The mini-cart drawer: `Cart` with `view=mini`
 
 Core's cart badge may open a drawer — a native `<dialog>` from the page's end side — whose body is your `Cart` endpoint

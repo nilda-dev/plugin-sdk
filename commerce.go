@@ -145,6 +145,13 @@ const (
 // plugin could trigger is a cache stampede one bad plugin away.
 const EventCommerceCatalogChanged = "commerce.catalog.changed"
 
+// EventCommerceEndpointsChanged is what you EMIT when your CommerceEndpoints answer may differ: a setting that switches
+// the bot check, the express buttons or the payment marks was saved. Core keeps your answer between restarts and asks again
+// only on this; a catalogue change asks nothing. Meanwhile pages are served with the kept answer. v0.98.0, experimental.
+//
+//	core.Emit(ctx, nilda.EventCommerceEndpointsChanged, nil)
+const EventCommerceEndpointsChanged = "commerce.endpoints.changed"
+
 // EventCommerceSKURenamed is what the shop EMITS when it renamed SKUs (its product form changes a product's or a
 // choice's code), after the commit: {"renamed": [{"from": "TSHIRT-M", "to": "TSHIRT-MED"}, …]}. A plugin that keeps
 // SKUs — a wholesale price, an offer, a licence-key product, a back-in-stock request — subscribes and rewrites its
