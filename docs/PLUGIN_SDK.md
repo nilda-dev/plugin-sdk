@@ -328,7 +328,7 @@ What that means for you day to day:
   `int`, `bigint` and `numeric` within its range (below); a quoted string must be a value of the column's type (`'42'` on an `int`,
   `'yes'` on a `bool`). A quoted date or time is left to Postgres, which reads too many spellings of one to
   restate — a wrong one still fails when the table is built.
-- **Limits**: at most 128 tables, 64 columns a table, 16 indexes a table and 32 columns an index (Postgres
+- **Limits**: at most 152 tables, 64 columns a table, 16 indexes a table and 32 columns an index (Postgres
   builds no wider). The 16 counts every index Core builds on the table — its unique columns, and the one a
   list page's `order_by` adds, as well as the ones you list. No column may take the name of a column Postgres
   keeps on every table (`tableoid`, `xmin`, `cmin`, `xmax`, `cmax`, `ctid`), and no table the name Postgres
@@ -886,7 +886,7 @@ locale code) is not here — the pattern is the rule, and `nilda plugin check` s
 | `MaxManifestVisitorToolPaths` | 8 | a visitor tool's paths |
 | `MaxManifestVisitorToolPathLen` | 200 bytes | one of a visitor tool's paths |
 | `MaxManifestSiteFiles` | 8 | site_files |
-| `MaxManifestTables` | 128 | tables |
+| `MaxManifestTables` | 152 | tables |
 | `MaxManifestTableColumns` | 64 | one table's columns |
 | `MaxManifestTableNameLen` | 48 bytes | a table's name and a column's (the name is lowercase ASCII) |
 | `MaxManifestIndexesPerTable` | 16 | one table's indexes, counting its unique columns and the index a list page's order_by adds |
@@ -903,7 +903,7 @@ locale code) is not here — the pattern is the rule, and `nilda plugin check` s
 | `MaxManifestNotifications` | 16 | notifications |
 | `MaxManifestNoticeTitleLen` | 120 characters | a notice's title, before its {field}s are filled |
 | `MaxManifestNoticeBodyLen` | 200 characters | a notice's body, before its {field}s are filled |
-| `MaxManifestProcessing` | 16 | processing |
+| `MaxManifestProcessing` | 32 | processing |
 | `MaxManifestProcessingTextLen` | 400 characters | a processing entry's what, recipient and retention, each |
 | `MaxManifestNetworkHosts` | 32 | network |
 | `MaxManifestFormActionOrigins` | 8 | form_action |

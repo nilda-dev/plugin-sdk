@@ -7,6 +7,13 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
+## Unreleased
+
+### Changed
+
+- **A plugin may declare 152 tables (was 128) and 32 uses of personal data (was 16)**, as Core: `MaxManifestTables`,
+  `MaxManifestProcessing`. A Core older than this release refuses a manifest past the old numbers.
+
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
 ### Added
