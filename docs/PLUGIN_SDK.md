@@ -837,7 +837,7 @@ locale code) is not here — the pattern is the rule, and `nilda plugin check` s
 
 | Constant | Bound | What it bounds |
 |---|---|---|
-| `MaxManifestAdminPages` | 40 | admin_pages |
+| `MaxManifestAdminPages` | 60 | admin_pages |
 | `MaxManifestPageFields` | 48 | a settings page's fields |
 | `MaxManifestReportParams` | 20 | a report or calendar page's fields (its filters) |
 | `MaxManifestListColumns` | 20 | a list page's columns, and its search columns, each |
@@ -2198,10 +2198,12 @@ as a plain page with neither.
   joiners Persian and Arabic spell with aside); `secret` on anything but a text or long-text field, or with a default.
 - `edits` naming a content type this manifest does not declare, on a page with no form that edits, or one type
   edited by two pages.
-- More than 40 pages, 48 fields on a settings page, 20 filters on a report page, 20 columns or 20 search
+- More than 60 pages, 48 fields on a settings page, 20 filters on a report page, 20 columns or 20 search
   columns on a list page, 8 row actions, 4 filters on a list page, or 100 choices on a field; or a name or label longer than 120
   characters — and so is a placeholder, a choice or a page's icon — or help longer than 500 characters,
   or a row action's `confirm` longer than 300.
+  A Core from before the bound was sixty takes 40 pages and refuses the whole plugin over that: past 40, name the first
+  release that takes sixty in `nilda_compat` and as the version's required Core on the marketplace.
 
 #### In the Nilda app
 

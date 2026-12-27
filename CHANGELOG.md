@@ -7,10 +7,14 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (a wait that does not fit is not waited)
+## v0.98.0 — unreleased (sixty admin pages; a wait that does not fit is not waited)
 
 ### Changed
 
+- **`MaxManifestAdminPages` is 60; it was 40** (Core D-107, amended 2026-12-27). A Core released before that refuses a
+  plugin with more than forty pages whole, at install and at update, and keeps the installed version running. So a plugin
+  that goes past forty names the first Core release that takes sixty: in `nilda_compat`, and as the version's required Core
+  on the marketplace (docs/PLUGIN_SDK.md, the admin_page section).
 - **A `Retry-After` longer than a call can wait is no longer waited.** Past ten seconds, or past the context's deadline,
   `core.API()` returns the `*APIError` at once, where it slept up to ten seconds three times (thirty inside a hook Core
   stops after five). A wait that fits is waited as before. **A bulk job must now pause for `RetryAfter` and go on**
