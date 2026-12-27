@@ -59,8 +59,9 @@ type RegionSales struct {
 	// SalesMinor is the money that came in for them, delivery and fees included, without tax and less what went back. A
 	// refund counts in the month of its sale.
 	SalesMinor int64 `json:"sales_minor"`
-	// RefundedMinor is what went back of the money that came in, without its tax: with SalesMinor it is what was sold. A state whose
-	// rule says gross sales counts both. A payment made twice and given back is in it, never in SalesMinor.
+	// RefundedMinor is what went back of the money that came in, without its tax: with SalesMinor it is what was sold before refunds,
+	// which a state whose rule says gross sales counts. A payment made twice and given back is in it too, so the sum may be more than
+	// was sold, never less.
 	RefundedMinor int64 `json:"refunded_minor,omitempty"`
 	// TaxedOrders and TaxedSalesMinor are the part of both that carried tax.
 	TaxedOrders     int64 `json:"taxed_orders"`

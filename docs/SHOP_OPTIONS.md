@@ -212,7 +212,7 @@ holds them, so:
   visitor agent's search.
 - `order_id`: each place-order attempt fixes its own id before the plugins are asked, so two validates of one basket may
   carry two ids — hold under each, upsert by it, and release a hold whose order never appears. The same `order_id` may be asked
-  again within one press, at most four times (a tax service is asked in between), perhaps with other lines: the last one counts, and
+  again within one press, at most four times (the basket changed while its tax was worked out), with other lines: the last one counts, and
   none is a new attempt of the buyer's. The order row is written
   BEFORE any payment page opens, so `shop.orders/v1` `order.get` finds an order waiting on a hosted payment; `found:
   false` after a grace (30 minutes) means it was never written and never will be.
