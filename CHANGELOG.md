@@ -7,6 +7,14 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
+## v0.98.0 — unreleased (a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`)
+
+### Added
+
+- **`CommerceEndpoints.Challenge`** (EXPERIMENTAL; `challenge.go`; docs/COMMERCE.md): a shop may name the bot check its
+  storefront shows — `ChallengeTurnstile`, `ChallengeHCaptcha` or `ChallengeFriendlyCaptcha`, never an address. A shop that
+  names none is as before.
+
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
 ### Added

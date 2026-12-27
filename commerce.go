@@ -509,6 +509,14 @@ type CommerceEndpoints struct {
 	// language, Cache-Control: no-store. A widget that lets a buyer choose draws from it and posts the picks with
 	// AddToCart (AddToCartRequest.Choices), so the price it shows is the price charged. Empty, no widget draws choices.
 	ItemOptions string `json:"item_options,omitempty"`
+	// Challenge names the bot check the storefront may show for this shop — one of Challenges(), "" for none (v0.98.0,
+	// EXPERIMENTAL). While it is named, Core opens that provider's fixed origins on the site's public pages and only
+	// there, and its shop widgets load the provider's script when one of your fragments asks: mark the place inside the
+	// form with `<div data-pb-challenge="turnstile" data-sitekey="...">` (the provider you named, the merchant's own
+	// site key). The provider puts its token in a field of the form (Turnstile "cf-turnstile-response", hCaptcha
+	// "h-captcha-response", Friendly Captcha "frc-captcha-response"), which you verify on your server with the merchant's
+	// secret, over your own network grant. A fragment without the marker loads nothing.
+	Challenge string `json:"challenge,omitempty"`
 }
 
 // Commerce is the interface a shop plugin implements.
@@ -741,6 +749,9 @@ func DispatchCommerceHook(ctx context.Context, _ *Core, c Commerce, hook string,
 		ep := c.Endpoints(ctx)
 		if err := validMarks(ep.PaymentMarks); err != nil {
 			return nil, true, fmt.Errorf("nilda: commerce.endpoints payment_marks: %w", err)
+		}
+		if err := validChallenge(ep.Challenge); err != nil {
+			return nil, true, fmt.Errorf("nilda: commerce.endpoints challenge: %w", err)
 		}
 		b, err := json.Marshal(ep)
 		return b, true, err
