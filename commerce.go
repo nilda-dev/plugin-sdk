@@ -146,7 +146,7 @@ const (
 const EventCommerceCatalogChanged = "commerce.catalog.changed"
 
 // EventCommerceEndpointsChanged is what you EMIT when your CommerceEndpoints answer may differ: a setting that switches
-// the bot check, the express buttons or the payment marks was saved. Core keeps your answer between restarts and asks again
+// the bot check, the express buttons, a market or the payment marks was saved. Core keeps your answer between restarts and asks again
 // only on this; a catalogue change asks nothing. Meanwhile pages are served with the kept answer. v0.98.0, experimental.
 //
 //	core.Emit(ctx, nilda.EventCommerceEndpointsChanged, nil)
@@ -401,6 +401,10 @@ type CommerceQuery struct {
 	// CommerceLocaleOf reads it from the context too, for Product and ProductForContent, whose signatures have no query.
 	// Core keeps a page per address and language, so an answer that varies by Locale is still safe to cache.
 	Locale string `json:"locale,omitempty"`
+	// Market is the key of the market the visitor chose, one of your CommerceEndpoints.Markets (v0.98.0, EXPERIMENTAL);
+	// "" for the main prices. Price, sort, filter and count in it, and leave out what is not sold there: Core keeps the
+	// pages drawn for a market apart from everybody else's. CommerceMarketOf reads it from the context too.
+	Market string `json:"market,omitempty"`
 }
 
 // CommerceViewer is a signed-in visitor with prices of their own: a business buyer in a wholesale group, a member
@@ -524,6 +528,17 @@ type CommerceEndpoints struct {
 	// "h-captcha-response", Friendly Captcha "frc-captcha-response"), which you verify on your server with the merchant's
 	// secret, over your own network grant. A fragment without the marker loads nothing.
 	Challenge string `json:"challenge,omitempty"`
+	// Markets are the markets a visitor may choose, in the order to offer them; none, and the shop has its main prices alone
+	// (v0.98.0, EXPERIMENTAL, commercemarkets.go). While there is one, Core lets no shared cache outside it (a CDN) keep a
+	// page of the site, because one page address then has several prices. Emit EventCommerceEndpointsChanged when a market is
+	// switched on or off, or its name or currency changes.
+	Markets []CommerceMarket `json:"markets,omitempty"`
+	// MainCurrency is the ISO 4217 code of the main prices, which the market widget offers beside the markets.
+	MainCurrency string `json:"main_currency,omitempty"`
+	// Market is where a visitor chooses: a POST of the form field "market" — a Markets key, or "" for the main prices —
+	// that sets or clears CommerceMarketCookie, moves the visitor's basket to that market and answers 204; 404 for a market
+	// that is no longer there. A GET answers a CommerceMarketAnswer. Both same-origin, Cache-Control: no-store.
+	Market string `json:"market,omitempty"`
 }
 
 // Commerce is the interface a shop plugin implements.
@@ -626,9 +641,10 @@ func validLocaleCode(l string) bool {
 	return true
 }
 
-// commerceCtx is the context a commerce hook's answer is drawn in: the price display, the viewer and the language.
-func commerceCtx(ctx context.Context, gross bool, v *CommerceViewer, locale string) context.Context {
-	return withCommerceLocale(withCommerceViewer(withGrossPrices(ctx, gross), v), locale)
+// commerceCtx is the context a commerce hook's answer is drawn in: the price display, the viewer, the
+// language and the market.
+func commerceCtx(ctx context.Context, gross bool, v *CommerceViewer, locale, market string) context.Context {
+	return withCommerceMarket(withCommerceLocale(withCommerceViewer(withGrossPrices(ctx, gross), v), locale), market)
 }
 
 // validQueryFilters refuses a query whose filters Core never sends (CommerceFilters.Validate).
@@ -713,7 +729,7 @@ func DispatchCommerceHook(ctx context.Context, _ *Core, c Commerce, hook string,
 		if err := validQueryFilters(q); err != nil {
 			return nil, true, fmt.Errorf("nilda: commerce.products payload: %w", err)
 		}
-		products, err := c.Products(commerceCtx(ctx, q.ShowPricesIncludingTax, q.Viewer, q.Locale), q)
+		products, err := c.Products(commerceCtx(ctx, q.ShowPricesIncludingTax, q.Viewer, q.Locale, q.Market), q)
 		if err != nil {
 			return nil, true, err
 		}
@@ -736,11 +752,12 @@ func DispatchCommerceHook(ctx context.Context, _ *Core, c Commerce, hook string,
 			ShowPricesIncludingTax bool            `json:"show_prices_including_tax,omitempty"`
 			Viewer                 *CommerceViewer `json:"viewer,omitempty"`
 			Locale                 string          `json:"locale,omitempty"`
+			Market                 string          `json:"market,omitempty"`
 		}
 		if err := json.Unmarshal(payload, &in); err != nil {
 			return nil, true, fmt.Errorf("nilda: commerce.product payload: %w", err)
 		}
-		p, found := c.Product(commerceCtx(ctx, in.ShowPricesIncludingTax, in.Viewer, in.Locale), in.ID)
+		p, found := c.Product(commerceCtx(ctx, in.ShowPricesIncludingTax, in.Viewer, in.Locale, in.Market), in.ID)
 		if !found {
 			// An explicit null, not an omitted key: "we looked and there is no such product" and "the
 			// plugin did not answer" must not be the same bytes.
@@ -760,6 +777,9 @@ func DispatchCommerceHook(ctx context.Context, _ *Core, c Commerce, hook string,
 		if err := validChallenge(ep.Challenge); err != nil {
 			return nil, true, fmt.Errorf("nilda: commerce.endpoints challenge: %w", err)
 		}
+		if err := ep.ValidateMarkets(); err != nil {
+			return nil, true, fmt.Errorf("nilda: commerce.endpoints: %w", err)
+		}
 		b, err := json.Marshal(ep)
 		return b, true, err
 
@@ -777,7 +797,7 @@ func DispatchCommerceHook(ctx context.Context, _ *Core, c Commerce, hook string,
 		if err := validQueryFilters(q); err != nil {
 			return nil, true, fmt.Errorf("nilda: commerce.count payload: %w", err)
 		}
-		total, answered := counter.CountProducts(withCommerceLocale(withCommerceViewer(ctx, q.Viewer), q.Locale), q)
+		total, answered := counter.CountProducts(commerceCtx(ctx, q.ShowPricesIncludingTax, q.Viewer, q.Locale, q.Market), q)
 		if !answered {
 			return []byte(`{}`), true, nil
 		}
@@ -794,6 +814,7 @@ func DispatchCommerceHook(ctx context.Context, _ *Core, c Commerce, hook string,
 			ShowPricesIncludingTax bool            `json:"show_prices_including_tax,omitempty"`
 			Viewer                 *CommerceViewer `json:"viewer,omitempty"`
 			Locale                 string          `json:"locale,omitempty"`
+			Market                 string          `json:"market,omitempty"`
 		}
 		if err := json.Unmarshal(payload, &in); err != nil {
 			return nil, true, fmt.Errorf("nilda: commerce.product_for_content payload: %w", err)
@@ -801,7 +822,7 @@ func DispatchCommerceHook(ctx context.Context, _ *Core, c Commerce, hook string,
 		if in.ContentID == "" {
 			return []byte(`{"product":null}`), true, nil
 		}
-		p, found := pages.ProductForContent(commerceCtx(ctx, in.ShowPricesIncludingTax, in.Viewer, in.Locale), in.ContentID)
+		p, found := pages.ProductForContent(commerceCtx(ctx, in.ShowPricesIncludingTax, in.Viewer, in.Locale, in.Market), in.ContentID)
 		if !found {
 			return []byte(`{"product":null}`), true, nil
 		}
@@ -830,7 +851,7 @@ func DispatchCommerceHook(ctx context.Context, _ *Core, c Commerce, hook string,
 			return []byte(`{"facets":[]}`), true, nil
 		}
 		q := in.CommerceQuery
-		got, err := facets.Facets(commerceCtx(ctx, q.ShowPricesIncludingTax, q.Viewer, q.Locale), q, in.Want)
+		got, err := facets.Facets(commerceCtx(ctx, q.ShowPricesIncludingTax, q.Viewer, q.Locale, q.Market), q, in.Want)
 		if err != nil {
 			return nil, true, err
 		}

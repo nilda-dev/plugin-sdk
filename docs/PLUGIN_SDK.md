@@ -2818,6 +2818,13 @@ most `nilda.MaxPriceGroupLength` printable ASCII characters, no space; a name ou
 is the public price, never a guess. `nilda.CommerceViewer` is what arrives: the user id, to look the group's terms up,
 and the group.
 
+**In the market a visitor chose (v0.98.0, EXPERIMENTAL).** A shop that sells at other prices in some countries names those
+markets on `nilda.CommerceEndpoints` (`Markets`, `MainCurrency`, `Market`). Core offers them, and draws every page for the one a
+visitor chose: `q.Market` on a query, `nilda.CommerceMarketOf(ctx)` inside `Product` and `ProductForContent`. Nobody is put in
+one they did not choose. `nilda.CommerceMarket` is one (`nilda.ValidCommerceMarketKey` is its key's rule), and
+`nilda.CommerceMarketAnswer` is what your `Market` endpoint tells a visitor's browser. COMMERCE.md, "Markets", has the whole
+contract.
+
 **In the page's language (v0.69.0, EXPERIMENTAL).** Every commerce hook carries the language the page is drawn in —
 `q.Locale` on a query, `nilda.CommerceLocaleOf(ctx)` inside `Product` and `ProductForContent` — as a lowercase language
 code, one of the site's published languages. Answer titles, descriptions, choice names and category names in it where

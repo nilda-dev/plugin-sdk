@@ -18,6 +18,11 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 - `EventCommerceEndpointsChanged` (`commerce.endpoints.changed`, experimental): a shop emits it when a saved setting
   changes what `CommerceEndpoints` answers, such as the bot check; Core asks again only on this.
 
+- **A shop may sell in several markets** (EXPERIMENTAL; `commercemarkets.go`; docs/COMMERCE.md, "Markets"):
+  `CommerceEndpoints.Markets`, `MainCurrency` and `Market` name them, the main prices' currency and where a visitor chooses
+  one; `CommerceQuery.Market` and `CommerceMarketOf` say which market a page is drawn for. `CommerceMarketCookie` holds the
+  choice. A shop that names none is as before.
+
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
 ### Added

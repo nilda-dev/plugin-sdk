@@ -20,7 +20,10 @@ var aheadOfCore = map[string]struct {
 	file  []string // where in Core it will be
 	probe string   // what that file says once it is there
 }{
-	"commerce endpoint challenge": {"CM-72, the shop's CAPTCHA (core's half)", []string{"internal", "plugin", "commerce.go"}, "json:\"challenge,omitempty\""},
+	"commerce endpoint challenge":     {"CM-72, the shop's CAPTCHA (core's half)", []string{"internal", "plugin", "commerce.go"}, "json:\"challenge,omitempty\""},
+	"commerce endpoint markets":       {"CM-64, markets (core's half)", []string{"internal", "plugin", "commerce.go"}, "json:\"markets,omitempty\""},
+	"commerce endpoint market":        {"CM-64, markets (core's half)", []string{"internal", "plugin", "commerce.go"}, "json:\"market,omitempty\""},
+	"commerce endpoint main_currency": {"CM-64, markets (core's half)", []string{"internal", "plugin", "commerce.go"}, "json:\"main_currency,omitempty\""},
 
 	// Core landed X2b (the reprice hook and route, the session's client_action) in core #178 and the bridge's
 	// shown_total, shipping_option and press in the same PR (core ba8a428bf).

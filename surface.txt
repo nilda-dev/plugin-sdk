@@ -209,6 +209,7 @@ const CommerceFacetOption
 const CommerceFacetPrice
 const CommerceFacetRating
 const CommerceFacetStock
+const CommerceMarketCookie
 const CommerceOutOfStockCode
 const CommerceRedirectHeader
 const CommerceSignInHeader
@@ -622,6 +623,9 @@ const MaxCommerceFactText
 const MaxCommerceFilterAxes
 const MaxCommerceFilterValueBytes
 const MaxCommerceFilterValues
+const MaxCommerceMarketKey
+const MaxCommerceMarketName
+const MaxCommerceMarkets
 const MaxCommerceNote
 const MaxCommercePlanID
 const MaxCommercePlans
@@ -1653,6 +1657,9 @@ field CommerceEndpoints.Checkout string json:checkout
 field CommerceEndpoints.Express string json:express
 field CommerceEndpoints.ItemOptions string json:item_options
 field CommerceEndpoints.LookQuote string json:look_quote
+field CommerceEndpoints.MainCurrency string json:main_currency
+field CommerceEndpoints.Market string json:market
+field CommerceEndpoints.Markets []CommerceMarket json:markets
 field CommerceEndpoints.PaymentMarks []string json:payment_marks
 field CommerceEndpoints.Reviews string json:reviews
 field CommerceEndpoints.SearchSuggest string json:search_suggest
@@ -1685,6 +1692,11 @@ field CommerceImage.Alt string json:alt
 field CommerceImage.MediaID string json:media_id
 field CommerceImage.Selection map[string]string json:selection
 field CommerceImage.URL string json:url
+field CommerceMarket.Currency string json:currency
+field CommerceMarket.Key string json:key
+field CommerceMarket.Name string json:name
+field CommerceMarketAnswer.Current string json:current
+field CommerceMarketAnswer.Suggested string json:suggested
 field CommerceMembersOnly.JoinLabel string json:join_label
 field CommerceMembersOnly.JoinPath string json:join_path
 field CommerceMembersOnly.Text string json:text
@@ -1732,6 +1744,7 @@ field CommerceQuery.Featured bool json:featured
 field CommerceQuery.Filters *CommerceFilters json:filters
 field CommerceQuery.Limit int json:limit
 field CommerceQuery.Locale string json:locale
+field CommerceQuery.Market string json:market
 field CommerceQuery.Offset int json:offset
 field CommerceQuery.Search string json:search
 field CommerceQuery.ShowPricesIncludingTax bool json:show_prices_including_tax
@@ -4005,6 +4018,7 @@ func ColumnTypes() ([]string)
 func CommerceChoiceRefusal(http.ResponseWriter, string, string, string)
 func CommerceFacetKey(string, string) (string)
 func CommerceLocaleOf(context.Context) (string, bool)
+func CommerceMarketOf(context.Context) (string, bool)
 func CommerceOutOfStock(http.ResponseWriter, string)
 func CommerceSignInRequired(http.ResponseWriter)
 func CommerceViewerOf(context.Context) (CommerceViewer, bool)
@@ -4161,6 +4175,7 @@ func UndoBy(string) (AbilityUndo)
 func UndoReasons() ([]UndoReason)
 func UndoWarnings([]Ability, []AdminPage) ([]string)
 func ValidAccountSectionPath(string) (error)
+func ValidCommerceMarketKey(string) (bool)
 func ValidPaymentMark(string) (bool)
 func ValidPriceGroup(string) (bool)
 func ValidWordsKey(string) (bool)
@@ -4566,8 +4581,10 @@ method (ChosenServicePoint) Validate() (error)
 method (ClientAction) GoString() (string)
 method (ClientAction) String() (string)
 method (CommerceAIRecord) Validate() (error)
+method (CommerceEndpoints) ValidateMarkets() (error)
 method (CommerceFacts) Validate() (error)
 method (CommerceFilters) Validate() (error)
+method (CommerceMarket) Validate() (error)
 method (CommerceProduct) Validate() (error)
 method (CommerceSearchAnswer) Validate() (error)
 method (ConsentSnapshot) AdStorageGranted() (bool)
@@ -4889,6 +4906,8 @@ type CommerceFacets
 type CommerceFacts
 type CommerceFilters
 type CommerceImage
+type CommerceMarket
+type CommerceMarketAnswer
 type CommerceMembersOnly
 type CommercePlan
 type CommercePreOrder
