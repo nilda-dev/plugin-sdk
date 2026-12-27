@@ -22,11 +22,16 @@ none. No stop has to be heard for access to end, and nobody else's agreement has
 One shop answers; nobody answering is an error (fallback `block`), and the plugin tries again at its next pass. The
 buyer's email is personal data: a plugin that requires this contract says in its manifest's `processing` what it does
 with it. The shop gives the address only to a plugin that delivers a line of that order — one whose
-`shop.deliverables/v1` `describe` names the line's SKU and whose owner let it deliver that product — and answers an empty
-`email` to any other, whatever contract it declared. Naming a SKU is a request: the shop shows it to its owner, who allows it
-per product (plugin-commerce after 1.55.0; what one plugin alone delivered in a shop before that is allowed already). Until then
+`shop.deliverables/v1` `describe` names the line's SKU — and answers an empty `email` to any other, whatever contract it
+declared.
+
+**From the plugin-commerce release after 1.55.0** the shop's owner must also have let your plugin deliver that product; up to and
+including 1.55.0 naming the SKU is enough. Naming a SKU is then a request: the shop shows it to its owner, who allows it
+per product (what one plugin alone delivered in a shop before that release is allowed already). Until the owner does,
 the order reads `paid: false` with its status unchanged, as one held for a risk does, so keep it and ask again at your next
-pass; deliver nothing and write to nobody on an order that is not paid. An ad or analytics plugin asks `ad_identifiers.get` instead (`SHOP_EVENTS.md`).
+pass; deliver nothing and write to nobody on an order that is not paid. A plugin written this way is right with either version.
+
+An ad or analytics plugin asks `ad_identifiers.get` instead (`SHOP_EVENTS.md`).
 
 ## `shop.deliverables/v1` — a delivering plugin provides, the shop uses
 
