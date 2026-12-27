@@ -13,6 +13,9 @@ moves money, asks for a payout or changes a payout schedule, and none may be add
 5. Only a payment gateway may provide it and only the shop may call it: Core refuses any other manifest.
 6. A Nilda that does not know the contract refuses a manifest naming it, so a plugin adopting it raises its Core floor.
 
+**Before a Core raises its SDK pin** to a tag that carries this contract, it must already have core#1457: the two rules
+of item 5. Without them any plugin with `service_consumer` could read the merchant's balance from the day of the pin.
+
 ## Threat model
 
 | # | Threat | What holds it |

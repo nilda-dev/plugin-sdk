@@ -13,7 +13,8 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 
 - **`payments.account/v1`** (experimental; docs/PAYMENTS_ACCOUNT.md): a payment plugin says what the merchant's account at
   the gateway holds and what it paid out; the site's shop asks. Read only. `PaymentsAccountProvider`,
-  `Services.PaymentsAccounts`.
+  `Services.PaymentsAccounts`. **A Core must have core#1457 (only the shop may call it, only a payment gateway may
+  provide it) before its SDK pin is raised to a tag that carries this contract.**
 
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
