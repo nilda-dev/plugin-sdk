@@ -7,6 +7,17 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
+## v0.98.0 — unreleased (a door of the shop for sales made on a marketplace, `shop.channels/v1`)
+
+### Added
+
+- **`shop.channels/v1`** (EXPERIMENTAL; `shopchannels.go`; docs/SHOP_CHANNELS.md; the shop's door D7): a plugin that sells the
+  shop's goods on a marketplace asks how many of each item can be sold (`stock.get`), sets units aside for a pending order
+  (`stock.hold`), records each paid marketplace order as an order to ship (`order.record`, once per marketplace order, with
+  no buyer's email), reads its parcels (`order.get`), and records the parcels, cancellations and refunds the marketplace made.
+  `ChannelShop` and `ChannelMethods` for the shop; `Services.RecordChannelOrder` and its siblings for the plugin;
+  `nildatest.ChannelShop` to test against. Nothing provides it until the shop's release that does.
+
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
 ### Added

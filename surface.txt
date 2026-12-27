@@ -171,6 +171,35 @@ const CatalogDescribe
 const CatalogPageMax
 const CatalogProductGet
 const CatalogProductsPage
+const ChannelAlreadyRecorded
+const ChannelCancelRecord
+const ChannelHoldRecord
+const ChannelNoticeAttention
+const ChannelNoticeCancelRequested
+const ChannelNoticeCancelWithdrawn
+const ChannelNoticeRecord
+const ChannelOrderCancel
+const ChannelOrderGet
+const ChannelOrderNotice
+const ChannelOrderRecord
+const ChannelOrderRefund
+const ChannelOrderShip
+const ChannelParcelRecord
+const ChannelRefundRecord
+const ChannelSaleRecord
+const ChannelShipped
+const ChannelStockGet
+const ChannelStockHold
+const ChannelStockRelease
+const ChannelTaxByChannel
+const ChannelTaxBySeller
+const ChannelTooMany
+const ChannelTooMuch
+const ChannelUndoneAlready
+const ChannelUnknownItem
+const ChannelUnknownOrder
+const ChannelUnknownWrite
+const ChannelUnsupportedItem
 const ChosenAmountMalformed
 const ChosenAmountMissing
 const ChosenAmountNotOn
@@ -221,6 +250,7 @@ const ContractShopAccountSections
 const ContractShopAttributeValues
 const ContractShopAttributes
 const ContractShopCatalog
+const ContractShopChannels
 const ContractShopDeliverables
 const ContractShopEvents
 const ContractShopFulfilment
@@ -308,6 +338,13 @@ const EmailTransactional
 const EmailURL
 const EventAttributeSet
 const EventAttributeUndone
+const EventChannelOrderCancelled
+const EventChannelOrderNoticed
+const EventChannelOrderRecorded
+const EventChannelOrderRefunded
+const EventChannelOrderShipped
+const EventChannelStockHeld
+const EventChannelStockReleased
 const EventCommerceCatalogChanged
 const EventCommerceSKURenamed
 const EventContentCreated
@@ -607,6 +644,11 @@ const MaxBasketLines
 const MaxBulkActionFields
 const MaxBulkBatch
 const MaxBulkSelection
+const MaxChannelHold
+const MaxChannelLines
+const MaxChannelPersonalDataDays
+const MaxChannelQuantity
+const MaxChannelSKUs
 const MaxChosenAmountMinor
 const MaxChosenAmountPresets
 const MaxCommerceAICapability
@@ -1612,6 +1654,102 @@ field CatalogVariant.Title string json:title
 field CatalogVariant.UnitPricing *CatalogUnitPricing json:unit_pricing
 field CatalogVariant.Unlisted bool json:unlisted
 field CatalogVariant.WeightGrams *int64 json:weight_grams
+field ChannelCancellation.AmountMinor int64 json:amount_minor
+field ChannelCancellation.CancelRef string json:cancel_ref
+field ChannelCancellation.Lines []ChannelParcelLine json:lines
+field ChannelCancellation.OrderID string json:order_id
+field ChannelCancellation.Reason string json:reason
+field ChannelHoldAnswer.Refused string json:refused
+field ChannelHoldAnswer.Short []ChannelQuantity json:short
+field ChannelHoldAnswer.UnknownSKUs []string json:unknown_skus
+field ChannelHoldRequest.Channel string json:channel
+field ChannelHoldRequest.ExpiresAt time.Time json:expires_at
+field ChannelHoldRequest.ExternalID string json:external_id
+field ChannelHoldRequest.Lines []ChannelQuantity json:lines
+field ChannelLine.DiscountMinor int64 json:discount_minor
+field ChannelLine.ExternalLineID string json:external_line_id
+field ChannelLine.Quantity int64 json:quantity
+field ChannelLine.SKU string json:sku
+field ChannelLine.Title string json:title
+field ChannelLine.UnitPriceMinor int64 json:unit_price_minor
+field ChannelNotice.Kind string json:kind
+field ChannelNotice.Note string json:note
+field ChannelNotice.NoticeRef string json:notice_ref
+field ChannelNotice.OrderID string json:order_id
+field ChannelOrder.Channel string json:channel
+field ChannelOrder.ChannelTaxMinor int64 json:channel_tax_minor
+field ChannelOrder.Currency string json:currency
+field ChannelOrder.ExternalID string json:external_id
+field ChannelOrder.FeeMinor int64 json:fee_minor
+field ChannelOrder.Lines []ChannelLine json:lines
+field ChannelOrder.Marketplace string json:marketplace
+field ChannelOrder.PersonalDataDays int json:personal_data_days
+field ChannelOrder.PlacedAt time.Time json:placed_at
+field ChannelOrder.ShipBy *time.Time json:ship_by
+field ChannelOrder.ShipTo ShipAddress json:ship_to
+field ChannelOrder.ShippingMinor int64 json:shipping_minor
+field ChannelOrder.TaxCollectedBy string json:tax_collected_by
+field ChannelOrder.TaxScheme string json:tax_scheme
+field ChannelOrder.Test bool json:test
+field ChannelOrder.TotalMinor int64 json:total_minor
+field ChannelOrderAnswer.OrderRef string json:order_ref
+field ChannelOrderAnswer.Refused string json:refused
+field ChannelOrderAnswer.UnknownSKUs []string json:unknown_skus
+field ChannelOrderGetAnswer.Found bool json:found
+field ChannelOrderGetAnswer.Order *ChannelOrderState json:order
+field ChannelOrderGetRequest.Channel string json:channel
+field ChannelOrderGetRequest.ExternalID string json:external_id
+field ChannelOrderGetRequest.OrderID string json:order_id
+field ChannelOrderLine.Cancelled int64 json:cancelled
+field ChannelOrderLine.ExternalLineID string json:external_line_id
+field ChannelOrderLine.Quantity int64 json:quantity
+field ChannelOrderLine.Refunded int64 json:refunded
+field ChannelOrderLine.SKU string json:sku
+field ChannelOrderLine.Shipped int64 json:shipped
+field ChannelOrderState.Cancelled bool json:cancelled
+field ChannelOrderState.Channel string json:channel
+field ChannelOrderState.Currency string json:currency
+field ChannelOrderState.ExternalID string json:external_id
+field ChannelOrderState.Lines []ChannelOrderLine json:lines
+field ChannelOrderState.OrderID string json:order_id
+field ChannelOrderState.OrderRef string json:order_ref
+field ChannelOrderState.Parcels []ChannelParcel json:parcels
+field ChannelOrderState.RefundedMinor int64 json:refunded_minor
+field ChannelOrderState.TotalMinor int64 json:total_minor
+field ChannelParcel.Carrier string json:carrier
+field ChannelParcel.ID string json:id
+field ChannelParcel.Lines []ChannelParcelLine json:lines
+field ChannelParcel.ParcelRef string json:parcel_ref
+field ChannelParcel.ShippedAt time.Time json:shipped_at
+field ChannelParcel.TrackingNumber string json:tracking_number
+field ChannelParcel.TrackingURL string json:tracking_url
+field ChannelParcelLine.ExternalLineID string json:external_line_id
+field ChannelParcelLine.Quantity int64 json:quantity
+field ChannelQuantity.Quantity int64 json:quantity
+field ChannelQuantity.SKU string json:sku
+field ChannelRefund.AmountMinor int64 json:amount_minor
+field ChannelRefund.Lines []ChannelRefundLine json:lines
+field ChannelRefund.OrderID string json:order_id
+field ChannelRefund.Reason string json:reason
+field ChannelRefund.RefundRef string json:refund_ref
+field ChannelRefund.ShippingMinor int64 json:shipping_minor
+field ChannelRefundLine.AmountMinor int64 json:amount_minor
+field ChannelRefundLine.ExternalLineID string json:external_line_id
+field ChannelRefundLine.Quantity int64 json:quantity
+field ChannelShipment.Carrier string json:carrier
+field ChannelShipment.Lines []ChannelParcelLine json:lines
+field ChannelShipment.OrderID string json:order_id
+field ChannelShipment.ParcelRef string json:parcel_ref
+field ChannelShipment.ShippedAt time.Time json:shipped_at
+field ChannelShipment.TrackingNumber string json:tracking_number
+field ChannelShipment.TrackingURL string json:tracking_url
+field ChannelStock.Counted bool json:counted
+field ChannelStock.Known bool json:known
+field ChannelStock.Quantity int64 json:quantity
+field ChannelStock.SKU string json:sku
+field ChannelStockAnswer.Stock []ChannelStock json:stock
+field ChannelStockRequest.SKUs []string json:skus
+field ChannelWriteAnswer.Refused string json:refused
 field ChosenAmount.Label map[string]string json:label
 field ChosenAmount.MaxMinor int64 json:max_minor
 field ChosenAmount.MinMinor int64 json:min_minor
@@ -3993,6 +4131,8 @@ func CallOf(context.Context) (CallInfo)
 func CallerKind(context.Context) (string, bool)
 func CarrierMethods(Carrier) ([]ServiceMethod)
 func CatalogMethods(CatalogProvider) ([]ServiceMethod)
+func ChannelMethods(ChannelShop) ([]ServiceMethod)
+func ChannelRefusals() ([]string)
 func CheckBody(json.RawMessage) (error)
 func CheckFormValue(FormField, any) (any, string)
 func ColumnTypes() ([]string)
@@ -4197,6 +4337,15 @@ imethod CarrierTracker.Track(context.Context, TrackRequest) (TrackResult, error)
 imethod CatalogProvider.CatalogPage(context.Context, CatalogPageRequest) (CatalogPage, error)
 imethod CatalogProvider.CatalogProduct(context.Context, CatalogProductRequest) (CatalogProductResult, error)
 imethod CatalogProvider.DescribeCatalog(context.Context) (CatalogDescription, error)
+imethod ChannelShop.CancelChannelOrder(context.Context, ChannelCancellation) (ChannelWriteAnswer, error)
+imethod ChannelShop.ChannelOrderByID(context.Context, ChannelOrderGetRequest) (ChannelOrderGetAnswer, error)
+imethod ChannelShop.ChannelStockOf(context.Context, ChannelStockRequest) (ChannelStockAnswer, error)
+imethod ChannelShop.HoldChannelStock(context.Context, ChannelHoldRequest) (ChannelHoldAnswer, error)
+imethod ChannelShop.NoteChannelOrder(context.Context, ChannelNotice) (ChannelWriteAnswer, error)
+imethod ChannelShop.RecordChannelOrder(context.Context, ChannelOrder) (ChannelOrderAnswer, error)
+imethod ChannelShop.RefundChannelOrder(context.Context, ChannelRefund) (ChannelWriteAnswer, error)
+imethod ChannelShop.ReleaseChannelStock(context.Context, UndoInput) (ChannelWriteAnswer, error)
+imethod ChannelShop.ShipChannelOrder(context.Context, ChannelShipment) (ChannelWriteAnswer, error)
 imethod Commerce.Endpoints(context.Context) (CommerceEndpoints)
 imethod Commerce.Product(context.Context, string) (CommerceProduct, bool)
 imethod Commerce.Products(context.Context, CommerceQuery) ([]CommerceProduct, error)
@@ -4444,26 +4593,34 @@ method (*Services) AssignFulfilmentItem(context.Context, string, FulfilmentAssig
 method (*Services) AttributeFields(context.Context) ([]AttributeFieldsAnswer, []ServiceMiss, error)
 method (*Services) AttributeValuesOf(context.Context, AttributeTarget) ([]AttributeValue, error)
 method (*Services) Call(context.Context, string, string, any, ServiceCallOptions) (ServiceResult, error)
+method (*Services) CancelChannelOrder(context.Context, ChannelCancellation) (ChannelWriteAnswer, error)
 method (*Services) CatalogDescription(context.Context) (CatalogDescription, error)
 method (*Services) CatalogPage(context.Context, CatalogPageRequest) (CatalogPage, error)
 method (*Services) CatalogProduct(context.Context, string) (CatalogProductResult, error)
+method (*Services) ChannelOrderState(context.Context, ChannelOrderGetRequest) (ChannelOrderGetAnswer, error)
+method (*Services) ChannelStock(context.Context, []string) (ChannelStockAnswer, error)
 method (*Services) CreateShippingLabel(context.Context, string, LabelRequest) (LabelResult, error)
 method (*Services) CustomerGroups(context.Context) (GroupsReadAnswer, error)
 method (*Services) DeliveredSKUs(context.Context) (map[string]bool, error)
 method (*Services) EndGroupMember(context.Context, string, GroupMemberEndRequest) (GroupWriteAnswer, error)
 method (*Services) FulfilmentHandover(context.Context, string) (FulfilmentGetAnswer, error)
 method (*Services) FulfilmentHandovers(context.Context, FulfilmentListRequest) (FulfilmentList, error)
+method (*Services) HoldChannelStock(context.Context, ChannelHoldRequest) (ChannelHoldAnswer, error)
 method (*Services) IssueRewardDiscount(context.Context, string, RewardDiscountRequest) (RewardWriteAnswer, error)
 method (*Services) IssueStoreCredit(context.Context, string, RewardCreditRequest) (RewardWriteAnswer, error)
 method (*Services) MarketingContacts(context.Context, MarketingContactsRequest) (MarketingContactsAnswer, error)
 method (*Services) MarketingOrderContact(context.Context, string) (MarketingOrderContactAnswer, error)
 method (*Services) MethodUpdateLink(context.Context, SubscriptionMethodLinkRequest) (SubscriptionLinkAnswer, error)
+method (*Services) NoteChannelOrder(context.Context, ChannelNotice) (ChannelWriteAnswer, error)
 method (*Services) OrderDeliverables(context.Context, DeliverablesRequest) ([]DeliveredItem, int, error)
 method (*Services) PlaceRenewal(context.Context, string, SubscriptionRenewalRequest) (SubscriptionRenewalAnswer, error)
 method (*Services) PlanShopImport(context.Context, string, ShopImportActRequest) (ShopImportPlan, error)
 method (*Services) ProductOptionsOf(context.Context, string) (OptionsGetAnswer, error)
 method (*Services) PutFulfilmentProduct(context.Context, string, FulfilmentProduct) (FulfilmentProductAnswer, error)
 method (*Services) PutShopImportRecords(context.Context, string, ShopImportBatch) (ShopImportAnswer, error)
+method (*Services) RecordChannelOrder(context.Context, ChannelOrder) (ChannelOrderAnswer, error)
+method (*Services) RefundChannelOrder(context.Context, ChannelRefund) (ChannelWriteAnswer, error)
+method (*Services) ReleaseChannelStock(context.Context, string) (ChannelWriteAnswer, error)
 method (*Services) RemoveCustomerGroup(context.Context, string, string) (GroupWriteAnswer, error)
 method (*Services) RemoveFulfilmentProduct(context.Context, string, string) (FulfilmentWriteAnswer, error)
 method (*Services) RemoveProductAccess(context.Context, string, string) (GroupWriteAnswer, error)
@@ -4477,6 +4634,7 @@ method (*Services) SetEInvoiceStatus(context.Context, string, EInvoiceStatusRequ
 method (*Services) SetGroupMember(context.Context, string, GroupMemberRequest) (GroupWriteAnswer, error)
 method (*Services) SetProductAccess(context.Context, string, ProductAccessRequest) (GroupWriteAnswer, error)
 method (*Services) SetProductOptions(context.Context, string, OptionsSetRequest) (OptionsWriteAnswer, error)
+method (*Services) ShipChannelOrder(context.Context, ChannelShipment) (ChannelWriteAnswer, error)
 method (*Services) ShippingDocuments(context.Context, string, DocumentsRequest) (DocumentsResult, error)
 method (*Services) ShippingRates(context.Context, RatesRequest, ServiceCallOptions) ([]CarrierRatesAnswer, []ServiceMiss, error)
 method (*Services) ShippingServicePoints(context.Context, string, ServicePointsRequest) (ServicePointsResult, error)
@@ -4553,6 +4711,19 @@ method (CatalogProduct) Validate() (error)
 method (CatalogProductRequest) Validate() (error)
 method (CatalogProductResult) Validate() (error)
 method (CatalogVariant) Validate() (error)
+method (ChannelCancellation) Validate() (error)
+method (ChannelHoldAnswer) Validate() (error)
+method (ChannelHoldRequest) Validate() (error)
+method (ChannelNotice) Validate() (error)
+method (ChannelOrder) Validate() (error)
+method (ChannelOrderAnswer) Validate() (error)
+method (ChannelOrderGetAnswer) Validate() (error)
+method (ChannelOrderGetRequest) Validate() (error)
+method (ChannelRefund) Validate() (error)
+method (ChannelShipment) Validate() (error)
+method (ChannelStockAnswer) Validate() (error)
+method (ChannelStockRequest) Validate() (error)
+method (ChannelWriteAnswer) Validate() (error)
 method (ChosenAmount) Check(int64) (error)
 method (ChosenAmount) Percent(int64, int) (int64, bool)
 method (ChosenAmount) Validate() (error)
@@ -4866,6 +5037,28 @@ type CatalogProductResult
 type CatalogProvider
 type CatalogUnitPricing
 type CatalogVariant
+type ChannelCancellation
+type ChannelHoldAnswer
+type ChannelHoldRequest
+type ChannelLine
+type ChannelNotice
+type ChannelOrder
+type ChannelOrderAnswer
+type ChannelOrderGetAnswer
+type ChannelOrderGetRequest
+type ChannelOrderLine
+type ChannelOrderState
+type ChannelParcel
+type ChannelParcelLine
+type ChannelQuantity
+type ChannelRefund
+type ChannelRefundLine
+type ChannelShipment
+type ChannelShop
+type ChannelStock
+type ChannelStockAnswer
+type ChannelStockRequest
+type ChannelWriteAnswer
 type ChosenAmount
 type ChosenAmountError
 type ChosenServicePoint

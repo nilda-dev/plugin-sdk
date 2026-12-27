@@ -28,6 +28,10 @@ field AttributeRefusal.Unanswered []string
 field AttributeSnapshot.Label string
 field AttributeSnapshot.OnOrder bool
 field AttributeSnapshot.Type string
+field ChannelShopOrder.Notices []nilda.ChannelNotice
+field ChannelShopOrder.Plugin string
+field ChannelShopOrder.Sent nilda.ChannelOrder
+field ChannelShopOrder.State nilda.ChannelOrderState
 field Delivery.Consumer string
 field Delivery.Dispute nilda.PaymentDispute
 field Delivery.Err error
@@ -186,6 +190,7 @@ func ManifestVisitorTools(testing.TB, string, []nilda.VisitorTool)
 func MobilePreview(testing.TB, string, string)
 func New(string, ...string) (*nilda.Core, *Host)
 func NewAttributeShop(*Services) (*AttributeShop)
+func NewChannelShop(string) (*ChannelShop)
 func NewFulfilmentShop(string, ...string) (*FulfilmentShop)
 func NewImports() (*Imports)
 func NewLicence() (*Licence)
@@ -222,6 +227,25 @@ method (*AttributeShop) SetProductValue(context.Context, string, string, string,
 method (*AttributeShop) SetToday(time.Time)
 method (*AttributeShop) SuggestAddresses(context.Context, string, string, nilda.AddressSuggestRequest) (nilda.AddressSuggestAnswer, error)
 method (*AttributeShop) UndoAttribute(context.Context, nilda.UndoInput) (nilda.AttributeWriteAnswer, error)
+method (*ChannelShop) AddItem(string, int64)
+method (*ChannelShop) AddUncountedItem(string)
+method (*ChannelShop) AddUnsupportedItem(string)
+method (*ChannelShop) Available(string) (int64)
+method (*ChannelShop) CancelChannelOrder(context.Context, nilda.ChannelCancellation) (nilda.ChannelWriteAnswer, error)
+method (*ChannelShop) ChannelOrderByID(context.Context, nilda.ChannelOrderGetRequest) (nilda.ChannelOrderGetAnswer, error)
+method (*ChannelShop) ChannelStockOf(context.Context, nilda.ChannelStockRequest) (nilda.ChannelStockAnswer, error)
+method (*ChannelShop) Expire(time.Time)
+method (*ChannelShop) HoldChannelStock(context.Context, nilda.ChannelHoldRequest) (nilda.ChannelHoldAnswer, error)
+method (*ChannelShop) NoteChannelOrder(context.Context, nilda.ChannelNotice) (nilda.ChannelWriteAnswer, error)
+method (*ChannelShop) Order(string) (ChannelShopOrder, bool)
+method (*ChannelShop) Orders() ([]ChannelShopOrder)
+method (*ChannelShop) RecordChannelOrder(context.Context, nilda.ChannelOrder) (nilda.ChannelOrderAnswer, error)
+method (*ChannelShop) RefundChannelOrder(context.Context, nilda.ChannelRefund) (nilda.ChannelWriteAnswer, error)
+method (*ChannelShop) ReleaseChannelStock(context.Context, nilda.UndoInput) (nilda.ChannelWriteAnswer, error)
+method (*ChannelShop) ServiceMethods() ([]nilda.ServiceMethod)
+method (*ChannelShop) SetStock(string, int64)
+method (*ChannelShop) Ship(string, string, string) (string, error)
+method (*ChannelShop) ShipChannelOrder(context.Context, nilda.ChannelShipment) (nilda.ChannelWriteAnswer, error)
 method (*FulfilmentShop) AddFulfilmentParcel(context.Context, nilda.FulfilmentParcel) (nilda.FulfilmentWriteAnswer, error)
 method (*FulfilmentShop) AssignFulfilmentItem(context.Context, nilda.FulfilmentAssignRequest) (nilda.FulfilmentWriteAnswer, error)
 method (*FulfilmentShop) CancelOrder(string)
@@ -429,6 +453,8 @@ type AttributeOrderError
 type AttributeRefusal
 type AttributeShop
 type AttributeSnapshot
+type ChannelShop
+type ChannelShopOrder
 type Delivery
 type Email
 type Event

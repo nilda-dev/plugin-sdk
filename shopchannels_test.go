@@ -1,0 +1,116 @@
+package nilda
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+const channelAgentReason = "the owner and their assistant work on an order through the shop's own abilities and through the " +
+	"marketplace plugin's; a call made here would be under no plugin's name"
+
+func channelRow(name, desc string, w *ContractWrite) ContractMethod {
+	m := ContractMethod{Name: name, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block", Idempotent: true, Agent: "none",
+		AgentReason: channelAgentReason, Description: "EXPERIMENTAL. " + desc, Write: w}
+	if w != nil {
+		m.RetryClass = "answer"
+	}
+	return m
+}
+
+// shopChannelsV1 is door D7 (SHOP_CHANNELS.md): sales made on somebody else's site.
+var shopChannelsV1 = contractDef{
+	name:   ContractShopChannels,
+	status: ContractExperimental,
+	description: "The shop's door for a plugin that sells the shop's goods on a marketplace (SHOP_CHANNELS.md): the stock to offer " +
+		"there, the marketplace's paid orders recorded as orders to ship, their parcels, and the cancellations and refunds the " +
+		"marketplace made.",
+	methods: []methodDef{
+		{channelRow(ChannelStockGet, "How many of these items the shop can sell now, as absolute figures to offer elsewhere. known false: no item a marketplace can sell has the SKU. counted false: the shop keeps no count of it.", nil),
+			ChannelStockRequest{}, ChannelStockAnswer{}},
+		{channelRow(ChannelStockHold, "Set aside units a marketplace has sold and not been paid for yet, until the order is recorded, released, or expires_at. What is no longer there is answered as short. Refused: unknown_item, already_recorded.",
+			&ContractWrite{Record: ChannelHoldRecord, Undo: ChannelStockRelease, Emits: EventChannelStockHeld}),
+			ChannelHoldRequest{}, ChannelHoldAnswer{}},
+		{channelRow(ChannelStockRelease, "Give a hold's units back. Refused: unknown_write, undone_already.",
+			&ContractWrite{Record: ChannelHoldRecord, Emits: EventChannelStockReleased}),
+			UndoInput{}, ChannelWriteAnswer{}},
+		{channelRow(ChannelOrderRecord, "Record a PAID marketplace order as an ordinary order to ship: its money taken by the marketplace, its units from stock even past what is there, no email and no mail to the buyer. The same channel and external_id is the same order. Refused: unknown_item, unsupported_item.",
+			&ContractWrite{Record: ChannelSaleRecord, Emits: EventChannelOrderRecorded,
+				Final: "a sale a marketplace made is a fact: it is cancelled or refunded, never taken back"}),
+			ChannelOrder{}, ChannelOrderAnswer{}},
+		{channelRow(ChannelOrderGet, "One marketplace order of the calling plugin's as the shop has it now: what is left to ship, what was cancelled and refunded, and its parcels with their tracking. found is false for another plugin's.", nil),
+			ChannelOrderGetRequest{}, ChannelOrderGetAnswer{}},
+		{channelRow(ChannelOrderShip, "Record a parcel the marketplace says left, with its lines (none: all that is left). One parcel_ref is one parcel. Refused: unknown_order, more_than_ordered.",
+			&ContractWrite{Record: ChannelParcelRecord, Emits: EventChannelOrderShipped,
+				Final: "a parcel a marketplace says left is a fact; the owner corrects a wrong one in the shop"}),
+			ChannelShipment{}, ChannelWriteAnswer{}},
+		{channelRow(ChannelOrderCancel, "Record units the marketplace cancelled before they left (none named: all that is left) and the money it gave back for them: they go back on sale. Refused: unknown_order, shipped, more_than_ordered, more_than_paid.",
+			&ContractWrite{Record: ChannelCancelRecord, Emits: EventChannelOrderCancelled,
+				Final: "a cancellation a marketplace made is a fact: the buyer has been told and paid back there"}),
+			ChannelCancellation{}, ChannelWriteAnswer{}},
+		{channelRow(ChannelOrderRefund, "Record money the marketplace gave the buyer back for goods that left, or as goodwill. No stock moves: goods that come back are received as any return. Refused: unknown_order, more_than_ordered, more_than_paid.",
+			&ContractWrite{Record: ChannelRefundRecord, Emits: EventChannelOrderRefunded,
+				Final: "money a marketplace gave back is gone: nothing here can take it back"}),
+			ChannelRefund{}, ChannelWriteAnswer{}},
+		{channelRow(ChannelOrderNotice, "Put something the merchant must see on the order and raise an alert: the buyer asked to cancel, the request was withdrawn, or the plugin could not do something. Refused: unknown_order.",
+			&ContractWrite{Record: ChannelNoticeRecord, Emits: EventChannelOrderNoticed,
+				Final: "what a marketplace said at a moment is a fact: a later notice follows it"}),
+			ChannelNotice{}, ChannelWriteAnswer{}},
+	},
+}
+
+func TestAChannelOrderIsOneTheShopCanKeep(t *testing.T) {
+	good := func() ChannelOrder {
+		return ChannelOrder{Channel: "amazon", ExternalID: "305-1", PlacedAt: time.Now(), Currency: "EUR",
+			ShipTo:        ShipAddress{Name: "Ada", Line1: "Ring 1", Country: "AT"},
+			Lines:         []ChannelLine{{ExternalLineID: "1", SKU: "TEE", Quantity: 2, UnitPriceMinor: 1000, DiscountMinor: 100}},
+			ShippingMinor: 500, FeeMinor: 200, TotalMinor: 2600, TaxCollectedBy: ChannelTaxBySeller}
+	}
+	if err := good().Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for name, spoil := range map[string]func(*ChannelOrder){
+		"a buyer's email":          func(o *ChannelOrder) { o.ShipTo.Email = "a@example.com" },
+		"no street":                func(o *ChannelOrder) { o.ShipTo.Line1 = " " },
+		"a total that is off":      func(o *ChannelOrder) { o.TotalMinor-- },
+		"a channel with a space":   func(o *ChannelOrder) { o.Channel = "Amazon DE" },
+		"no tax side":              func(o *ChannelOrder) { o.TaxCollectedBy = "" },
+		"a line twice":             func(o *ChannelOrder) { o.Lines = append(o.Lines, o.Lines[0]) },
+		"a discount past the line": func(o *ChannelOrder) { o.Lines[0].DiscountMinor = 2001 },
+		"a price past all sales":   func(o *ChannelOrder) { o.Lines[0].UnitPriceMinor = maxChannelAmount },
+		"kept for ever and a day":  func(o *ChannelOrder) { o.PersonalDataDays = MaxChannelPersonalDataDays + 1 },
+		"no day it was placed":     func(o *ChannelOrder) { o.PlacedAt = time.Time{} },
+		"a NUL in the name":        func(o *ChannelOrder) { o.ShipTo.Name = "a\x00" },
+	} {
+		o := good()
+		spoil(&o)
+		if o.Validate() == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}
+
+func TestAChannelRefundsPartsAddUp(t *testing.T) {
+	r := ChannelRefund{OrderID: "o", RefundRef: "r", AmountMinor: 1500, ShippingMinor: 500,
+		Lines: []ChannelRefundLine{{ExternalLineID: "1", Quantity: 1, AmountMinor: 1000}}}
+	if err := r.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	r.AmountMinor = 1400
+	if r.Validate() == nil {
+		t.Fatal("parts that do not add up were accepted")
+	}
+	if err := (ChannelRefund{OrderID: "o", RefundRef: "r", AmountMinor: 1400}).Validate(); err != nil {
+		t.Fatalf("money by amount alone: %v", err)
+	}
+}
+
+func TestAChannelWritesKeyNamesWhatItIsFor(t *testing.T) {
+	if k := channelKey("order", "amazon", "305-1"); k != "order:amazon:305-1" {
+		t.Fatal(k)
+	}
+	long := channelKey("refund", strings.Repeat("o", 200), strings.Repeat("r", 100))
+	if len(long) > 255 || !strings.HasPrefix(long, "refund:") || long == channelKey("refund", strings.Repeat("o", 200), strings.Repeat("s", 100)) {
+		t.Fatal(long)
+	}
+}

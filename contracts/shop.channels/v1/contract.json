@@ -1,0 +1,859 @@
+{
+  "name": "shop.channels/v1",
+  "description": "The shop's door for a plugin that sells the shop's goods on a marketplace (SHOP_CHANNELS.md): the stock to offer there, the marketplace's paid orders recorded as orders to ship, their parcels, and the cancellations and refunds the marketplace made.",
+  "methods": [
+    {
+      "name": "stock.get",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. How many of these items the shop can sell now, as absolute figures to offer elsewhere. known false: no item a marketplace can sell has the SKU. counted false: the shop keeps no count of it.",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the marketplace plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "skus": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "skus"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "stock": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "sku": {
+                  "type": "string"
+                },
+                "known": {
+                  "type": "boolean"
+                },
+                "counted": {
+                  "type": "boolean"
+                },
+                "quantity": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sku",
+                "known",
+                "counted",
+                "quantity"
+              ]
+            }
+          }
+        },
+        "required": [
+          "stock"
+        ]
+      }
+    },
+    {
+      "name": "stock.hold",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Set aside units a marketplace has sold and not been paid for yet, until the order is recorded, released, or expires_at. What is no longer there is answered as short. Refused: unknown_item, already_recorded.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the marketplace plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "external_id": {
+            "type": "string"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "sku": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sku",
+                "quantity"
+              ]
+            }
+          },
+          "expires_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "external_id",
+          "lines",
+          "expires_at"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          },
+          "unknown_skus": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "short": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "sku": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sku",
+                "quantity"
+              ]
+            }
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "channel.hold",
+        "undo": "stock.release",
+        "emits": "ecommerce.channel_stock_held"
+      }
+    },
+    {
+      "name": "stock.release",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Give a hold's units back. Refused: unknown_write, undone_already.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the marketplace plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "channel.hold",
+        "emits": "ecommerce.channel_stock_released"
+      }
+    },
+    {
+      "name": "order.record",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Record a PAID marketplace order as an ordinary order to ship: its money taken by the marketplace, its units from stock even past what is there, no email and no mail to the buyer. The same channel and external_id is the same order. Refused: unknown_item, unsupported_item.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the marketplace plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "marketplace": {
+            "type": "string"
+          },
+          "external_id": {
+            "type": "string"
+          },
+          "placed_at": {
+            "type": "string"
+          },
+          "ship_by": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "ship_to": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "company": {
+                "type": "string"
+              },
+              "line1": {
+                "type": "string"
+              },
+              "line2": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "region": {
+                "type": "string"
+              },
+              "postal_code": {
+                "type": "string"
+              },
+              "country": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "country"
+            ]
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "external_line_id": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "unit_price_minor": {
+                  "type": "integer"
+                },
+                "discount_minor": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "external_line_id",
+                "sku",
+                "quantity",
+                "unit_price_minor"
+              ]
+            }
+          },
+          "shipping_minor": {
+            "type": "integer"
+          },
+          "fee_minor": {
+            "type": "integer"
+          },
+          "total_minor": {
+            "type": "integer"
+          },
+          "tax_collected_by": {
+            "type": "string"
+          },
+          "channel_tax_minor": {
+            "type": "integer"
+          },
+          "tax_scheme": {
+            "type": "string"
+          },
+          "personal_data_days": {
+            "type": "integer"
+          },
+          "test": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channel",
+          "external_id",
+          "placed_at",
+          "currency",
+          "ship_to",
+          "lines",
+          "total_minor",
+          "tax_collected_by"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "order_ref": {
+            "type": "string"
+          },
+          "refused": {
+            "type": "string"
+          },
+          "unknown_skus": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "channel.order",
+        "final": "a sale a marketplace made is a fact: it is cancelled or refunded, never taken back",
+        "emits": "ecommerce.channel_order_recorded"
+      }
+    },
+    {
+      "name": "order.get",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. One marketplace order of the calling plugin's as the shop has it now: what is left to ship, what was cancelled and refunded, and its parcels with their tracking. found is false for another plugin's.",
+      "retry_class": "failure",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the marketplace plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "external_id": {
+            "type": "string"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "order": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "order_id": {
+                "type": "string"
+              },
+              "order_ref": {
+                "type": "string"
+              },
+              "channel": {
+                "type": "string"
+              },
+              "external_id": {
+                "type": "string"
+              },
+              "cancelled": {
+                "type": "boolean"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "total_minor": {
+                "type": "integer"
+              },
+              "refunded_minor": {
+                "type": "integer"
+              },
+              "lines": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "external_line_id": {
+                      "type": "string"
+                    },
+                    "sku": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "integer"
+                    },
+                    "shipped": {
+                      "type": "integer"
+                    },
+                    "cancelled": {
+                      "type": "integer"
+                    },
+                    "refunded": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "external_line_id",
+                    "sku",
+                    "quantity",
+                    "shipped",
+                    "cancelled",
+                    "refunded"
+                  ]
+                }
+              },
+              "parcels": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "carrier": {
+                      "type": "string"
+                    },
+                    "tracking_number": {
+                      "type": "string"
+                    },
+                    "tracking_url": {
+                      "type": "string"
+                    },
+                    "shipped_at": {
+                      "type": "string"
+                    },
+                    "parcel_ref": {
+                      "type": "string"
+                    },
+                    "lines": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "external_line_id": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "external_line_id",
+                          "quantity"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "shipped_at",
+                    "lines"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "order_id",
+              "order_ref",
+              "channel",
+              "external_id",
+              "currency",
+              "total_minor",
+              "refunded_minor",
+              "lines"
+            ]
+          }
+        },
+        "required": [
+          "found"
+        ]
+      }
+    },
+    {
+      "name": "order.ship",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Record a parcel the marketplace says left, with its lines (none: all that is left). One parcel_ref is one parcel. Refused: unknown_order, more_than_ordered.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the marketplace plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "parcel_ref": {
+            "type": "string"
+          },
+          "carrier": {
+            "type": "string"
+          },
+          "tracking_number": {
+            "type": "string"
+          },
+          "tracking_url": {
+            "type": "string"
+          },
+          "shipped_at": {
+            "type": "string"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "external_line_id": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "external_line_id",
+                "quantity"
+              ]
+            }
+          }
+        },
+        "required": [
+          "order_id",
+          "parcel_ref",
+          "shipped_at"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "channel.parcel",
+        "final": "a parcel a marketplace says left is a fact; the owner corrects a wrong one in the shop",
+        "emits": "ecommerce.channel_order_shipped"
+      }
+    },
+    {
+      "name": "order.cancel",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Record units the marketplace cancelled before they left (none named: all that is left) and the money it gave back for them: they go back on sale. Refused: unknown_order, shipped, more_than_ordered, more_than_paid.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the marketplace plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "cancel_ref": {
+            "type": "string"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "external_line_id": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "external_line_id",
+                "quantity"
+              ]
+            }
+          },
+          "amount_minor": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "cancel_ref"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "channel.cancellation",
+        "final": "a cancellation a marketplace made is a fact: the buyer has been told and paid back there",
+        "emits": "ecommerce.channel_order_cancelled"
+      }
+    },
+    {
+      "name": "order.refund",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Record money the marketplace gave the buyer back for goods that left, or as goodwill. No stock moves: goods that come back are received as any return. Refused: unknown_order, more_than_ordered, more_than_paid.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the marketplace plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "refund_ref": {
+            "type": "string"
+          },
+          "amount_minor": {
+            "type": "integer"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "external_line_id": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "amount_minor": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "external_line_id",
+                "amount_minor"
+              ]
+            }
+          },
+          "shipping_minor": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "refund_ref",
+          "amount_minor"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "channel.refund",
+        "final": "money a marketplace gave back is gone: nothing here can take it back",
+        "emits": "ecommerce.channel_order_refunded"
+      }
+    },
+    {
+      "name": "order.notice",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Put something the merchant must see on the order and raise an alert: the buyer asked to cancel, the request was withdrawn, or the plugin could not do something. Refused: unknown_order.",
+      "retry_class": "answer",
+      "fallback": "block",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "the owner and their assistant work on an order through the shop's own abilities and through the marketplace plugin's; a call made here would be under no plugin's name",
+      "input": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "notice_ref": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "notice_ref",
+          "kind"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "refused": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "already"
+        ]
+      },
+      "write": {
+        "record": "channel.notice",
+        "final": "what a marketplace said at a moment is a fact: a later notice follows it",
+        "emits": "ecommerce.channel_order_noticed"
+      }
+    }
+  ],
+  "status": "experimental"
+}
