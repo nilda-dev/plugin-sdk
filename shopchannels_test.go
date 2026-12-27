@@ -1,12 +1,16 @@
 package nilda
 
 import (
+	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/nilda-dev/plugin-sdk/contract"
 )
 
 const channelAgentReason = "the owner and their assistant work on an order through the shop's own abilities and through the " +
@@ -192,5 +196,34 @@ func TestServeFindsEveryProvider(t *testing.T) {
 	}
 	if found < 10 {
 		t.Fatalf("only %d provider interfaces found", found)
+	}
+}
+
+// channelShopPlugin is a shop as Serve sees one: a Handler that echoes a hook it does not filter, and a ChannelShop.
+type channelShopPlugin struct {
+	ChannelShop
+}
+
+func (channelShopPlugin) Init(context.Context, *Core) (InitResult, error)   { return InitResult{}, nil }
+func (channelShopPlugin) HandleEvent(context.Context, string, []byte) error { return nil }
+func (channelShopPlugin) HandleHook(_ context.Context, _ string, payload []byte) ([]byte, error) {
+	return payload, nil
+}
+func (channelShopPlugin) ChannelStockOf(_ context.Context, req ChannelStockRequest) (ChannelStockAnswer, error) {
+	return ChannelStockAnswer{Stock: []ChannelStock{{SKU: req.SKUs[0], Known: true, Counted: true, Quantity: 4}}}, nil
+}
+
+// The door through Serve's own dispatch, as Core calls it: the shop answers, and the request does not come back as its
+// own answer, which is what a shop Serve did not find did.
+func TestAChannelDoorAnswersThroughServe(t *testing.T) {
+	s := &pluginServer{handler: channelShopPlugin{}}
+	res, err := s.HandleHook(context.Background(), &contract.HookRequest{
+		Hook: ServiceHook(ContractShopChannels, ChannelStockGet), Payload: []byte(`{"skus":["TEE"]}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got ChannelStockAnswer
+	if err := json.Unmarshal(res.Payload, &got); err != nil || len(got.Stock) != 1 || got.Stock[0].Quantity != 4 {
+		t.Fatalf("answered %s: %v", res.Payload, err)
 	}
 }
