@@ -77,6 +77,20 @@ func TestAChannelOrderWithABuyersEmailOrAWrongTotalIsNotSent(t *testing.T) {
 	}
 }
 
+func TestASecondHoldOfAnOrderReplacesTheFirst(t *testing.T) {
+	ctx := context.Background()
+	shop, s := channelDesk(t)
+	for _, n := range []int64{2, 1} {
+		if _, err := s.HoldChannelStock(ctx, nilda.ChannelHoldRequest{Channel: "amazon", ExternalID: "222-9",
+			Lines: []nilda.ChannelQuantity{{SKU: "TEE", Quantity: n}}, ExpiresAt: time.Now().Add(time.Duration(n) * time.Hour)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if shop.Available("TEE") != 2 {
+		t.Fatalf("left %d of 3 with 1 held", shop.Available("TEE"))
+	}
+}
+
 func TestAHoldIsGivenBackByTheOrderOrARelease(t *testing.T) {
 	ctx := context.Background()
 	shop, s := channelDesk(t)

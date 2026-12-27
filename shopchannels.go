@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -185,7 +186,8 @@ type ChannelQuantity struct {
 
 // ChannelHoldRequest is stock.hold: units a marketplace has sold but not yet paid for (its pending order), set aside so
 // no other channel sells them. order.record of the same order releases the hold by itself; stock.release does when the
-// marketplace drops the order; the shop releases it after ExpiresAt in any case.
+// marketplace drops the order; the shop releases it after ExpiresAt in any case. A new hold of the same order replaces
+// the earlier one.
 type ChannelHoldRequest struct {
 	Channel    string            `json:"channel"`
 	ExternalID string            `json:"external_id"`
@@ -717,7 +719,7 @@ func (s *Services) ChannelStock(ctx context.Context, skus []string) (ChannelStoc
 
 // HoldChannelStock sets aside the units of a marketplace's order that is not paid yet.
 func (s *Services) HoldChannelStock(ctx context.Context, req ChannelHoldRequest) (ChannelHoldAnswer, error) {
-	return channelCall[ChannelHoldAnswer](ctx, s, ChannelStockHold, channelKey("hold", req.Channel, req.ExternalID), req, req.Validate())
+	return channelCall[ChannelHoldAnswer](ctx, s, ChannelStockHold, channelAskKey("hold", req.Channel, req.ExternalID, req), req, req.Validate())
 }
 
 // ReleaseChannelStock gives a hold's units back.
@@ -728,7 +730,7 @@ func (s *Services) ReleaseChannelStock(ctx context.Context, recordID string) (Ch
 
 // RecordChannelOrder records a paid marketplace order in the shop.
 func (s *Services) RecordChannelOrder(ctx context.Context, req ChannelOrder) (ChannelOrderAnswer, error) {
-	return channelCall[ChannelOrderAnswer](ctx, s, ChannelOrderRecord, channelKey("order", req.Channel, req.ExternalID), req, req.Validate())
+	return channelCall[ChannelOrderAnswer](ctx, s, ChannelOrderRecord, channelAskKey("order", req.Channel, req.ExternalID, req), req, req.Validate())
 }
 
 // ChannelOrderState reads a marketplace order as the shop has it now.
@@ -762,6 +764,19 @@ func (s *Services) ForgetChannelBuyers(ctx context.Context, req ChannelForgetReq
 }
 
 // channelKey is a write's idempotency key: the parts, or their digest when they are past what a key holds.
+// channelAskKey is the key of a write that may be refused now and accepted later (an item the shop does not have yet), or
+// sent again with other words (a mapping the merchant changed). The shop writes an order, and keeps a hold, once by the
+// marketplace's own id, so the key only has to repeat for the same words: it names them, and the hour, since Core keeps a
+// refusal under its key for a day.
+func channelAskKey(what, channel, external string, req any) string {
+	raw, err := json.Marshal(req)
+	if err != nil {
+		raw = []byte(err.Error())
+	}
+	sum := sha256.Sum256(raw)
+	return channelKey(what, channel, external, hex.EncodeToString(sum[:8]), time.Now().UTC().Format("2006010215"))
+}
+
 func channelKey(parts ...string) string {
 	k := strings.Join(parts, ":")
 	if validIdempotencyKey(k) == nil {

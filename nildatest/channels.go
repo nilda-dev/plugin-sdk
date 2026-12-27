@@ -193,6 +193,15 @@ func (s *ChannelShop) HoldChannelStock(ctx context.Context, req nilda.ChannelHol
 				a.Refused = nilda.ChannelUnknownItem
 				return a, false
 			}
+			// A new hold of the same order replaces the earlier one.
+			for id, h := range s.holds {
+				if h.plugin == caller && h.channel == req.Channel && h.external == req.ExternalID {
+					for _, l := range h.lines {
+						s.items[l.SKU].available += l.Quantity
+					}
+					delete(s.holds, id)
+				}
+			}
 			h := &channelHold{plugin: caller, channel: req.Channel, external: req.ExternalID, expires: req.ExpiresAt}
 			for _, l := range req.Lines {
 				i := s.items[l.SKU]

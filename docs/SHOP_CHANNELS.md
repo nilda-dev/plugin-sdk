@@ -19,7 +19,7 @@ shop says how many of each item it can sell, so the marketplace offers no more. 
 | Method | Kind | What |
 |---|---|---|
 | `stock.get` | read | absolute sellable quantity per SKU |
-| `stock.hold` / `stock.release` | write | set aside units of a marketplace's pending order, so no other channel sells them |
+| `stock.hold` / `stock.release` | write | set aside units of a marketplace's pending order, so no other channel sells them; a new hold of the same order replaces the earlier one |
 | `order.record` | write, final | a paid marketplace order, once per (channel, external id) |
 | `order.get` | read | the order as the shop has it: lines, parcels and tracking to tell the marketplace |
 | `order.ship` | write, final | a parcel the marketplace says left |
