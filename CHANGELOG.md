@@ -29,6 +29,19 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   plugin with more than forty pages whole, at install and at update, and keeps the installed version running. So a plugin
   that goes past forty names the first Core release that takes sixty: in `nilda_compat`, and as the version's required Core
   on the marketplace (docs/PLUGIN_SDK.md, the admin_page section).
+## v0.98.0 — unreleased (who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice)
+
+### Added
+
+- **A parcel sent with its import charges paid, and the number its tax was charged under** (`shipping.carrier/v1`, EXPERIMENTAL;
+  `shippingcustoms.go`; docs/SHIPPING.md). `Customs.Incoterm` may be `DDP` (`IncotermDAP`, `IncotermDDP`), and `Customs.TaxNumber`
+  (`CustomsTaxNumber`: ioss, voec, vat or gst, its country, the number) goes with the declaration. A carrier says which service files
+  them: `CarrierService.FilesDDP`, `FilesTaxNumber`. **No carrier drops either in silence**: `CarrierMethods` refuses the label of a
+  service that does not say so (`rejected`, `unsupported`) and leaves out its rates, and `Services.CreateShippingLabel` asks `describe`
+  first, so a plugin built before this is refused too (`ErrCarrierCustomsUnfiled`), with no label bought. `CarrierService.Unfiled` says
+  why. A DAP declaration, or none, is what it was, with no call more. `nildatest.StubCarrier` has `DDP` and `TaxNumbers`.
+- **`ShopInvoiceBuyer.PurchaseOrder`** (`shop.invoices/v1`, EXPERIMENTAL): the buyer's own number for the order (EN 16931's BT-13),
+  beside `BuyerReference` (BT-10), which repeats it when the buyer has no reference of their own.
 
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
