@@ -45,6 +45,7 @@ draw fails the plugin's own test, not a checkout.
 | `min_length`, `max_length` | a text's characters; never past the type's own (`text` 255, `textarea` 2,000, `email` 254, `url` 2,048, `phone` 32) |
 | `min`, `max` | a number's |
 | `min_date`, `max_date` | a date's: `2026-12-24`, or days from the shop's today, `P1D` (WooCommerce's date field takes the same) |
+| `remembered` | the shop fills the field from what the plugin kept in the buyer's browser, §3a (v0.98.0); only a `text` on the `order` shown at `checkout` |
 | `skus` | limits a line field to the lines of these SKUs (at most 500); empty is every line |
 
 `validates` asks the shop to call `validate`; it then needs `when_unanswered`, `block` or `allow`. `address_suggestions`
@@ -70,6 +71,30 @@ The input's name is `AttributeInputName(plugin, key, line)`: `attr[<plugin>.<key
 line's. In the shop's product form and the owner's app a field is `AttributeField.FormField(locale)` — the `PageForm`
 vocabulary they already draw. **No plugin sends markup or script**: the slot is a declaration the shop draws, as Core's
 own field contributions are (`field.go`), so nothing new must be taught to the mobile app.
+
+## 3a. A field the plugin remembered in the browser — `remembered`
+
+Somebody opens an affiliate's link today and orders next week. No plugin is called with the buyer's browser at checkout, so
+a plugin cannot bring the link's code there by itself. A field with `remembered: true` is filled by the shop:
+
+1. The plugin's own page asks the visitor. After their yes it calls `nilda.RememberAttribute(w, plugin, field, value, keep)`:
+   a first-party cookie for at most `MaxAttributeRemembered` (90 days) that no script reads. `ForgetAttribute` takes it back.
+2. Drawing the checkout, the shop asks `nilda.RememberedAttribute(r, plugin, field)` and draws the field with the value,
+   unless something was typed or posted already — an emptied field stays empty.
+3. The buyer sees the value, and may change or clear it. What the form posts is the value, checked as every other (§4).
+4. Once an order is placed through that form, the shop calls `ForgetAttribute`: the value has done what it was kept for.
+
+- **One plugin's cookie fills only its own fields.** The name is `AttributeCookieName`, made from the plugin's key (Core's word
+  for the provider that answered `describe`) and the field's; a plugin declares no cookie name.
+- **The value is the visitor's to change**, so it is worth what a typed one is. Never put in it what must not be forged.
+- **A page with it is one visitor's.** The shop draws it only on pages sent `no-store`; the shop never puts it in a widget or
+  a page Core caches.
+- **Where no form is shown it is not used**: an express wallet's button, a visitor's agent and the shop's API place an order
+  without it, because the buyer did not see it.
+- **Consent.** Storing it is storage on the visitor's device: Directive 2002/58/EC Art. 5(3) asks for their consent first. The EDPB
+  counts affiliate links under that rule (Guidelines 2/2023 v2.0, paras 49-51, 2024-10-16), and the CNIL says trackers that bill
+  affiliate operations are not exempt (cookie FAQ, question 13, 2026-04-29; both read 2026-12-27). The plugin asks, says how long,
+  and offers the way back; it also names the cookie in its own privacy words (`processing`).
 
 ## 4. Placing the order — the rules (`nildatest.AttributeShop` holds each)
 

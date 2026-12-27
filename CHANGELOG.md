@@ -7,6 +7,15 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
+## v0.98.0 — unreleased (a checkout field a plugin remembered in the buyer's browser)
+
+### Added
+
+- **`AttributeField.Remembered`** (EXPERIMENTAL; `shopattributecookie.go`; docs/ATTRIBUTES.md §3a): the shop fills a plugin's text field at
+  checkout from a cookie that plugin set with the visitor's consent, so an affiliate's link opened today still names them in next
+  week's order. The buyer sees the value and can clear it. `RememberAttribute`, `ForgetAttribute`, `RememberedAttribute`,
+  `AttributeCookieName`, `MaxAttributeRemembered`. A shop that does not know the property draws the field empty, as before.
+
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
 ### Added
