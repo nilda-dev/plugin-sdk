@@ -87,7 +87,10 @@ a plugin cannot bring the link's code there by itself. A field with `remembered:
 
 - **One plugin's cookie fills only its own fields.** The name is `AttributeCookieName`, made from the plugin's key (Core's word
   for the provider that answered `describe`) and the field's; a plugin declares no cookie name.
-- **The value is the visitor's to change**, so it is worth what a typed one is. Never put in it what must not be forged.
+- **The value is the visitor's to change**, so it is worth what a typed one is. Never put in it what must not be forged. Others can
+  write it too: the name keeps the shop from READING another plugin's cookie, but a page of any plugin, or a script the owner put on
+  the site, can set a cookie of this name.
+- **Only over https.** The cookie is always `Secure`, so on a site served over plain http the field simply stays empty.
 - **A page with it is one visitor's.** The shop draws it only on pages sent `no-store`; the shop never puts it in a widget or
   a page Core caches.
 - **Where no form is shown it is not used**: an express wallet's button, a visitor's agent and the shop's API place an order

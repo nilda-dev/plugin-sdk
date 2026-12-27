@@ -75,7 +75,7 @@ func TestARememberedValueIsHeldLikeATypedOne(t *testing.T) {
 	w := httptest.NewRecorder()
 	for name, err := range map[string]error{"not remembered": RememberAttribute(w, "loyalty", plain, "ABCDEFGH2", time.Hour), "too short": RememberAttribute(w, "loyalty", f, "abc", time.Hour),
 		"nothing": RememberAttribute(w, "loyalty", f, "", time.Hour), "too long kept": RememberAttribute(w, "loyalty", f, "ABCDEFGH2", MaxAttributeRemembered+time.Second),
-		"not kept": RememberAttribute(w, "loyalty", f, "ABCDEFGH2", 0)} {
+		"not kept": RememberAttribute(w, "loyalty", f, "ABCDEFGH2", 0), "no cookie's name": RememberAttribute(w, "a b;c", f, "ABCDEFGH2", time.Hour)} {
 		if err == nil {
 			t.Errorf("%s: a cookie was set", name)
 		}

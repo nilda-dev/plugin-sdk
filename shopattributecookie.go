@@ -32,7 +32,7 @@ const MaxAttributeRemembered = 90 * 24 * time.Hour
 func AttributeCookieName(plugin, key string) string { return "attr_" + plugin + "." + key }
 
 // RememberAttribute sets the cookie that fills f at the shop's checkout for keep. It refuses a field that is not Remembered, a
-// value CheckValue refuses, and a keep past MaxAttributeRemembered. Call it only once the visitor agreed.
+// value CheckValue refuses, a keep past MaxAttributeRemembered and a plugin key no cookie can be named by. Call it only once the visitor agreed.
 func RememberAttribute(w http.ResponseWriter, plugin string, f AttributeField, value string, keep time.Duration) error {
 	if !f.Remembered {
 		return fmt.Errorf("nilda: field %s is not a remembered one", f.Key)
@@ -46,7 +46,11 @@ func RememberAttribute(w http.ResponseWriter, plugin string, f AttributeField, v
 	if err := checkRemembered(f, value); err != nil {
 		return err
 	}
-	http.SetCookie(w, attributeCookie(plugin, f.Key, url.QueryEscape(value), int(keep/time.Second)))
+	c := attributeCookie(plugin, f.Key, url.QueryEscape(value), int(keep/time.Second))
+	if err := c.Valid(); err != nil { // http.SetCookie drops such a one without a word
+		return fmt.Errorf("nilda: field %s cannot be remembered for plugin %q: %w", f.Key, plugin, err)
+	}
+	http.SetCookie(w, c)
 	return nil
 }
 
