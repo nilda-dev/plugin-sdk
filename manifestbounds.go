@@ -19,7 +19,7 @@ const (
 	// The admin section (`admin_pages`).
 
 	// MaxManifestAdminPages bounds admin_pages: a count.
-	MaxManifestAdminPages = 40
+	MaxManifestAdminPages = 60
 	// MaxManifestPageFields bounds a settings page's fields: a count.
 	MaxManifestPageFields = 48
 	// MaxManifestReportParams bounds a report or calendar page's fields (its filters): a count.
