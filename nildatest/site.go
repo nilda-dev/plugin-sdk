@@ -519,6 +519,19 @@ func (s *Site) serve(h *Host, w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"data": window(out, limit, offset),
 			"meta": map[string]any{"page": offset/limit + 1, "size": 0, "total": len(out)}})
+	case "GET terms/*/content-ids":
+		t, ok := s.terms[parts[1]]
+		if !ok {
+			writeError(w, missing(parts[1], "term not found"))
+			return
+		}
+		ids := []string{}
+		for _, it := range s.termItems(t.ID, q.Get("include_children") == "true") {
+			if only := q.Get("type"); only == "" || it.Type == only {
+				ids = append(ids, it.ID)
+			}
+		}
+		answer(w, http.StatusOK, nilda.TermContentIDs{IDs: window(ids, nilda.MaxTermContentIDs, 0), Total: int64(len(ids))}, nil)
 	case "GET terms/content":
 		// Core's batch read (rest getTermContents): each named term's page and total, in the order named, each once;
 		// a term the site lacks is absent; more than nilda.MaxTermsPerCall distinct ids, or none, is a 422.
