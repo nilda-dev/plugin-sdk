@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (three refusals that hold a subscription's renewal, `shop.subscriptions/v1`)
+## v0.98.0 — unreleased (sixty admin pages; three refusals that hold a subscription's renewal, `shop.subscriptions/v1`)
 
 ### Added
 
@@ -16,7 +16,16 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   agreement. Each holds the cycle: no charge, no dunning attempt, no failed-payment mail, asked again later, shown to
   the merchant. A shop answers them only from the release built on this one. A plugin built before it rejects the
   unknown code (`SubscriptionRenewalAnswer.Validate`), so `renewal.place` reads as an error: it too charges nothing and
-  asks again.
+  asks again. But on a retry of a declined charge such a plugin asks only until the date its failed-payment mail named,
+  and then gives the subscription up: it can pause or end one that is only held. A site needs the subscriptions plugin
+  that knows the codes before the shop that answers them.
+
+### Changed
+
+- **`MaxManifestAdminPages` is 60; it was 40** (Core D-107, amended 2026-12-27). A Core released before that refuses a
+  plugin with more than forty pages whole, at install and at update, and keeps the installed version running. So a plugin
+  that goes past forty names the first Core release that takes sixty: in `nilda_compat`, and as the version's required Core
+  on the marketplace (docs/PLUGIN_SDK.md, the admin_page section).
 
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
