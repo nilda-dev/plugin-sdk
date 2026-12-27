@@ -1026,7 +1026,8 @@ strong customer authentication when the method is kept, later charges out of its
    so the processor answers with the first charge if there was one. Do not charge again while one is pending.
 3. **Forget it.** `Payments.ForgetSavedMethod` — when the last subscription on it ends and the pre-order is paid.
    Core asks the gateway to let go at the processor (`payment.saved.forget`) and drops the token; it charges nothing
-   again. Forgetting twice is no error.
+   again. Forgetting twice is no error. While another kept method, not forgotten, holds the same token (a processor may
+   keep one account once), the processor is not asked: that method goes on working, and the last one forgotten lets go.
 
 4. **Name the renewal (door D5, EXPERIMENTAL).** A charge may carry **`Agreement`** (your id for the subscription) and
    **`Cycle`** (1 for the first charge after sign-up). Core keeps at most ONE charge per consumer, agreement and cycle
@@ -1057,7 +1058,22 @@ strong customer authentication when the method is kept, later charges out of its
    CONFLICT`, naming the session that holds it. Never with `Save`, `Credential` or `Reader`. A payer who leaves the page
    lets the session expire (24 hours), and the cycle is free again for the next attempt. A Core older than this one drops
    the cycle it does not know; `CreateSession` then answers `nilda.ErrCycleNotHeld` — do not send the payer to it.
-6. **The card updater (v0.69.0, EXPERIMENTAL).** A card network replaces a kept card's expiry or number by itself and
+6. **One charge the payer starts (v0.98.0, EXPERIMENTAL).** An offer on the page after an order, taken with one press. A
+   session's `Save` may be a mandate of purpose **`post_purchase`** (`nilda.MandatePostPurchase`): ONE charge, at most its
+   amount (or `max_amount_minor`), no interval, within **`window_minutes`** (1 to 60) of the moment the payment brought the
+   method. The method must list **`present_charge`** (`nilda.SupportPresentCharge`) — `save_for_later` alone is not enough,
+   and Core refuses the session where it is missing, so never show the payer the choice there. The consent is the payer's
+   own act before they pay: a box that is not ticked for them, with the mandate's `text` beside it.
+   `SavedPaymentMethod.ChargeableUntil` is when the window ends. The press charges it with `ChargeSaved`, as above, and
+   only a press: never a job, and never your own retry. The session says **`PayerPresent`**, with `OffSession` empty, so the
+   gateway tells its processor the customer started it. Core refuses a second charge while one is paid or still deciding
+   (the same idempotency key answers with the first), and any charge after the window. There is no page: a decline, or a bank that
+   wants the payer (`authentication_required`), ends the charge `rejected`, and you send the payer to your checkout; a
+   charge whose answer was lost is held `pending` and asked again, as any charge of a kept method, so say "we are
+   checking", never "nothing was charged". **Core forgets the method itself when the window ends** (after a charge still
+   deciding has ended), and you may forget it sooner. A session carries one mandate: a basket that keeps the method for a
+   subscription or a pre-order is not asked for this one.
+7. **The card updater (v0.69.0, EXPERIMENTAL).** A card network replaces a kept card's expiry or number by itself and
    tells the processor (Stripe's `payment_method.automatically_updated`); the token stays the same. The GATEWAY reports
    it — `Payments.ReportMethodUpdated(ctx, nilda.PaymentMethodUpdate{Token, Label, ExpiresAt, Source: "network",
    EventID})`, the token exactly as it was kept and the processor's event id. Core changes the label and expiry of

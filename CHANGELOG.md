@@ -7,6 +7,24 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
+## v0.98.0 — unreleased (one charge the payer starts on a method kept a moment ago, `post_purchase`)
+
+### Added
+
+- **`MandatePostPurchase`** (`post_purchase`, EXPERIMENTAL; docs/PAYMENTS.md, "A method kept for later", 6): the payer agrees at
+  the checkout that their method is kept for one offer, and one press on the page after the order charges it. The mandate says how
+  long it stands (`PaymentMandate.WindowMinutes`, 1 to `MaxMandateWindow`); Core takes one charge, inside the window and the amount,
+  and forgets the method when the window ends. The charge says `PaymentSession.PayerPresent`: it is customer-initiated, never
+  `OffSession`. A decline or a bank that wants the payer ends it `rejected`; there is no page.
+- **`SupportPresentCharge`** (`present_charge`): a method that can make that charge. Core refuses such a mandate anywhere else, so a
+  gateway written before this one is never asked. A gateway that lists it implements `SavedMethodPayer`.
+- **`SavedPaymentMethod.ChargeableUntil`**, and `nildatest.Payments.EndWindows`: Core's job that forgets a method past its window.
+
+### Changed
+
+- Forgetting a kept method no longer lets go of it at the processor while another one, not forgotten, holds the same token.
+  Every gateway and consumer keeps working as written.
+
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
 ### Added

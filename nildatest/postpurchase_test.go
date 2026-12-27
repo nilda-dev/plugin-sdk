@@ -1,0 +1,164 @@
+package nildatest
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	nilda "github.com/nilda-dev/plugin-sdk"
+)
+
+// ONE CHARGE THE PAYER STARTS (v0.98.0, MandatePostPurchase), held to Core's rules in the kit.
+
+func postPurchase() *nilda.PaymentMandate {
+	return &nilda.PaymentMandate{Purpose: nilda.MandatePostPurchase, Text: "Keep my card for 15 minutes for one offer, at most €20.",
+		AmountRule: "the offer's price when I press the button", MaxAmountMinor: 2000, Currency: "EUR", WindowMinutes: 15}
+}
+
+// keepUnder keeps a method under m, paid with token.
+func keepUnder(t *testing.T, w world, key, token string, m *nilda.PaymentMandate) string {
+	t.Helper()
+	p := params()
+	p.Save = m
+	s, err := w.shopAPI.CreateSession(context.Background(), key, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := w.gwAPI.Resolve(context.Background(), s.ID, nilda.PaymentResolution{AmountMinor: 1234, Currency: "EUR",
+		Saved: &nilda.PaymentSaved{Token: token, Label: "Visa •••• 4242"}})
+	if err != nil || r.SavedMethod == "" {
+		t.Fatalf("kept: %+v, %v", r, err)
+	}
+	return r.SavedMethod
+}
+
+func presentWorld(t *testing.T) world {
+	w := newWorld(t)
+	w.gw.Methods = []nilda.PaymentMethod{{Key: "card", Label: "Card", Test: true,
+		Supports: []string{nilda.SupportSaveForLater, nilda.SupportPresentCharge}}}
+	return w
+}
+
+func offer(method string, amount int64) nilda.PaymentChargeParams {
+	return nilda.PaymentChargeParams{SavedMethod: method, Reference: "offer", AmountMinor: amount, Currency: "EUR"}
+}
+
+func TestAPostPurchaseMethodIsChargedOnceByThePayer(t *testing.T) {
+	ctx := context.Background()
+	w := newWorld(t)
+	w.gw.Methods = []nilda.PaymentMethod{{Key: "card", Label: "Card", Test: true, Supports: []string{nilda.SupportSaveForLater}}}
+	p := params()
+	p.Save = postPurchase()
+	if _, err := w.shopAPI.CreateSession(ctx, "k-none", p); err == nil || httpStatus(t, err) != 422 {
+		t.Fatalf("a method that lists save_for_later alone was asked to keep one for the payer's press: %v", err)
+	}
+
+	w = presentWorld(t)
+	at := time.Now()
+	w.pay.Now = func() time.Time { return at }
+	id := keepUnder(t, w, "k", "cus_1/pm_1", postPurchase())
+	kept, err := w.shopAPI.GetSavedMethod(ctx, id)
+	if err != nil || kept.ChargeableUntil == nil || !kept.ChargeableUntil.Equal(at.UTC().Add(15*time.Minute)) {
+		t.Fatalf("the window ends at %v (%v), want 15 minutes after it was kept", kept.ChargeableUntil, err)
+	}
+	if _, err := w.shopAPI.ChargeSaved(ctx, "more", offer(id, 2001)); err == nil || httpStatus(t, err) != 422 {
+		t.Fatalf("a charge above what was agreed: %v", err)
+	}
+	at = at.Add(14 * time.Minute)
+	c, err := w.shopAPI.ChargeSaved(ctx, "press", offer(id, 1500))
+	if err != nil || c.Status != nilda.PaymentResolved || !c.PayerPresent || c.OffSession != "" {
+		t.Fatalf("the press: %+v, %v", c, err)
+	}
+	if told := w.gw.SavedSessions[len(w.gw.SavedSessions)-1]; !told.PayerPresent || told.OffSession != "" {
+		t.Errorf("the gateway was not told the payer is there: %+v", told)
+	}
+	if again, err := w.shopAPI.ChargeSaved(ctx, "press", offer(id, 1500)); err != nil || again.ID != c.ID || len(w.gw.SavedCharged) != 1 {
+		t.Fatalf("the same press again: %+v, %v", again, err)
+	}
+	if _, err := w.shopAPI.ChargeSaved(ctx, "press-2", offer(id, 100)); err == nil || httpStatus(t, err) != 422 {
+		t.Fatalf("a second charge: %v", err)
+	}
+}
+
+func TestTwoPressesAtOnceAreOneCharge(t *testing.T) {
+	w := presentWorld(t)
+	id := keepUnder(t, w, "k", "cus_1/pm_1", postPurchase())
+	var wg sync.WaitGroup
+	for _, key := range []string{"a", "b", "c", "d"} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _ = w.shopAPI.ChargeSaved(context.Background(), key, offer(id, 1500))
+		}()
+	}
+	wg.Wait()
+	if n := len(w.gw.SavedCharged); n != 1 {
+		t.Fatalf("%d charges reached the gateway, want 1", n)
+	}
+}
+
+func TestAPostPurchaseWindowEndsAndTheMethodIsForgotten(t *testing.T) {
+	ctx := context.Background()
+	w := presentWorld(t)
+	at := time.Now()
+	w.pay.Now = func() time.Time { return at }
+	id := keepUnder(t, w, "k", "cus_1/pm_1", postPurchase())
+	w.gw.SavedStart = nilda.PaymentStartResult{Status: nilda.PaymentRejected, FailureCode: nilda.PaymentFailAuthenticationRequired}
+	if c, err := w.shopAPI.ChargeSaved(ctx, "challenged", offer(id, 1500)); err != nil || c.Status != nilda.PaymentRejected || c.RedirectURL != "" {
+		t.Fatalf("a charge the bank wants the payer for: %+v, %v", c, err)
+	}
+	if err := w.pay.EndWindows(ctx); err != nil || len(w.gw.Forgotten) != 0 {
+		t.Fatalf("forgotten inside its window: %v, %v", w.gw.Forgotten, err)
+	}
+	at = at.Add(15 * time.Minute)
+	if _, err := w.shopAPI.ChargeSaved(ctx, "late", offer(id, 1500)); err == nil || httpStatus(t, err) != 422 {
+		t.Fatalf("a press after the window: %v", err)
+	}
+	if err := w.pay.EndWindows(ctx); err != nil || len(w.gw.Forgotten) != 1 || w.pay.SavedToken(id) != "" {
+		t.Fatalf("after its window: released %v, %v", w.gw.Forgotten, err)
+	}
+}
+
+// A charge still deciding when the window ends is waited for: forgetting the method first would leave nobody able to ask
+// the gateway what became of it.
+func TestAChargeStillDecidingHoldsTheMethod(t *testing.T) {
+	ctx := context.Background()
+	w := presentWorld(t)
+	at := time.Now()
+	w.pay.Now = func() time.Time { return at }
+	id := keepUnder(t, w, "k", "cus_1/pm_1", postPurchase())
+	w.gw.SavedStart = nilda.PaymentStartResult{Status: nilda.PaymentPending, ProviderRef: "pi_1"}
+	c, err := w.shopAPI.ChargeSaved(ctx, "press", offer(id, 1500))
+	if err != nil || c.Status != nilda.PaymentPending {
+		t.Fatalf("%+v, %v", c, err)
+	}
+	at = at.Add(time.Hour)
+	if err := w.pay.EndWindows(ctx); err != nil || len(w.gw.Forgotten) != 0 {
+		t.Fatalf("forgotten with its charge deciding: %v, %v", w.gw.Forgotten, err)
+	}
+	if _, err := w.gwAPI.Resolve(ctx, c.ID, nilda.PaymentResolution{AmountMinor: 1500, Currency: "EUR"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.pay.EndWindows(ctx); err != nil || len(w.gw.Forgotten) != 1 {
+		t.Fatalf("not forgotten once its charge was paid: %v, %v", w.gw.Forgotten, err)
+	}
+}
+
+// A processor may keep one account once and give two kept methods the same token: the one whose window ends must not take
+// a subscription's away.
+func TestForgettingLeavesATokenAnotherMethodHolds(t *testing.T) {
+	ctx := context.Background()
+	w := presentWorld(t)
+	sub := keepUnder(t, w, "k-sub", "vault_1", mandate())
+	once := keepUnder(t, w, "k-once", "vault_1", postPurchase())
+	if m, err := w.shopAPI.ForgetSavedMethod(ctx, once); err != nil || m.ForgottenAt == nil || len(w.gw.Forgotten) != 0 {
+		t.Fatalf("%+v, %v; released %v", m, err, w.gw.Forgotten)
+	}
+	if w.pay.SavedToken(once) != "" || w.pay.SavedToken(sub) != "vault_1" {
+		t.Errorf("tokens kept: %q and %q", w.pay.SavedToken(once), w.pay.SavedToken(sub))
+	}
+	if _, err := w.shopAPI.ForgetSavedMethod(ctx, sub); err != nil || len(w.gw.Forgotten) != 1 {
+		t.Fatalf("the last one forgotten did not let go: %v, %v", w.gw.Forgotten, err)
+	}
+}

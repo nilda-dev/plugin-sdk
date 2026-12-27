@@ -376,6 +376,9 @@
                   },
                   "replaces": {
                     "type": "string"
+                  },
+                  "window_minutes": {
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -392,6 +395,9 @@
               },
               "off_session": {
                 "type": "string"
+              },
+              "payer_present": {
+                "type": "boolean"
               },
               "agreement": {
                 "type": "string"
@@ -865,6 +871,9 @@
                   },
                   "replaces": {
                     "type": "string"
+                  },
+                  "window_minutes": {
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -881,6 +890,9 @@
               },
               "off_session": {
                 "type": "string"
+              },
+              "payer_present": {
+                "type": "boolean"
               },
               "agreement": {
                 "type": "string"
@@ -1252,6 +1264,9 @@
                   },
                   "replaces": {
                     "type": "string"
+                  },
+                  "window_minutes": {
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -1268,6 +1283,9 @@
               },
               "off_session": {
                 "type": "string"
+              },
+              "payer_present": {
+                "type": "boolean"
               },
               "agreement": {
                 "type": "string"
@@ -1646,6 +1664,9 @@
                   },
                   "replaces": {
                     "type": "string"
+                  },
+                  "window_minutes": {
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -1662,6 +1683,9 @@
               },
               "off_session": {
                 "type": "string"
+              },
+              "payer_present": {
+                "type": "boolean"
               },
               "agreement": {
                 "type": "string"
@@ -2043,6 +2067,9 @@
                   },
                   "replaces": {
                     "type": "string"
+                  },
+                  "window_minutes": {
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -2059,6 +2086,9 @@
               },
               "off_session": {
                 "type": "string"
+              },
+              "payer_present": {
+                "type": "boolean"
               },
               "agreement": {
                 "type": "string"
@@ -2430,6 +2460,9 @@
                   },
                   "replaces": {
                     "type": "string"
+                  },
+                  "window_minutes": {
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -2446,6 +2479,9 @@
               },
               "off_session": {
                 "type": "string"
+              },
+              "payer_present": {
+                "type": "boolean"
               },
               "agreement": {
                 "type": "string"
@@ -2841,6 +2877,9 @@
                   },
                   "replaces": {
                     "type": "string"
+                  },
+                  "window_minutes": {
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -2857,6 +2896,9 @@
               },
               "off_session": {
                 "type": "string"
+              },
+              "payer_present": {
+                "type": "boolean"
               },
               "agreement": {
                 "type": "string"
@@ -3220,6 +3262,9 @@
                   },
                   "replaces": {
                     "type": "string"
+                  },
+                  "window_minutes": {
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -3236,6 +3281,9 @@
               },
               "off_session": {
                 "type": "string"
+              },
+              "payer_present": {
+                "type": "boolean"
               },
               "agreement": {
                 "type": "string"
@@ -3644,6 +3692,9 @@
                   },
                   "replaces": {
                     "type": "string"
+                  },
+                  "window_minutes": {
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -3660,6 +3711,9 @@
               },
               "off_session": {
                 "type": "string"
+              },
+              "payer_present": {
+                "type": "boolean"
               },
               "agreement": {
                 "type": "string"
@@ -4097,6 +4151,9 @@
                   },
                   "replaces": {
                     "type": "string"
+                  },
+                  "window_minutes": {
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -4113,6 +4170,9 @@
               },
               "off_session": {
                 "type": "string"
+              },
+              "payer_present": {
+                "type": "boolean"
               },
               "agreement": {
                 "type": "string"
@@ -4342,6 +4402,9 @@
                   },
                   "replaces": {
                     "type": "string"
+                  },
+                  "window_minutes": {
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -4372,6 +4435,12 @@
                 ]
               },
               "updated_at": {
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "chargeable_until": {
                 "type": [
                   "null",
                   "string"

@@ -31,6 +31,13 @@ import (
 // SupportSaveForLater: the method can keep the payer's method for charges the payer is not present for.
 const SupportSaveForLater = "save_for_later"
 
+// SupportPresentCharge: the method can keep the payer's method for one charge THE PAYER STARTS (MandatePostPurchase,
+// v0.98.0, EXPERIMENTAL): they agreed at the checkout, and press a button on the consumer's page minutes later. Core
+// refuses a session that would keep a method under such a mandate, and the charge, where the method does not list it; a
+// consumer never offers the box there. It says nothing of SupportSaveForLater, and SupportSaveForLater nothing of it: a
+// customer-initiated charge of a stored credential is another kind to a processor than a merchant-initiated one.
+const SupportPresentCharge = "present_charge"
+
 // PaymentFailAuthenticationRequired — a gateway's code for a charge of a saved method that the payer's bank will take
 // only with the payer present (strong customer authentication). Not a decline: the consumer sends the payer a link
 // to pay on-session, and keeps the method.
@@ -45,7 +52,15 @@ const (
 	MandateSubscription = "subscription" // charges every Interval
 	MandatePreOrder     = "pre_order"    // one charge, when the goods ship
 	MandateUpdate       = "update"       // the payer replaces the method a mandate already covers
+	// MandatePostPurchase (v0.98.0, EXPERIMENTAL) — one charge the payer starts themselves, present, within
+	// PaymentMandate.WindowMinutes of the payment the method was kept at: an offer taken on the page after the order. It
+	// is customer-initiated (PaymentSession.PayerPresent, never OffSession), and Core forgets the method when the window
+	// ends.
+	MandatePostPurchase = "post_purchase"
 )
+
+// MaxMandateWindow is the longest PaymentMandate.WindowMinutes: an offer on the page after an order, not a card on file.
+const MaxMandateWindow = 60
 
 // WHICH KIND OF MERCHANT-INITIATED CHARGE a kept method's charge is (PaymentSession.OffSession, v0.58.0; commerce's
 // door D5). The card schemes' stored-credential rules name two kinds a merchant starts with the payer absent, and each
@@ -66,10 +81,14 @@ const (
 
 // OffSessionOf is the kind of every charge under m, from what the agreement is FOR — never from an interval the
 // consumer chose to write (review 2026-11-05): a subscription's charges are recurring, a pre-order's unscheduled, and an
-// update's are the kind of the agreement it replaces — replaced, which Core reads from the kept method m.Replaces
+// update's are the kind of the agreement it replaces — a post-purchase charge is none ("": the payer starts it,
+// PaymentSession.PayerPresent) — replaced, which Core reads from the kept method m.Replaces
 // names. An update kept before it named one (replaced "") is read by its interval, the rhythm Core holds its charges
 // to. Core stamps it on each charge's session from the mandate it keeps; no consumer sets it.
 func OffSessionOf(m PaymentMandate, replaced string) string {
+	if m.Purpose == MandatePostPurchase {
+		return "" // not merchant-initiated at all: the payer pressed the button (PaymentSession.PayerPresent)
+	}
 	switch m.Purpose {
 	case MandateSubscription:
 		return OffSessionRecurring
@@ -104,7 +123,7 @@ const (
 // merchant to keep (consent to later charges, their amount or how it is set, the currency, the timing and frequency).
 // Core stores it with the method, unchanged, for the method's life.
 type PaymentMandate struct {
-	// Purpose is MandateSubscription, MandatePreOrder or MandateUpdate.
+	// Purpose is MandateSubscription, MandatePreOrder, MandateUpdate or MandatePostPurchase.
 	Purpose string `json:"purpose"`
 	// Text is the agreement exactly as the payer read it before they accepted: at most 4000 characters.
 	Text string `json:"text"`
@@ -123,14 +142,18 @@ type PaymentMandate struct {
 	// this one replaces (v0.58.0): one of yours, which Core checks. The update's charges are of that agreement's kind
 	// (OffSessionOf).
 	Replaces string `json:"replaces,omitempty"`
+	// WindowMinutes is, on a post-purchase mandate (and only there), how long after the method was kept its one charge may
+	// be made: 1 to MaxMandateWindow, the time the agreement's text names (v0.98.0, EXPERIMENTAL). It runs from the moment
+	// the payment brought the method, not from the session's creation: a payer may take a while on the processor's page.
+	WindowMinutes int `json:"window_minutes,omitempty"`
 }
 
 // Validate refuses a mandate that does not record what the payer agreed to.
 func (m PaymentMandate) Validate() error {
 	switch m.Purpose {
-	case MandateSubscription, MandatePreOrder, MandateUpdate:
+	case MandateSubscription, MandatePreOrder, MandateUpdate, MandatePostPurchase:
 	default:
-		return fmt.Errorf("nilda: a mandate's purpose is %s, %s or %s", MandateSubscription, MandatePreOrder, MandateUpdate)
+		return fmt.Errorf("nilda: a mandate's purpose is %s, %s, %s or %s", MandateSubscription, MandatePreOrder, MandateUpdate, MandatePostPurchase)
 	}
 	if strings.TrimSpace(m.Text) == "" || utf8.RuneCountInString(m.Text) > maxMandateText {
 		return fmt.Errorf("nilda: a mandate carries the agreement the payer read, 1 to %d characters", maxMandateText)
@@ -152,6 +175,12 @@ func (m PaymentMandate) Validate() error {
 	switch {
 	case m.Purpose == MandatePreOrder && (m.Interval != "" || m.IntervalCount != 0):
 		return fmt.Errorf("nilda: a pre-order's agreement is one charge when it ships; it names no interval")
+	case m.Purpose == MandatePostPurchase && (m.Interval != "" || m.IntervalCount != 0):
+		return fmt.Errorf("nilda: a post-purchase agreement is one charge the payer starts; it names no interval")
+	case m.Purpose == MandatePostPurchase && (m.WindowMinutes < 1 || m.WindowMinutes > MaxMandateWindow):
+		return fmt.Errorf("nilda: a post-purchase agreement says how long it stands, 1 to %d minutes", MaxMandateWindow)
+	case m.Purpose != MandatePostPurchase && m.WindowMinutes != 0:
+		return fmt.Errorf("nilda: only a post-purchase agreement ends after some minutes")
 	case m.Purpose == MandateUpdate && strings.TrimSpace(m.Replaces) == "":
 		return fmt.Errorf("nilda: an update names the kept payment method whose agreement it replaces")
 	case m.Purpose != MandateUpdate && m.Replaces != "":
@@ -230,6 +259,9 @@ type SavedPaymentMethod struct {
 	// UpdatedAt is when its processor last changed the method's details by itself — a card network's account updater
 	// gave the card a new expiry or number (v0.69.0, PaymentMethodUpdate); nil when it never did.
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+	// ChargeableUntil is when a post-purchase method's window ends (PaymentMandate.WindowMinutes, v0.98.0, EXPERIMENTAL):
+	// no charge is taken after it, and Core forgets the method then. nil for every other mandate.
+	ChargeableUntil *time.Time `json:"chargeable_until,omitempty"`
 }
 
 // MaxPaymentAgreement is the longest agreement name a charge carries (PaymentChargeParams.Agreement, door D5,
@@ -267,7 +299,8 @@ func validSessionCycle(p PaymentSessionParams) error {
 }
 
 // PaymentChargeParams is what a CONSUMER sends to charge a kept method (Payments.ChargeSaved): the payer is not
-// there, so there are no return addresses and no page.
+// there, so there are no return addresses and no page. A post-purchase charge has none either: a bank that wants the
+// payer ends it rejected, and the consumer sends them to its checkout.
 type PaymentChargeParams struct {
 	// SavedMethod is the id Core gave the method (PaymentSession.SavedMethod).
 	SavedMethod string `json:"saved_method"`
@@ -343,6 +376,10 @@ func (p PaymentChargeParams) Validate() error {
 //     answer to pending the same way, and asks you again — the same start, the same session — for up to 20 hours: make
 //     the charge idempotent by the session's id, so the processor answers the repeat with the first charge if there
 //     was one. Once you answer with a ProviderRef, payment.sync looks it up as for any payment.
+//   - The same StartPaymentWithSaved charges a method kept for a post-purchase offer (SupportPresentCharge, v0.98.0,
+//     EXPERIMENTAL): s.PayerPresent is true and s.OffSession "". Tell the processor the CUSTOMER started it (Stripe: no
+//     off_session; PayPal: payment_initiator CUSTOMER). There is still no page: a charge the bank wants the payer for is
+//     PaymentFailAuthenticationRequired, and leave nothing at the processor that could still be paid.
 //   - ForgetSaved lets go of the method at the processor (Stripe: detach; PayPal: delete the vault token). A token
 //     the processor no longer knows is forgotten already: answer nil.
 type SavedMethodPayer interface {
@@ -376,13 +413,17 @@ func (r PaymentForgetRequest) GoString() string { return r.String() }
 
 // ChargeSaved charges a kept method with the payer absent. Core checks the method is this consumer's, not forgotten,
 // and that the charge is inside the mandate — its currency; at most its amount (or its MaxAmountMinor); a pre-order's
-// one charge, once; a subscription's charge no sooner than its interval after the last — creates a session and hands
+// one charge, once; a subscription's charge no sooner than its interval after the last; a post-purchase method's one
+// charge, once and inside its window — creates a session and hands
 // the token to its gateway; the answer is the session as
 // the gateway left it — resolved, pending or rejected (PaymentFailAuthenticationRequired: send the payer a link to
 // pay on-session). The outcome reaches PaymentUpdated as for any session.
 //
 // idempotencyKey names THIS CHARGE — "renewal-<contract>-<cycle>" — so a retry after a dropped connection charges
 // once. A retry after a decline is a new attempt with a new key.
+//
+// A post-purchase method (MandatePostPurchase) is charged only inside the payer's own request, the press of the button:
+// never from a job, never as a retry of your own.
 func (p *Payments) ChargeSaved(ctx context.Context, idempotencyKey string, params PaymentChargeParams) (PaymentSession, error) {
 	if err := validIdempotencyKey(idempotencyKey); err != nil {
 		return PaymentSession{}, err
@@ -412,7 +453,7 @@ func (p *Payments) GetSavedMethod(ctx context.Context, id string) (SavedPaymentM
 }
 
 // ForgetSavedMethod forgets a kept method: Core asks its gateway to let go of it at the processor, and drops the
-// token. It charges nothing again; forgetting it twice is no error. Forget a method when its last subscription ends
+// token — which stays at the processor while another kept method, not forgotten, holds the same one. It charges nothing again; forgetting it twice is no error. Forget a method when its last subscription ends
 // and its pre-order is paid — keeping a payer's card longer than needed is keeping personal data without a reason.
 func (p *Payments) ForgetSavedMethod(ctx context.Context, id string) (SavedPaymentMethod, error) {
 	path, err := paymentPath("/payments/saved-methods/", id, "/forget")
