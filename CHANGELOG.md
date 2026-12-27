@@ -7,6 +7,14 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
+## v0.98.0 — unreleased (all the ids of a term in one call)
+
+### Added
+
+- **`API.TermContentIDs`** (`GET /terms/{id}/content-ids`, `taxonomy.read`): the ids of every published item under a term,
+  at most `MaxTermContentIDs` (20,000), and the total. A Core without the route answers 404: page with `TermContent` there.
+  `nildatest.Site` serves it.
+
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
 ### Added

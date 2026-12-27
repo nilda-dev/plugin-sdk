@@ -3989,6 +3989,7 @@ JSON. Each answers Core's `{"data": …}` unwrapped into structs carrying only f
 | `CreateTerm(ctx, taxonomy, nilda.NewTerm{Name, Slug, ParentID, Description, …})` → `nilda.Term` | `POST /taxonomies/{key}/terms` | `taxonomy.write` |
 | `TermContent(ctx, termID, nilda.TermContentQuery{Limit, Offset, IncludeChildren})` → `[]nilda.ContentRef`, total | `GET /terms/{id}/content` | `taxonomy.read` — published items only |
 | `TermContents(ctx, termIDs, nilda.TermContentQuery{…})` → `map[string]nilda.TermContentPage` (`Total`, `Items`) by term id — each term's page, in one call per 100 ids | `GET /terms/content?ids=` | `taxonomy.read` — published items only; an unknown term is absent |
+| `TermContentIDs(ctx, termID, nilda.TermContentIDsQuery{…})` → `nilda.TermContentIDs` (`IDs`, `Total`) — every id in one call, at most `MaxTermContentIDs` | `GET /terms/{id}/content-ids` | `taxonomy.read` — published items only; a Core without the route answers 404 |
 | `Menus(ctx)` → `[]nilda.Menu`; `Menu(ctx, id)` → `nilda.MenuTree` (`Menu`, `Items []nilda.MenuItem`, nested) | `GET /menus`, `GET /menus/{id}` | `menus.read` |
 | `CreateMenu(ctx, name, location)` → `nilda.Menu` | `POST /menus` | `menus.write` |
 | `AddMenuItem(ctx, menuID, nilda.NewMenuItem{Type, Label, URL, ContentID, TermID, ParentID, …})` → `nilda.MenuItem` | `POST /menus/{id}/items` | `menus.write` |
