@@ -62,7 +62,8 @@ type RegionSales struct {
 	// TaxedOrders and TaxedSalesMinor are the part of both that carried tax.
 	TaxedOrders     int64 `json:"taxed_orders"`
 	TaxedSalesMinor int64 `json:"taxed_sales_minor"`
-	TaxMinor        int64 `json:"tax_minor"`
+	// TaxMinor is the tax charged on them, less the tax of what went back.
+	TaxMinor int64 `json:"tax_minor"`
 	// MarketplaceOrders and MarketplaceSalesMinor are the part of Orders and SalesMinor sold through a marketplace: some
 	// states count such sales towards a seller's line and some do not. Absent: none, or a shop that cannot tell them apart.
 	MarketplaceOrders     int64 `json:"marketplace_orders,omitempty"`

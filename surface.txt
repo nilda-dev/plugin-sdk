@@ -1202,6 +1202,7 @@ const TaxReasonReverseCharge
 const TaxReasonSellerExempt
 const TaxReasonServiceOutsideEU
 const TaxReasonZeroRate
+const TaxRecordBudget
 const TaxRecordRefused
 const TaxRecorded
 const TaxRowImportRegime

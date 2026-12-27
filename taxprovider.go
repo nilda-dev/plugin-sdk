@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // SOMEBODY ELSE WORKS OUT AN ORDER'S SALES TAX (door D4, tax.provider/v1, TAX_PROVIDER.md). EXPERIMENTAL.
@@ -96,6 +98,8 @@ const (
 	MaxTaxParts = 30
 	// TaxQuoteBudget is how long a provider has for one quote. One that runs out of it answers TaxUnavailable.
 	TaxQuoteBudget = 4 * time.Second
+	// TaxRecordBudget is how long a provider has for one commit or reversal. One that runs out of it answers TaxNotNow.
+	TaxRecordBudget = 12 * time.Second
 
 	maxTaxText   = 300
 	maxTaxRef    = 200
@@ -221,6 +225,9 @@ func (r TaxQuoteRequest) Validate() error {
 	if err := errors.Join(taxCurrency("the quote's currency", r.Currency), r.To.validate("the destination")); err != nil {
 		return err
 	}
+	if !slices.Contains(TaxProviderCountries(), r.To.Country) {
+		return fmt.Errorf("nilda: a tax quote is for %v; the tax in %q is the shop's own to work out", TaxProviderCountries(), r.To.Country)
+	}
 	if r.From != nil {
 		if err := r.From.validate("the origin"); err != nil {
 			return err
@@ -303,6 +310,12 @@ func (t TaxedItem) validate(amount int64, inclusive bool) error {
 		rate, ok := new(big.Rat).SetString(p.RatePercent)
 		if !taxRate.MatchString(p.RatePercent) || !ok || rate.Cmp(big.NewRat(100, 1)) > 0 {
 			return fmt.Errorf("nilda: the rate %q of %s is a decimal from 0 to 100", p.RatePercent, p.Name)
+		}
+		// Ten times what the rate makes of the price, and a hundred units over, is no rounding and no tax on another base: it is
+		// a mistake of units, a hundredfold, that a buyer would be charged.
+		most := new(big.Rat).Mul(rate, new(big.Rat).SetInt64(amount))
+		if most.Quo(most, big.NewRat(10, 1)).Add(most, big.NewRat(100, 1)); rate.Sign() > 0 && new(big.Rat).SetInt64(p.AmountMinor).Cmp(most) > 0 {
+			return fmt.Errorf("nilda: %d of tax is not %s percent of %d", p.AmountMinor, p.RatePercent, amount)
 		}
 		sum += p.AmountMinor
 	}
@@ -416,7 +429,8 @@ type TaxCommitRequest struct {
 	Reference string    `json:"reference"`
 	SoldAt    time.Time `json:"sold_at"`
 	Currency  string    `json:"currency"`
-	// TaxMinor is the tax the quote answered: a provider whose record would hold another refuses it (TaxCodeAmounts).
+	// TaxMinor is the tax the QUOTE answered: a provider whose quote says another refuses it (TaxCodeAmounts). The record holds
+	// the same, but for an exempt buyer on prices that include tax: there it is an exempt sale of the rest, with no tax.
 	TaxMinor int64 `json:"tax_minor"`
 }
 
@@ -435,7 +449,8 @@ type TaxReversedItem struct {
 	Key string `json:"key,omitempty"`
 	// Quantity is how many units came back, 0 when money went back without any.
 	Quantity int64 `json:"quantity,omitempty"`
-	// AmountMinor is as the quote's amounts were: with the tax inside it when prices include tax, else without it.
+	// Both are as the RECORD holds them: AmountMinor with the tax inside it when prices include tax, else without it; for an
+	// exempt buyer what they paid, and no tax.
 	AmountMinor int64 `json:"amount_minor"`
 	TaxMinor    int64 `json:"tax_minor"`
 }
@@ -532,7 +547,9 @@ func (r TaxRecordResult) Validate() error {
 // TaxProvider is the plugin that connects a tax service. Declare "provides": ["tax.provider/v1"] with service_provider;
 // Serve finds it by itself.
 //
-// An error is the plugin failing. Everything the service says — no, not now, not there — is an answer.
+// Everything the service says — no, not now, not there — is an answer. An error from DescribeTax or QuoteTax is the plugin
+// failing. One from CommitTax or ReverseTax is "not now": Core keeps one circuit for the whole contract, and a record that
+// cannot be made must never keep a buyer from being quoted a tax.
 type TaxProvider interface {
 	DescribeTax(ctx context.Context) (TaxProviderDescription, error)
 	QuoteTax(ctx context.Context, req TaxQuoteRequest) (TaxQuoteResult, error)
@@ -540,11 +557,41 @@ type TaxProvider interface {
 	ReverseTax(ctx context.Context, req TaxReverseRequest) (TaxRecordResult, error)
 }
 
-// taxQuoteBudget is TaxQuoteBudget, shortened by a test that watches it run out.
-var taxQuoteBudget = TaxQuoteBudget
+// taxQuoteBudget and taxRecordBudget are TaxQuoteBudget and TaxRecordBudget, shortened by a test that watches them run out.
+var taxQuoteBudget, taxRecordBudget = TaxQuoteBudget, TaxRecordBudget
+
+const taxLate = "the tax service did not answer in time"
+
+// taxText is a service's own words as the contract carries them: one plain line, cut at its bound. A provider passes them on
+// without knowing how long they are, and an answer is not thrown away for its wording.
+func taxText(s string) string {
+	s = strings.Join(strings.FieldsFunc(strings.ToValidUTF8(s, " "), func(r rune) bool { return unicode.IsSpace(r) || !plainLine(string(r)) }), " ")
+	if len(s) <= maxTaxText {
+		return s
+	}
+	const more = "…"
+	cut := maxTaxText - len(more)
+	for !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return strings.TrimSpace(s[:cut]) + more
+}
+
+// taxRecorded is one commit or reversal within its time, answered whatever came of it.
+func taxRecorded[T any](ctx context.Context, record func(context.Context, T) (TaxRecordResult, error), req T) (TaxRecordResult, error) {
+	rctx, cancel := context.WithTimeout(ctx, taxRecordBudget)
+	defer cancel()
+	res, err := record(rctx, req)
+	if err != nil && rctx.Err() != nil && ctx.Err() == nil {
+		return TaxRecordResult{Status: TaxNotNow, Message: taxLate}, nil
+	}
+	res.Message = taxText(res.Message)
+	return checked(res, err)
+}
 
 // TaxProviderMethods are a provider's methods, each checking the request before the provider sees it and the answer
-// before it leaves. A quote gets TaxQuoteBudget, and a service that runs out of it answers TaxUnavailable.
+// before it leaves, a message as one line within its bound. A quote gets TaxQuoteBudget and a record TaxRecordBudget; a service
+// that runs out of them answers TaxUnavailable and TaxNotNow.
 func TaxProviderMethods(p TaxProvider) []ServiceMethod {
 	return []ServiceMethod{
 		Serves(ContractTaxProvider, TaxProviderDescribe, func(ctx context.Context, _ struct{}) (TaxProviderDescription, error) {
@@ -558,9 +605,9 @@ func TaxProviderMethods(p TaxProvider) []ServiceMethod {
 			defer cancel()
 			res, err := p.QuoteTax(qctx, req)
 			if err != nil && qctx.Err() != nil && ctx.Err() == nil {
-				return TaxQuoteResult{Status: TaxUnavailable, Message: "the tax service did not answer in time"}, nil
+				return TaxQuoteResult{Status: TaxUnavailable, Message: taxLate}, nil
 			}
-			if err == nil {
+			if res.Message = taxText(res.Message); err == nil {
 				err = res.ValidateFor(req)
 			}
 			if err != nil {
@@ -572,13 +619,13 @@ func TaxProviderMethods(p TaxProvider) []ServiceMethod {
 			if err := req.Validate(); err != nil {
 				return TaxRecordResult{}, err
 			}
-			return checked(p.CommitTax(ctx, req))
+			return taxRecorded(ctx, p.CommitTax, req)
 		}),
 		Serves(ContractTaxProvider, TaxProviderReverse, func(ctx context.Context, req TaxReverseRequest) (TaxRecordResult, error) {
 			if err := req.Validate(); err != nil {
 				return TaxRecordResult{}, err
 			}
-			return checked(p.ReverseTax(ctx, req))
+			return taxRecorded(ctx, p.ReverseTax, req)
 		}),
 	}
 }

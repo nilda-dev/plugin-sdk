@@ -17,7 +17,7 @@ it. The plugin that connects a tax service on the merchant's own account `provid
 None is a tool of the site's assistant: it works through the shop's abilities and the plugin's.
 
 **Only the United States.** `TaxProviderCountries()` is the list, and `Validate` refuses a provider that names another
-country. VAT is the shop's own work: its table, the buyer's own rates, the reverse charge.
+country, and a quote for an address in one. VAT is the shop's own work: its table, the buyer's own rates, the reverse charge.
 
 ## 2. What the shop holds to
 
@@ -40,16 +40,23 @@ country. VAT is the shop's own work: its table, the buyer's own rates, the rever
    answer for this basket at all; `unavailable` when it cannot now, a refused credential included. An error is your plugin
    failing, and Core counts it. `NotCollecting` is an answer: the merchant told the service of no registration there, so
    nothing is charged, and the shop tells the owner how much was sold there.
-3. **Four seconds** for a quote (`TaxQuoteBudget`), tried once. Past them the SDK answers `unavailable` for you.
+3. **Four seconds** for a quote (`TaxQuoteBudget`), tried once, and **twelve** for a record (`TaxRecordBudget`), asked again later. Past
+   them the SDK answers `unavailable` for you, if your code heeds its context. An error from `commit` or `reverse` is read as "ask
+   again" and never counts against the plugin: Core keeps one circuit for the contract, and a record that cannot be made must not keep
+   a buyer from being quoted. A `message` may be your service's own words: the SDK makes one line of them and cuts it at 300 bytes.
 4. **`key` is the record.** Asked again a day or a month later, find the first record and answer it. Keep your own table of
    keys and send the service's own idempotency key too: neither alone covers an answer lost on the way.
-5. **A commit records and changes nothing.** When the service would record another tax than `tax_minor`, refuse it
-   (`amounts`).
-6. **`uncertain` when you do not know.** A service that may hold a record and will not say under which id is not a refusal
+5. **A commit records and changes nothing.** `tax_minor` is the tax of the quote: when the quote says another, refuse it (`amounts`). The
+   record holds that tax too, but for an exempt buyer on prices that include it (§4).
+6. **One quote is one sale.** The shop commits a quote under one key only; a provider that sees it under a second may refuse it
+   (`quote_gone`).
+7. **`uncertain` when you do not know.** A service that may hold a record and will not say under which id is not a refusal
    you may word as "no": the merchant has to look.
 
 ## 4. Amounts
 
+- Minor units are ISO 4217's (`MinorUnits`). Some services count some currencies otherwise: convert, or answer `unsupported`, or every
+  figure is wrong a hundredfold. A tax more than ten times what its rate makes of the price is refused as such a mistake.
 - `amount_minor` is a line's whole price after every discount. With `prices_include_tax` the tax is inside it, and the
   answer is that part of it; else it comes on top.
 - `shipping_minor` is present, also at zero, whenever something is delivered: some states charge a flat fee for each
@@ -57,11 +64,13 @@ country. VAT is the shop's own work: its table, the buyer's own rates, the rever
   free delivery is `unsupported`.
 - `not_taxed`: the merchant sells the item without tax everywhere. Its tax is zero; its sale still counts, so record it.
 - `buyer_exempt`: with prices before tax every tax is zero. With prices that include it, answer what the prices hold; the
-  shop takes it off them, and the record is an exempt sale of what is left.
+  shop takes it off them, and the record is an exempt sale of what is left: 20.00 that hold 1.82 are quoted 1.82, committed with
+  `tax_minor` 182, and recorded as 18.18 without tax.
 - `sold_at` is there for an order that is edited: the rules of the day it was sold. A service that cannot look that far
   back answers `unsupported`, never today's rules.
 - A gift card is money, not a sale: the shop leaves it out of the quote.
-- A reversal's amounts are positive, and as the quote's were: with the tax inside, or without it.
+- A reversal's amounts are positive, and as the record holds them: with the tax inside, or without it; for that exempt buyer 18.18
+  and no tax.
 
 ## 5. When a record is refused
 
@@ -83,7 +92,7 @@ A state asks a seller to register once their sales into it reach a line. `sales.
 lines the shop's sales by region and month: how many, their money without tax and less what went back, and the part of both
 that carried tax or was sold through a marketplace (`marketplace_orders`, `marketplace_sales_minor`: states differ on whether
 those count, so a report shows them apart). Sums only; at most 36 months at once; a sale whose address names no region is listed under `""`, never
-left out. The shop does not know of sales made elsewhere, of a warehouse or an office, nor what a state counts as a sale: the
+left out. `tax_minor`, like `sales_minor`, is less what went back. The shop does not know of sales made elsewhere, of a warehouse or an office, nor what a state counts as a sale: the
 report that uses these sums says so.
 
 A plugin that `uses` it is also one the shop is asked about when it leaves (PLUGIN_SDK.md, obligations): that is how the

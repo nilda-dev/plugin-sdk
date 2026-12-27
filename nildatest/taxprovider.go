@@ -224,7 +224,7 @@ func (s *StubTax) CommitTax(ctx context.Context, req nilda.TaxCommitRequest) (ni
 		return nilda.TaxRecordResult{Status: nilda.TaxNotNow}, nil
 	}
 	if r, made := s.records[req.Key]; made {
-		return nilda.TaxRecordResult{Status: nilda.TaxRecorded, RecordID: r.ID}, nil
+		return again(r, "")
 	}
 	q, known := s.quotes[req.QuoteID]
 	switch {
@@ -232,6 +232,11 @@ func (s *StubTax) CommitTax(ctx context.Context, req nilda.TaxCommitRequest) (ni
 		return nilda.TaxRecordResult{Status: nilda.TaxRecordRefused, Code: nilda.TaxCodeQuoteGone}, nil
 	case q.res.TaxMinor != req.TaxMinor || q.req.Currency != req.Currency:
 		return nilda.TaxRecordResult{Status: nilda.TaxRecordRefused, Code: nilda.TaxCodeAmounts}, nil
+	}
+	for _, r := range s.records {
+		if r.quote == req.QuoteID {
+			return stubRefuses(nilda.TaxCodeQuoteGone, "the quote is recorded under another key")
+		}
 	}
 	r := &StubTaxRecord{Key: req.Key, Reference: req.Reference, quote: req.QuoteID, left: map[string][2]int64{}}
 	hold := func(key string, amount, tax int64) {
@@ -264,7 +269,7 @@ func (s *StubTax) ReverseTax(ctx context.Context, req nilda.TaxReverseRequest) (
 		return nilda.TaxRecordResult{Status: nilda.TaxNotNow}, nil
 	}
 	if r, made := s.records[req.Key]; made {
-		return nilda.TaxRecordResult{Status: nilda.TaxRecorded, RecordID: r.ID}, nil
+		return again(r, req.RecordID)
 	}
 	var sale *StubTaxRecord
 	for _, r := range s.records {
@@ -275,8 +280,16 @@ func (s *StubTax) ReverseTax(ctx context.Context, req nilda.TaxReverseRequest) (
 	if sale == nil {
 		return nilda.TaxRecordResult{Status: nilda.TaxRecordRefused, Code: nilda.TaxCodeUnknownRecord}, nil
 	}
+	if q := s.quotes[sale.quote]; q.req.Currency != req.Currency {
+		return stubRefuses(nilda.TaxCodeAmounts, "the sale is in "+q.req.Currency)
+	}
 	take := map[string][2]int64{}
 	if req.All {
+		for _, r := range s.records {
+			if r.Of == sale.ID {
+				return stubRefuses(nilda.TaxCodeAmounts, "part of the sale was reversed before")
+			}
+		}
 		for k, v := range sale.left {
 			take[k] = v
 		}
@@ -303,6 +316,18 @@ func (s *StubTax) ReverseTax(ctx context.Context, req nilda.TaxReverseRequest) (
 		r.AmountMinor, r.TaxMinor = r.AmountMinor-v[0], r.TaxMinor-v[1]
 	}
 	return s.keep(r), nil
+}
+
+func stubRefuses(code, why string) (nilda.TaxRecordResult, error) {
+	return nilda.TaxRecordResult{Status: nilda.TaxRecordRefused, Code: code, Message: why}, nil
+}
+
+// again answers a key asked for before: the same record, when it is one of the same kind.
+func again(r *StubTaxRecord, of string) (nilda.TaxRecordResult, error) {
+	if r.Of != of {
+		return stubRefuses(nilda.TaxCodeOther, "the key is another record's")
+	}
+	return nilda.TaxRecordResult{Status: nilda.TaxRecorded, RecordID: r.ID}, nil
 }
 
 // keep holds a record and answers it, or loses the answer.

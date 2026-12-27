@@ -369,8 +369,9 @@
     {
       "name": "commit",
       "answered_by": "provider",
-      "description": "EXPERIMENTAL. Record a sale at exactly the tax it was quoted and charged. The same key is the same record, however late it is asked again: recorded, unavailable (ask again) or refused with a code.",
-      "retry_class": "failure",
+      "description": "EXPERIMENTAL. Record a sale at exactly the tax it was quoted and charged. The same key is the same record, however late it is asked again: recorded, unavailable (ask again) or refused with a code. An error is \"not now\" too.",
+      "budget_ms": 15000,
+      "retry_class": "answer",
       "fallback": "skip",
       "idempotent": true,
       "agent": "none",
@@ -430,8 +431,9 @@
     {
       "name": "reverse",
       "answered_by": "provider",
-      "description": "EXPERIMENTAL. Take what was refunded off a sale's record: the whole of it, or amounts by line, delivery and fee. The same key is the same reversal: recorded, unavailable (ask again) or refused with a code.",
-      "retry_class": "failure",
+      "description": "EXPERIMENTAL. Take what was refunded off a sale's record: the whole of it, or amounts by line, delivery and fee. The same key is the same reversal: recorded, unavailable (ask again) or refused with a code. An error is \"not now\" too.",
+      "budget_ms": 15000,
+      "retry_class": "answer",
       "fallback": "skip",
       "idempotent": true,
       "agent": "none",
