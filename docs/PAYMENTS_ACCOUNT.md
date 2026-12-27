@@ -33,7 +33,7 @@ moves money, asks for a payout or changes a payout schedule, and none may be add
 |---|---|
 | `connected`, `test_mode` | whether the plugin holds a usable key, and whether it is a test key |
 | `balance.state`, `payouts.state` | `read`, `permission_missing`, `key_rejected`, `refused`, `unavailable`, `not_connected` |
-| `balance.balances[]` | per currency: `available_minor`, `pending_minor`, `held_minor`, `total_minor`, each only if the gateway said it |
+| `balance.balances[]` | per currency: `available_minor`, `pending_minor`, `held_minor`, `total_minor`, `set_aside_minor`, `set_aside_pending_minor`, `cards_minor`, each only if the gateway said it; never added up |
 | `balance.reserves_reported` | whether `held_minor` comes from the gateway's own report of money held back |
 | `payouts.list[]` | amount, currency, `status`, `created_on`, `expected_on`, `automatic`, `bank_name`, `bank_last4`; `more` when there are older ones |
 | `payouts.since_days` | set when the list reaches back only that far |

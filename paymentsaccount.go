@@ -72,8 +72,15 @@ type PaymentsBalanceLine struct {
 	Currency       string `json:"currency" contract:"pattern=currency"`
 	AvailableMinor *int64 `json:"available_minor,omitempty"`
 	PendingMinor   *int64 `json:"pending_minor,omitempty"`
-	HeldMinor      *int64 `json:"held_minor,omitempty"`
-	TotalMinor     *int64 `json:"total_minor,omitempty"`
+	// HeldMinor is money the gateway holds back from the merchant.
+	HeldMinor  *int64 `json:"held_minor,omitempty"`
+	TotalMinor *int64 `json:"total_minor,omitempty"`
+	// SetAsideMinor and SetAsidePendingMinor are money kept in a balance of its own for refunds and disputes, available
+	// there and not yet; CardsMinor money kept for payment cards the gateway issued. A gateway that does not say how they
+	// relate to the other amounts leaves whoever draws them to show each on its own and add none up.
+	SetAsideMinor        *int64 `json:"set_aside_minor,omitempty"`
+	SetAsidePendingMinor *int64 `json:"set_aside_pending_minor,omitempty"`
+	CardsMinor           *int64 `json:"cards_minor,omitempty"`
 }
 
 // PaymentsAccountPayouts is the latest payouts to the merchant's bank, newest first.

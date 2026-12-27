@@ -2788,9 +2788,12 @@ field PaymentsAccountReport.Payouts PaymentsAccountPayouts json:payouts
 field PaymentsAccountReport.ReadAt string json:read_at
 field PaymentsAccountReport.TestMode *bool json:test_mode
 field PaymentsBalanceLine.AvailableMinor *int64 json:available_minor
+field PaymentsBalanceLine.CardsMinor *int64 json:cards_minor
 field PaymentsBalanceLine.Currency string json:currency
 field PaymentsBalanceLine.HeldMinor *int64 json:held_minor
 field PaymentsBalanceLine.PendingMinor *int64 json:pending_minor
+field PaymentsBalanceLine.SetAsideMinor *int64 json:set_aside_minor
+field PaymentsBalanceLine.SetAsidePendingMinor *int64 json:set_aside_pending_minor
 field PaymentsBalanceLine.TotalMinor *int64 json:total_minor
 field PaymentsPayout.AmountMinor *int64 json:amount_minor
 field PaymentsPayout.Automatic *bool json:automatic

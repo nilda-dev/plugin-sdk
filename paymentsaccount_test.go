@@ -47,7 +47,7 @@ func TestAPaymentsAccountAmountNotSaidIsAbsent(t *testing.T) {
 	if !strings.Contains(got, `"available_minor":1234`) {
 		t.Errorf("the amount the gateway said is missing: %s", got)
 	}
-	for _, absent := range []string{"pending_minor", "held_minor", "total_minor", `"list"`} {
+	for _, absent := range []string{"pending_minor", "held_minor", "total_minor", "set_aside_minor", "set_aside_pending_minor", "cards_minor", `"list"`} {
 		if strings.Contains(got, absent) {
 			t.Errorf("%s is on the wire though nobody said it: %s", absent, got)
 		}

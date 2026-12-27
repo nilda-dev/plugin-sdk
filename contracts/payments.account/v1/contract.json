@@ -84,6 +84,24 @@
                         "null",
                         "integer"
                       ]
+                    },
+                    "set_aside_minor": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "set_aside_pending_minor": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "cards_minor": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
                     }
                   },
                   "required": [
