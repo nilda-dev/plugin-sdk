@@ -120,9 +120,8 @@ func TestAPostPurchaseWindowEndsAndTheMethodIsForgotten(t *testing.T) {
 	}
 }
 
-// A charge still deciding when the window ends is waited for: forgetting the method first would leave nobody able to ask
-// the gateway what became of it.
-func TestAChargeStillDecidingHoldsTheMethod(t *testing.T) {
+// The method is forgotten in time also while its charge is deciding, which the processor's own report still ends.
+func TestAChargeStillDecidingDoesNotHoldTheMethod(t *testing.T) {
 	ctx := context.Background()
 	w := presentWorld(t)
 	at := time.Now()
@@ -134,14 +133,40 @@ func TestAChargeStillDecidingHoldsTheMethod(t *testing.T) {
 		t.Fatalf("%+v, %v", c, err)
 	}
 	at = at.Add(time.Hour)
-	if err := w.pay.EndWindows(ctx); err != nil || len(w.gw.Forgotten) != 0 {
-		t.Fatalf("forgotten with its charge deciding: %v, %v", w.gw.Forgotten, err)
-	}
-	if _, err := w.gwAPI.Resolve(ctx, c.ID, nilda.PaymentResolution{AmountMinor: 1500, Currency: "EUR"}); err != nil {
-		t.Fatal(err)
-	}
 	if err := w.pay.EndWindows(ctx); err != nil || len(w.gw.Forgotten) != 1 {
-		t.Fatalf("not forgotten once its charge was paid: %v, %v", w.gw.Forgotten, err)
+		t.Fatalf("kept past its window: %v, %v", w.gw.Forgotten, err)
+	}
+	if s, err := w.gwAPI.Resolve(ctx, c.ID, nilda.PaymentResolution{AmountMinor: 1500, Currency: "EUR"}); err != nil || s.Status != nilda.PaymentResolved {
+		t.Fatalf("the processor's own report: %+v, %v", s, err)
+	}
+}
+
+// A replaced card shares its trial's one charge, whichever is charged first; an offer's method is not replaced at all.
+func TestAReplacedCardGivesNoSecondCharge(t *testing.T) {
+	ctx := context.Background()
+	update := func(id string) *nilda.PaymentMandate {
+		return &nilda.PaymentMandate{Purpose: nilda.MandateUpdate, Text: "Charge this card instead.", AmountMinor: 1500, Currency: "EUR", Replaces: id}
+	}
+	for _, newFirst := range []bool{true, false} {
+		w := presentWorld(t)
+		trial := keepUnder(t, w, "k", "t_0", &nilda.PaymentMandate{Purpose: nilda.MandateTrial, Text: "€15 for what I keep.", AmountMinor: 1500, Currency: "EUR"})
+		card := keepUnder(t, w, "k-card", "t_1", update(keepUnder(t, w, "k-between", "t_2", update(trial))))
+		first, second := trial, card
+		if newFirst {
+			first, second = card, trial
+		}
+		if c, err := w.shopAPI.ChargeSaved(ctx, "first", offer(first, 1500)); err != nil || c.Status != nilda.PaymentResolved || c.OffSession != nilda.OffSessionUnscheduled {
+			t.Fatalf("the trial's charge: %+v, %v", c, err)
+		}
+		if _, err := w.shopAPI.ChargeSaved(ctx, "second", offer(second, 1500)); err == nil || httpStatus(t, err) != 422 {
+			t.Fatalf("a trial charged on both its cards: %v", err)
+		}
+	}
+	w := presentWorld(t)
+	p := params()
+	p.Save = update(keepUnder(t, w, "k", "t_0", postPurchase()))
+	if _, err := w.shopAPI.CreateSession(ctx, "k-update", p); err == nil || httpStatus(t, err) != 422 {
+		t.Fatalf("an update of an offer's method: %v", err)
 	}
 }
 

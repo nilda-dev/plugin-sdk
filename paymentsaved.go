@@ -55,12 +55,13 @@ const (
 	// MandatePostPurchase (EXPERIMENTAL) — one charge the payer starts themselves, present, within
 	// PaymentMandate.WindowMinutes of the payment the method was kept at: an offer taken on the page after the order. It
 	// is customer-initiated (PaymentSession.PayerPresent, never OffSession), and Core forgets the method when the window
-	// ends.
+	// ends; no update replaces it.
 	MandatePostPurchase = "post_purchase"
 	// MandateTrial (EXPERIMENTAL) — one charge, after the payer kept goods sent to them on trial (try before you buy). The
 	// consumer starts it with the payer absent, on a day the agreement's text names or once the trial is over: a pre-order's
 	// rules (one charge, no interval, OffSessionUnscheduled, SupportSaveForLater), for an agreement that is not "when the
-	// goods ship". Nothing ends it but its consumer or the payer: a trial may take weeks.
+	// goods ship". Nothing ends it but its consumer or the payer: a trial may take weeks. A replaced card (MandateUpdate)
+	// shares the one charge.
 	MandateTrial = "trial"
 )
 
@@ -383,7 +384,8 @@ func (p PaymentChargeParams) Validate() error {
 //     PaymentFailAuthenticationRequired when the bank wants the payer present, declined for a card that is refused.
 //     There is no page to redirect to. Never store, log or echo the token. A charge whose answer you did not get may
 //     have been made: answer PENDING with no ProviderRef, never "nothing was charged". Core holds a charge it got no
-//     answer to pending the same way, and asks you again — the same start, the same session — for up to 20 hours: make
+//     answer to pending the same way, and asks you again — the same start, the same session — for up to 20 hours, a
+//     post-purchase charge only until a minute after its window: make
 //     the charge idempotent by the session's id, so the processor answers the repeat with the first charge if there
 //     was one. Once you answer with a ProviderRef, payment.sync looks it up as for any payment.
 //   - The same StartPaymentWithSaved charges a method kept for a post-purchase offer (SupportPresentCharge,

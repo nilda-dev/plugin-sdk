@@ -884,8 +884,11 @@ func TestDoorD5sRulesAreCores(t *testing.T) {
 			{saved, "saved.go", `const mandateTrial = "` + MandateTrial + `"`},
 			{inperson, "inperson.go", "if m.Purpose == mandateTrial { return OffSessionUnscheduled"},
 			{inperson, "inperson.go", "a trial's agreement is one charge once the goods are kept; it names no interval"},
-			{saved, "saved.go", "if m.Purpose == mandateTrial && charges > 0 {"},
-			{kitSaved, "nildatest/paymentsaved.go", "if m.Purpose == nilda.MandateTrial && charges > 0 {"},
+			{postpurchase, "postpurchase.go", "a trial's agreement is one charge, and it was made"},
+			{kitSaved, "nildatest/paymentsaved.go", "a trial's agreement is one charge, and it was made"},
+			{inperson, "inperson.go", "a method kept for one charge after a purchase is not replaced; its agreement ends with it"},
+			{kit, "nildatest/paymentinperson.go", "a method kept for one charge after a purchase is not replaced; its agreement ends with it"},
+			{postpurchase, "postpurchase.go", "windowGrace = time.Minute"}, // "a minute after", in PAYMENTS.md and SavedMethodPayer
 			{postpurchase, "postpurchase.go", `const mandatePostPurchase = "` + MandatePostPurchase + `"`},
 			{postpurchase, "postpurchase.go", `const SupportPresentCharge = "` + SupportPresentCharge + `"`},
 			{inperson, "inperson.go", "if m.Purpose == mandatePostPurchase { return \"\""},

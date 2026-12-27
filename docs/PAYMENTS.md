@@ -1069,16 +1069,26 @@ strong customer authentication when the method is kept, later charges out of its
    gateway tells its processor the customer started it. Core refuses a second charge while one is paid or still deciding
    (the same idempotency key answers with the first), and any charge after the window. There is no page: a decline, or a bank that
    wants the payer (`authentication_required`), ends the charge `rejected`, and you send the payer to your checkout; a
-   charge whose answer was lost is held `pending` and asked again, as any charge of a kept method, so say "we are
-   checking", never "nothing was charged". **Core forgets the method itself when the window ends** (after a charge still
-   deciding has ended), and you may forget it sooner. A session carries one mandate: a basket that keeps the method for a
-   subscription or a pre-order is not asked for this one.
+   charge whose answer was lost is held `pending`, so say "we are checking", never "nothing was charged".
+   **A lost answer is not asked for after the window.** Core asks the gateway again under the same session only until a minute
+   after the window ended: had the first ask never arrived, a later one would be the first real charge, made when the payer's
+   agreement was over. From then the charge stays `pending` until the processor reports it by itself or a person decides it. The
+   buyer sees an order whose payment is still being confirmed, and no second button. The merchant finds the payment under
+   Settings → Payments, counted among those that wait for a person, looks it up at the processor, and records it as paid or refused;
+   your order follows with `PaymentUpdated`.
+   **Core forgets the method itself a minute after the window**, whatever its charge is doing, and you may forget it sooner. No
+   update replaces such a method. A session carries one mandate: a basket that keeps the method for a subscription or a
+   pre-order is not asked for this one.
+   **A Core older than this agreement refuses the whole session** (`VALIDATION`), also where a newer gateway lists
+   `present_charge`. The consent box must never cost the payer their purchase: when a session with this mandate is refused, start
+   the payment again without `Save`, under an idempotency key of its own, and offer the link alone afterwards.
 7. **A trial (EXPERIMENTAL).** Goods sent to the payer to try, paid for once they keep them. Purpose **`trial`**
    (`nilda.MandateTrial`), on a method that lists `save_for_later`: ONE charge you start with the payer absent, at most its
    amount, no interval, no window — a pre-order's rules, and its `off_session` (`unscheduled`), for an agreement that is
    not "when the goods ship". The payment at the checkout (nothing, a deposit, other goods) is not that charge. The
    `text` says when the trial ends and what is charged then. Core never forgets such a method by itself, however long the
-   trial takes; forget it when the goods came back. A card may expire or be refused meanwhile, so a kept method is no
+   trial takes; forget it when the goods came back. A card the payer replaced (an `update`) shares the one charge with the method
+   it replaced, whichever you charge first. A card may expire or be refused meanwhile, so a kept method is no
    guarantee of the money.
 8. **The card updater (v0.69.0, EXPERIMENTAL).** A card network replaces a kept card's expiry or number by itself and
    tells the processor (Stripe's `payment_method.automatically_updated`); the token stays the same. The GATEWAY reports

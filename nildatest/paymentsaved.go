@@ -132,6 +132,11 @@ func (p *Payments) chargeSaved(ctx context.Context, consumer string, params nild
 		ExpiresAt: &expires, CreatedAt: now, UpdatedAt: now,
 	}
 	p.mu.Lock()
+	// One trial charge, also for two of its cards at one moment: Core holds the agreement's first method from this check on.
+	if p.trialCharges(kept.SavedPaymentMethod) > 0 {
+		p.mu.Unlock()
+		return nilda.PaymentSession{}, invalid("a trial's agreement is one charge, and it was made")
+	}
 	// One post-purchase charge, also for two presses at one moment: Core holds the kept method's row from this check on.
 	if present && p.chargesLocked(kept.ID) > 0 {
 		p.mu.Unlock()
@@ -492,7 +497,7 @@ func (p *Payments) insideMandate(kept savedMethod, amount int64) error {
 	if kept.Mandate.Purpose == nilda.MandatePreOrder && charges > 0 {
 		return invalid("a pre-order's agreement is one charge, and it was made")
 	}
-	if m.Purpose == nilda.MandateTrial && charges > 0 {
+	if p.trialCharges(kept.SavedPaymentMethod) > 0 {
 		return invalid("a trial's agreement is one charge, and it was made")
 	}
 	if m.Purpose == nilda.MandatePostPurchase {
@@ -514,6 +519,33 @@ func (p *Payments) insideMandate(kept savedMethod, amount int64) error {
 	return nil
 }
 
+// trialCharges is how many charges stand under kept's agreement when it is a trial's, whichever of its methods made them: a card
+// the payer replaced (an update) shares the one charge, as Core holds it. 0 for every other agreement. Callers hold p.mu.
+func (p *Payments) trialCharges(kept nilda.SavedPaymentMethod) (n int) {
+	root := p.agreementRoot(kept)
+	if root.Mandate.Purpose != nilda.MandateTrial {
+		return 0
+	}
+	for id, m := range p.saved {
+		if m.Consumer == root.Consumer && p.agreementRoot(m.SavedPaymentMethod).ID == root.ID {
+			n += p.chargesLocked(id)
+		}
+	}
+	return n
+}
+
+// agreementRoot is the method an agreement began with: kept, or what the updates before it replaced.
+func (p *Payments) agreementRoot(kept nilda.SavedPaymentMethod) nilda.SavedPaymentMethod {
+	for kept.Mandate.Purpose == nilda.MandateUpdate { // a method replaces only one kept before it, so this ends
+		prev, ok := p.saved[strings.TrimSpace(kept.Mandate.Replaces)]
+		if !ok || prev.Consumer != kept.Consumer {
+			break
+		}
+		kept = prev.SavedPaymentMethod
+	}
+	return kept
+}
+
 func errPostPurchaseMade() error {
 	return invalid("a post-purchase agreement is one charge, and it was made")
 }
@@ -528,13 +560,14 @@ func (p *Payments) chargesLocked(id string) (n int) {
 	return n
 }
 
-// EndWindows forgets every post-purchase method whose window has ended by Now, as Core's own job does; one whose charge
-// is still deciding is left until it has ended.
+// EndWindows forgets every post-purchase method whose window has ended by Now, as Core's own job does (a minute after it),
+// also one whose charge is still deciding: Core asks no gateway about it again after the window, and it waits pending for the
+// processor's own report or a person.
 func (p *Payments) EndWindows(ctx context.Context) error {
 	p.mu.Lock()
 	var due []nilda.SavedPaymentMethod
 	for _, m := range p.saved {
-		if m.ForgottenAt != nil || m.ChargeableUntil == nil || p.clock().Before(*m.ChargeableUntil) || p.decidingLocked(m.ID) {
+		if m.ForgottenAt != nil || m.ChargeableUntil == nil || p.clock().Before(*m.ChargeableUntil) {
 			continue
 		}
 		due = append(due, m.SavedPaymentMethod)
@@ -546,16 +579,6 @@ func (p *Payments) EndWindows(ctx context.Context) error {
 		}
 	}
 	return nil
-}
-
-// decidingLocked is whether a charge of a kept method has no end yet. Callers hold p.mu.
-func (p *Payments) decidingLocked(id string) bool {
-	for _, s := range p.sessions {
-		if s.ChargedSaved == id && (s.Status == nilda.PaymentCreated || s.Status == nilda.PaymentPending) {
-			return true
-		}
-	}
-	return false
 }
 
 // nextCharge is when a subscription's next charge is due after one at t.
