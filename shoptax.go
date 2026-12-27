@@ -63,6 +63,10 @@ type RegionSales struct {
 	TaxedOrders     int64 `json:"taxed_orders"`
 	TaxedSalesMinor int64 `json:"taxed_sales_minor"`
 	TaxMinor        int64 `json:"tax_minor"`
+	// MarketplaceOrders and MarketplaceSalesMinor are the part of Orders and SalesMinor sold through a marketplace: some
+	// states count such sales towards a seller's line and some do not. Absent: none, or a shop that cannot tell them apart.
+	MarketplaceOrders     int64 `json:"marketplace_orders,omitempty"`
+	MarketplaceSalesMinor int64 `json:"marketplace_sales_minor,omitempty"`
 }
 
 // RegionSalesAnswer is a period's sales. A region and month without any is not listed.
@@ -89,7 +93,8 @@ func (a RegionSalesAnswer) ValidateFor(r RegionSalesRequest) error {
 		case seen[key]:
 			return fmt.Errorf("nilda: %s is there twice", key)
 		case s.Orders < 1 || s.TaxedOrders < 0 || s.TaxedOrders > s.Orders || s.SalesMinor < 0 || s.TaxMinor < 0 ||
-			s.TaxedSalesMinor < 0 || s.TaxedSalesMinor > s.SalesMinor:
+			s.TaxedSalesMinor < 0 || s.TaxedSalesMinor > s.SalesMinor || s.MarketplaceOrders < 0 || s.MarketplaceOrders > s.Orders ||
+			s.MarketplaceSalesMinor < 0 || s.MarketplaceSalesMinor > s.SalesMinor:
 			return fmt.Errorf("nilda: the sums of %s do not hold together", key)
 		}
 		seen[key] = true

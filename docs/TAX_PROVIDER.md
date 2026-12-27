@@ -11,7 +11,7 @@ it. The plugin that connects a tax service on the merchant's own account `provid
 |---|---|---|
 | `describe` | when the owner chooses a provider, and now and then | the service's name, the places it answers for, whether it can answer now |
 | `quote` | when a basket sent to such a place is priced | the tax on each line, on the delivery and on each fee, by authority |
-| `commit` | once the sale stands | records exactly the tax that was quoted and charged |
+| `commit` | once the sale stands: all its money is in, or its goods left | records exactly the tax that was quoted and charged |
 | `reverse` | once money went back | takes the refunded part off the record |
 
 None is a tool of the site's assistant: it works through the shop's abilities and the plugin's.
@@ -81,7 +81,8 @@ buyer's money.
 
 A state asks a seller to register once their sales into it reach a line. `sales.by_region` gives a plugin that watches those
 lines the shop's sales by region and month: how many, their money without tax and less what went back, and the part of both
-that carried tax. Sums only; at most 36 months at once; a sale whose address names no region is listed under `""`, never
+that carried tax or was sold through a marketplace (`marketplace_orders`, `marketplace_sales_minor`: states differ on whether
+those count, so a report shows them apart). Sums only; at most 36 months at once; a sale whose address names no region is listed under `""`, never
 left out. The shop does not know of sales made elsewhere, of a warehouse or an office, nor what a state counts as a sale: the
 report that uses these sums says so.
 

@@ -2900,6 +2900,8 @@ field RefundRefusal.Reason string json:reason
 field RefundRefusal.RefundableMinor int64 json:refundable_minor
 field RefundRefusal.RefundedMinor int64 json:refunded_minor
 field RegionSales.Currency string json:currency
+field RegionSales.MarketplaceOrders int64 json:marketplace_orders
+field RegionSales.MarketplaceSalesMinor int64 json:marketplace_sales_minor
 field RegionSales.Month string json:month
 field RegionSales.Orders int64 json:orders
 field RegionSales.Region string json:region
