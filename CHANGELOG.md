@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`)
+## v0.98.0 — unreleased (sixty admin pages; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`)
 
 ### Added
 
@@ -22,6 +22,13 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 
   Nothing uses either until the shop's release that does. Core must be built with this version before it installs a plugin whose
   manifest names one of them.
+
+### Changed
+
+- **`MaxManifestAdminPages` is 60; it was 40** (Core D-107, amended 2026-12-27). A Core released before that refuses a
+  plugin with more than forty pages whole, at install and at update, and keeps the installed version running. So a plugin
+  that goes past forty names the first Core release that takes sixty: in `nilda_compat`, and as the version's required Core
+  on the marketplace (docs/PLUGIN_SDK.md, the admin_page section).
 
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
