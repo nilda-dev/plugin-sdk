@@ -72,11 +72,14 @@ type ShopOrder struct {
 	// Ref is the reference the buyer reads in every mail ("NLD-1042").
 	Ref string `json:"ref"`
 	// Status is one of the OrderStatus words; Paid says the money is in (processing or completed), the moment a
-	// delivery is owed.
+	// delivery is owed. It is false, with the Status still processing or completed, while the shop holds the order for a
+	// risk or its owner has not let your plugin deliver these products yet (Email): keep the order and ask again at your
+	// next pass (a released hold is announced as paid again; the owner's yes is not).
 	Status string `json:"status"`
 	Paid   bool   `json:"paid"`
 	// Email is the buyer's; Locale the language the shop writes to them in. The shop gives Email only to a plugin that
-	// delivers a line of this order (its shop.deliverables/v1 describe names the SKU) and answers "" to any other: it is
+	// delivers a line of this order: its shop.deliverables/v1 describe names the SKU and the shop's owner let it deliver
+	// that product. It answers "" to any other: it is
 	// here to DELIVER what the order bought — a licence key, a ticket — and for nothing else. Never send it, hashed or
 	// not, to an ad network or an analytics service: a plugin that needs an address for ads asks ad_identifiers.get
 	// (shop.events/v1), which answers it hashed, and only where the order's consent allows it.
