@@ -3875,7 +3875,7 @@ field TaxQuoteFee.AmountMinor int64 json:amount_minor
 field TaxQuoteFee.Key string json:key
 field TaxQuoteFee.TaxClass string json:tax_class
 field TaxQuoteLine.AmountMinor int64 json:amount_minor
-field TaxQuoteLine.Delivered bool json:delivered
+field TaxQuoteLine.Goods bool json:goods
 field TaxQuoteLine.Key string json:key
 field TaxQuoteLine.NotTaxed bool json:not_taxed
 field TaxQuoteLine.Quantity int64 json:quantity

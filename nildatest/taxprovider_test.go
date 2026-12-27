@@ -24,7 +24,7 @@ func TestASaleIsRecordedOnceAndReversedOnce(t *testing.T) {
 	}
 	post := int64(500)
 	req := nilda.TaxQuoteRequest{Currency: "USD", To: nilda.TaxAddress{Country: "US", Region: "WA", PostalCode: "98104"},
-		Lines: []nilda.TaxQuoteLine{{Key: "MUG", Quantity: 2, AmountMinor: 3000, Delivered: true}}, Shipping: &post}
+		Lines: []nilda.TaxQuoteLine{{Key: "MUG", Quantity: 2, AmountMinor: 3000, Goods: true}}, Shipping: &post}
 	q, err := svc.QuoteTax(ctx, "stubtax", req)
 	if err != nil || q.Status != nilda.TaxQuoted || q.TaxMinor != 308+51 {
 		t.Fatalf("%+v %v", q, err)

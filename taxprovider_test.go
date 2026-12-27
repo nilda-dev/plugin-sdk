@@ -39,7 +39,7 @@ var taxProviderV1 = contractDef{
 func quoteRequest() TaxQuoteRequest {
 	post := int64(500)
 	return TaxQuoteRequest{Currency: "USD", To: TaxAddress{Country: "US", Region: "WA", City: "Seattle", PostalCode: "98104", Line1: "920 5th Ave"},
-		Lines:    []TaxQuoteLine{{Key: "MUG", Quantity: 2, AmountMinor: 3000, Delivered: true}, {Key: "BOOK", Quantity: 1, AmountMinor: 1000, NotTaxed: true}},
+		Lines:    []TaxQuoteLine{{Key: "MUG", Quantity: 2, AmountMinor: 3000, Goods: true}, {Key: "BOOK", Quantity: 1, AmountMinor: 1000, NotTaxed: true}},
 		Shipping: &post, Fees: []TaxQuoteFee{{Key: "wrap", AmountMinor: 200}}}
 }
 

@@ -182,8 +182,8 @@ type TaxQuoteLine struct {
 	AmountMinor int64 `json:"amount_minor"`
 	// TaxClass is the shop's own class of the item, "" for its standard one: the owner says in the provider what each is.
 	TaxClass string `json:"tax_class,omitempty"`
-	// Delivered: goods sent to the buyer. False for a download or a service.
-	Delivered bool `json:"delivered,omitempty"`
+	// Goods: a thing, sent or collected. False for a download or a service.
+	Goods bool `json:"goods,omitempty"`
 	// NotTaxed: the merchant sells the item without tax everywhere. Its tax is zero, and its sale is still recorded.
 	NotTaxed bool `json:"not_taxed,omitempty"`
 }

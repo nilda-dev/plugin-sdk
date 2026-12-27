@@ -153,7 +153,7 @@
                 "tax_class": {
                   "type": "string"
                 },
-                "delivered": {
+                "goods": {
                   "type": "boolean"
                 },
                 "not_taxed": {
