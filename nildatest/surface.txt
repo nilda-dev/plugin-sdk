@@ -116,6 +116,7 @@ field SitePage.Title string
 field SitePage.Type string
 field SitePage.Values map[string]any
 field SitePage.Version int
+field StubCarrier.DDP bool
 field StubCarrier.Down bool
 field StubCarrier.Events []nilda.TrackEvent
 field StubCarrier.Latency time.Duration
@@ -123,6 +124,7 @@ field StubCarrier.Name string
 field StubCarrier.Paperless bool
 field StubCarrier.Points []nilda.ServicePoint
 field StubCarrier.Quotes []nilda.CarrierRate
+field StubCarrier.TaxNumbers bool
 field StubGateway.CaptureErr error
 field StubGateway.CaptureResult nilda.PaymentCaptureResult
 field StubGateway.Captured []nilda.PaymentCaptureRequest

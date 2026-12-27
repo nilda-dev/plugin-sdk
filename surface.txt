@@ -237,6 +237,10 @@ const ContractSiteReader
 const ContractStable
 const CredentialStripeConfirmationToken
 const CredentialStripeSPT
+const CustomsNumberGST
+const CustomsNumberIOSS
+const CustomsNumberVAT
+const CustomsNumberVOEC
 const DatastoreMaxConns
 const DefaultFulfilmentHandovers
 const DefaultHTTPWriteTimeout
@@ -509,6 +513,8 @@ const HookSearchTruncate
 const HookWidgetCheck
 const HookWidgetDescribe
 const HookWidgetRender
+const IncotermDAP
+const IncotermDDP
 const InstrumentBankTransfer
 const InstrumentCard
 const InstrumentOther
@@ -1552,6 +1558,8 @@ field CarrierRatesAnswer.Result RatesResult
 field CarrierService.Countries []string json:countries
 field CarrierService.Currencies []string json:currencies
 field CarrierService.Description string json:description
+field CarrierService.FilesDDP bool json:files_ddp
+field CarrierService.FilesTaxNumber bool json:files_tax_number
 field CarrierService.Key string json:key
 field CarrierService.Label string json:label
 field CarrierService.RequiresPhone bool json:requires_phone
@@ -1809,12 +1817,16 @@ field Customs.ContentsType string json:contents_type
 field Customs.Currency string json:currency
 field Customs.Incoterm string json:incoterm
 field Customs.Items []CustomsItem json:items
+field Customs.TaxNumber *CustomsTaxNumber json:tax_number
 field CustomsItem.Description string json:description
 field CustomsItem.HSCode string json:hs_code
 field CustomsItem.OriginCountry string json:origin_country
 field CustomsItem.Quantity int64 json:quantity
 field CustomsItem.UnitValueMinor int64 json:unit_value_minor
 field CustomsItem.WeightGrams int64 json:weight_grams
+field CustomsTaxNumber.Country string json:country
+field CustomsTaxNumber.Kind string json:kind
+field CustomsTaxNumber.Number string json:number
 field DeliverablesDescription.SKUs []string json:skus
 field DeliverablesRequest.Locale string json:locale
 field DeliverablesRequest.OrderID string json:order_id
@@ -3395,6 +3407,7 @@ field ShopInvoiceBuyer.DeliveryCountry string json:delivery_country
 field ShopInvoiceBuyer.Email string json:email
 field ShopInvoiceBuyer.Name string json:name
 field ShopInvoiceBuyer.PeppolID string json:peppol_id
+field ShopInvoiceBuyer.PurchaseOrder string json:purchase_order
 field ShopInvoiceBuyer.TaxExemptReason string json:tax_exempt_reason
 field ShopInvoiceBuyer.TaxExemptReference string json:tax_exempt_reference
 field ShopInvoiceBuyer.VATID string json:vat_id
@@ -4546,6 +4559,7 @@ method (BasketAnswer) Validate() (error)
 method (BasketChoices) Empty() (bool)
 method (BasketChoices) Validate() (error)
 method (CarrierDescription) Validate() (error)
+method (CarrierService) Unfiled(*Customs) (string)
 method (CatalogDescription) Validate() (error)
 method (CatalogPage) Validate() (error)
 method (CatalogPageRequest) Validate() (error)
@@ -4574,6 +4588,7 @@ method (Core) GoString() (string)
 method (Core) MarshalJSON() ([]byte, error)
 method (Core) String() (string)
 method (Customs) Validate() (error)
+method (CustomsTaxNumber) Validate() (error)
 method (DeliverablesDescription) Validate() (error)
 method (DeliverablesRequest) Validate() (error)
 method (DeliverablesResult) Validate() (error)
@@ -4905,6 +4920,7 @@ type CredentialPayer
 type Crumb
 type Customs
 type CustomsItem
+type CustomsTaxNumber
 type DeliverablesDescription
 type DeliverablesProvider
 type DeliverablesRequest
@@ -5378,6 +5394,7 @@ type Words
 type WriteAnswer
 var AccountVocabulary
 var ErrAddressSuggestLimited
+var ErrCarrierCustomsUnfiled
 var ErrCycleNotHeld
 var ErrImportAnswer
 var ErrMediaStalled
