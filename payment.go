@@ -302,7 +302,7 @@ type PaymentSession struct {
 	// OffSessionUnscheduled, from the mandate (OffSessionOf) — set by Core, never by a consumer; "" when the payer is
 	// present (v0.58.0, door D5). A gateway tells its processor (Stripe: off_session "recurring" or "one_off").
 	OffSession string `json:"off_session,omitempty"`
-	// PayerPresent is true on a ChargedSaved session the payer started themselves (MandatePostPurchase, v0.98.0,
+	// PayerPresent is true on a ChargedSaved session the payer started themselves (MandatePostPurchase,
 	// EXPERIMENTAL), set by Core from the mandate: a customer-initiated charge of a kept method. OffSession is "" there.
 	PayerPresent bool `json:"payer_present,omitempty"`
 	// Agreement and Cycle are the renewal the session pays: a ChargedSaved session's (PaymentChargeParams.Agreement,

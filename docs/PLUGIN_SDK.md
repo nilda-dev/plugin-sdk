@@ -3073,10 +3073,11 @@ lists its card readers (`PaymentMethod.Readers`, each a `nilda.PaymentReader`, p
 answers it pending, and the till's cancel is `Void`; a payment left waiting is looked up and voided by Core after its
 deadline (five minutes, or the gateway's up to thirty). Such a gateway implements `nilda.PaymentCapturer`.
 
-**v0.98.0 adds, EXPERIMENTAL, one charge the payer starts** (PAYMENTS.md, "A method kept for later", 6): a mandate of purpose
+**The next version adds, EXPERIMENTAL, one charge the payer starts** (PAYMENTS.md, "A method kept for later", 6): a mandate of purpose
 `nilda.MandatePostPurchase` (one charge, within `PaymentMandate.WindowMinutes`, at most `nilda.MaxMandateWindow`) on a method that lists
 `nilda.SupportPresentCharge`; its charge says `PaymentSession.PayerPresent`, and `SavedPaymentMethod.ChargeableUntil` when
-the window ends. In a test, `nildatest.Payments.EndWindows` does what Core's own job does.
+the window ends. In a test, `nildatest.Payments.EndWindows` does what Core's own job does. And **`nilda.MandateTrial`** (`trial`):
+one charge the consumer starts, after the payer kept goods sent to them on trial, under a pre-order's rules.
 
 **v0.58.0 also adds, EXPERIMENTAL, express wallet buttons** (commerce plan 10.2; PAYMENTS.md §4 "Express wallet buttons",
 §5 "Express checkout and re-pricing"): a method says how its buttons are drawn, `PaymentMethod.Express` — a

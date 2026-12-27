@@ -564,6 +564,7 @@ const LookQuoteUnavailable
 const MandatePostPurchase
 const MandatePreOrder
 const MandateSubscription
+const MandateTrial
 const MandateUpdate
 const MarketingConsentRecord
 const MarketingConsentWithdraw

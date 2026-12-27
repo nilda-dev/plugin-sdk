@@ -9,7 +9,7 @@ import (
 	nilda "github.com/nilda-dev/plugin-sdk"
 )
 
-// ONE CHARGE THE PAYER STARTS (v0.98.0, MandatePostPurchase), held to Core's rules in the kit.
+// ONE CHARGE THE PAYER STARTS (MandatePostPurchase), held to Core's rules in the kit.
 
 func postPurchase() *nilda.PaymentMandate {
 	return &nilda.PaymentMandate{Purpose: nilda.MandatePostPurchase, Text: "Keep my card for 15 minutes for one offer, at most €20.",
@@ -160,5 +160,36 @@ func TestForgettingLeavesATokenAnotherMethodHolds(t *testing.T) {
 	}
 	if _, err := w.shopAPI.ForgetSavedMethod(ctx, sub); err != nil || len(w.gw.Forgotten) != 1 {
 		t.Fatalf("the last one forgotten did not let go: %v, %v", w.gw.Forgotten, err)
+	}
+}
+
+// A TRIAL (MandateTrial): kept at a checkout that took nothing, charged once by the consumer weeks later, the payer absent; a
+// refused charge is not the one, and nothing forgets the method meanwhile.
+func TestATrialIsChargedOnceWeeksLater(t *testing.T) {
+	ctx := context.Background()
+	w := newWorld(t)
+	w.gw.Methods = []nilda.PaymentMethod{{Key: "card", Label: "Card", Test: true, Supports: []string{nilda.SupportSaveForLater}}}
+	at := time.Now()
+	w.pay.Now = func() time.Time { return at }
+	id := keepUnder(t, w, "k", "cus_1/pm_1", &nilda.PaymentMandate{Purpose: nilda.MandateTrial, Text: "€15 on 3 March for what I keep.",
+		AmountMinor: 1500, Currency: "EUR"})
+	at = at.Add(45 * 24 * time.Hour)
+	if err := w.pay.EndWindows(ctx); err != nil || len(w.gw.Forgotten) != 0 {
+		t.Fatalf("a trial's method was forgotten by itself: %v, %v", w.gw.Forgotten, err)
+	}
+	if _, err := w.shopAPI.ChargeSaved(ctx, "more", offer(id, 1501)); err == nil || httpStatus(t, err) != 422 {
+		t.Fatalf("more than agreed: %v", err)
+	}
+	w.gw.SavedStart = nilda.PaymentStartResult{Status: nilda.PaymentRejected, FailureCode: nilda.PaymentFailDeclined}
+	if c, err := w.shopAPI.ChargeSaved(ctx, "declined", offer(id, 1500)); err != nil || c.Status != nilda.PaymentRejected {
+		t.Fatalf("a decline: %+v, %v", c, err)
+	}
+	w.gw.SavedStart = nilda.PaymentStartResult{}
+	c, err := w.shopAPI.ChargeSaved(ctx, "kept", offer(id, 1500))
+	if err != nil || c.Status != nilda.PaymentResolved || c.OffSession != nilda.OffSessionUnscheduled || c.PayerPresent {
+		t.Fatalf("the trial's charge: %+v, %v", c, err)
+	}
+	if _, err := w.shopAPI.ChargeSaved(ctx, "again", offer(id, 1500)); err == nil || httpStatus(t, err) != 422 {
+		t.Fatalf("a trial charged twice: %v", err)
 	}
 }

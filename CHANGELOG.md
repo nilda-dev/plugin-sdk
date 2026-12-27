@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (one charge the payer starts on a method kept a moment ago, `post_purchase`)
+## v0.98.0 — unreleased (two agreements a method is kept under: `post_purchase`, a charge the payer starts, and `trial`)
 
 ### Added
 
@@ -18,6 +18,9 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   `OffSession`. A decline or a bank that wants the payer ends it `rejected`; there is no page.
 - **`SupportPresentCharge`** (`present_charge`): a method that can make that charge. Core refuses such a mandate anywhere else, so a
   gateway written before this one is never asked. A gateway that lists it implements `SavedMethodPayer`.
+- **`MandateTrial`** (`trial`, EXPERIMENTAL; the same chapter, 7): one charge the consumer starts, after the payer kept goods sent to
+  them on trial. A pre-order's rules (one charge, at most its amount, no interval, `unscheduled`, `save_for_later`), kept apart
+  from it because the payer agreed to something else. `pre_order` is unchanged, and a gateway needs no change for it.
 - **`SavedPaymentMethod.ChargeableUntil`**, and `nildatest.Payments.EndWindows`: Core's job that forgets a method past its window.
 
 ### Changed

@@ -1058,7 +1058,7 @@ strong customer authentication when the method is kept, later charges out of its
    CONFLICT`, naming the session that holds it. Never with `Save`, `Credential` or `Reader`. A payer who leaves the page
    lets the session expire (24 hours), and the cycle is free again for the next attempt. A Core older than this one drops
    the cycle it does not know; `CreateSession` then answers `nilda.ErrCycleNotHeld` — do not send the payer to it.
-6. **One charge the payer starts (v0.98.0, EXPERIMENTAL).** An offer on the page after an order, taken with one press. A
+6. **One charge the payer starts (EXPERIMENTAL).** An offer on the page after an order, taken with one press. A
    session's `Save` may be a mandate of purpose **`post_purchase`** (`nilda.MandatePostPurchase`): ONE charge, at most its
    amount (or `max_amount_minor`), no interval, within **`window_minutes`** (1 to 60) of the moment the payment brought the
    method. The method must list **`present_charge`** (`nilda.SupportPresentCharge`) — `save_for_later` alone is not enough,
@@ -1073,7 +1073,14 @@ strong customer authentication when the method is kept, later charges out of its
    checking", never "nothing was charged". **Core forgets the method itself when the window ends** (after a charge still
    deciding has ended), and you may forget it sooner. A session carries one mandate: a basket that keeps the method for a
    subscription or a pre-order is not asked for this one.
-7. **The card updater (v0.69.0, EXPERIMENTAL).** A card network replaces a kept card's expiry or number by itself and
+7. **A trial (EXPERIMENTAL).** Goods sent to the payer to try, paid for once they keep them. Purpose **`trial`**
+   (`nilda.MandateTrial`), on a method that lists `save_for_later`: ONE charge you start with the payer absent, at most its
+   amount, no interval, no window — a pre-order's rules, and its `off_session` (`unscheduled`), for an agreement that is
+   not "when the goods ship". The payment at the checkout (nothing, a deposit, other goods) is not that charge. The
+   `text` says when the trial ends and what is charged then. Core never forgets such a method by itself, however long the
+   trial takes; forget it when the goods came back. A card may expire or be refused meanwhile, so a kept method is no
+   guarantee of the money.
+8. **The card updater (v0.69.0, EXPERIMENTAL).** A card network replaces a kept card's expiry or number by itself and
    tells the processor (Stripe's `payment_method.automatically_updated`); the token stays the same. The GATEWAY reports
    it — `Payments.ReportMethodUpdated(ctx, nilda.PaymentMethodUpdate{Token, Label, ExpiresAt, Source: "network",
    EventID})`, the token exactly as it was kept and the processor's event id. Core changes the label and expiry of
@@ -1108,7 +1115,7 @@ Hooks arrive over the plugin protocol (docs/ANY_LANGUAGE.md) with these JSON pay
 
 A session is `{"id","consumer","gateway","method","reference","amount_minor","currency","status","test",
 "description","return_url","cancel_url","redirect_url","client_action","provider_ref","failure_code","failure_reason","failure_message",
-"email","locale","supports","fulfilment","billing_address","shipping_address","reader","expires_at","save","saved_method","charged_saved","off_session","agreement","cycle","duplicate_of","instrument","resolved_at","risk",
+"email","locale","supports","fulfilment","billing_address","shipping_address","reader","expires_at","save","saved_method","charged_saved","off_session","payer_present","agreement","cycle","duplicate_of","instrument","resolved_at","risk",
 "lines","breakdown",
 "capture","authorized_minor","authorization_expires_at","capture_requested_minor","void_requested","refunded_minor",
 "created_at","updated_at"}`; a refund is `{"id","session","amount_minor","currency","status","reason",

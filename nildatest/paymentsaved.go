@@ -465,7 +465,7 @@ func mayKeep(m nilda.PaymentMethod, params nilda.PaymentSessionParams) error {
 const mandateGrace = 48 * time.Hour
 
 // insideMandate refuses a charge the payer did not agree to, as Core does: above the mandate's amount (or its most), a
-// pre-order's charge after its one, a subscription's sooner than its interval after the last.
+// pre-order's or a trial's charge after its one, a subscription's sooner than its interval after the last.
 func (p *Payments) insideMandate(kept savedMethod, amount int64) error {
 	m := kept.Mandate
 	limit := m.AmountMinor
@@ -491,6 +491,9 @@ func (p *Payments) insideMandate(kept savedMethod, amount int64) error {
 	}
 	if kept.Mandate.Purpose == nilda.MandatePreOrder && charges > 0 {
 		return invalid("a pre-order's agreement is one charge, and it was made")
+	}
+	if m.Purpose == nilda.MandateTrial && charges > 0 {
+		return invalid("a trial's agreement is one charge, and it was made")
 	}
 	if m.Purpose == nilda.MandatePostPurchase {
 		if charges > 0 {

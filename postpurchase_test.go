@@ -45,3 +45,30 @@ func TestAPresentChargeNeedsAGatewayThatChargesKeptMethods(t *testing.T) {
 		t.Errorf("listed by a gateway that keeps nothing: %v", err)
 	}
 }
+
+// A trial's one charge has a pre-order's rules, under a name of its own.
+func TestATrialMandateIsOneChargeTheConsumerStarts(t *testing.T) {
+	ok := PaymentMandate{Purpose: MandateTrial, Text: "€80 on 3 March for the shoes I keep.", AmountMinor: 8000, Currency: "EUR"}
+	if err := ok.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if kind := OffSessionOf(ok, ""); kind != OffSessionUnscheduled {
+		t.Errorf("a trial's charge is said to be %q", kind)
+	}
+	if kind := OffSessionOf(PaymentMandate{Purpose: MandateUpdate}, OffSessionOf(ok, "")); kind != OffSessionUnscheduled {
+		t.Errorf("a replaced card's charge of a trial is said to be %q", kind)
+	}
+	for name, change := range map[string]func(*PaymentMandate){
+		"a rhythm":             func(m *PaymentMandate) { m.Interval, m.IntervalCount = IntervalMonth, 1 },
+		"a count alone":        func(m *PaymentMandate) { m.IntervalCount = 1 },
+		"a window":             func(m *PaymentMandate) { m.WindowMinutes = 15 },
+		"no amount":            func(m *PaymentMandate) { m.AmountMinor = 0 },
+		"a method it replaces": func(m *PaymentMandate) { m.Replaces = "pm_1" },
+	} {
+		m := ok
+		change(&m)
+		if m.Validate() == nil {
+			t.Errorf("%s: accepted %+v", name, m)
+		}
+	}
+}
