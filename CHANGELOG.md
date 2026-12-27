@@ -7,7 +7,16 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## Unreleased
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data)
+
+### Changed
+
+- **`MaxManifestAdminPages` is 60; it was 40** (Core D-107, amended 2026-12-27). A Core released before that refuses a
+  plugin with more than forty pages whole, at install and at update, and keeps the installed version running. So a plugin
+  that goes past forty names the first Core release that takes sixty: in `nilda_compat`, and as the version's required Core
+  on the marketplace (docs/PLUGIN_SDK.md, the admin_page section).
+- **A plugin may declare 152 tables (was 128) and 32 uses of personal data (was 16)**, as Core: `MaxManifestTables`,
+  `MaxManifestProcessing`. A Core older than this release refuses a manifest past the old numbers.
 
 ### Added
 

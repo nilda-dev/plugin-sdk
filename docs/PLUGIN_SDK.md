@@ -328,7 +328,7 @@ What that means for you day to day:
   `int`, `bigint` and `numeric` within its range (below); a quoted string must be a value of the column's type (`'42'` on an `int`,
   `'yes'` on a `bool`). A quoted date or time is left to Postgres, which reads too many spellings of one to
   restate — a wrong one still fails when the table is built.
-- **Limits**: at most 128 tables, 64 columns a table, 16 indexes a table and 32 columns an index (Postgres
+- **Limits**: at most 152 tables, 64 columns a table, 16 indexes a table and 32 columns an index (Postgres
   builds no wider). The 16 counts every index Core builds on the table — its unique columns, and the one a
   list page's `order_by` adds, as well as the ones you list. No column may take the name of a column Postgres
   keeps on every table (`tableoid`, `xmin`, `cmin`, `xmax`, `cmax`, `ctid`), and no table the name Postgres
@@ -836,7 +836,7 @@ locale code) is not here — the pattern is the rule, and `nilda plugin check` s
 
 | Constant | Bound | What it bounds |
 |---|---|---|
-| `MaxManifestAdminPages` | 40 | admin_pages |
+| `MaxManifestAdminPages` | 60 | admin_pages |
 | `MaxManifestPageFields` | 48 | a settings page's fields |
 | `MaxManifestReportParams` | 20 | a report or calendar page's fields (its filters) |
 | `MaxManifestListColumns` | 20 | a list page's columns, and its search columns, each |
@@ -886,7 +886,7 @@ locale code) is not here — the pattern is the rule, and `nilda plugin check` s
 | `MaxManifestVisitorToolPaths` | 8 | a visitor tool's paths |
 | `MaxManifestVisitorToolPathLen` | 200 bytes | one of a visitor tool's paths |
 | `MaxManifestSiteFiles` | 8 | site_files |
-| `MaxManifestTables` | 128 | tables |
+| `MaxManifestTables` | 152 | tables |
 | `MaxManifestTableColumns` | 64 | one table's columns |
 | `MaxManifestTableNameLen` | 48 bytes | a table's name and a column's (the name is lowercase ASCII) |
 | `MaxManifestIndexesPerTable` | 16 | one table's indexes, counting its unique columns and the index a list page's order_by adds |
@@ -903,7 +903,7 @@ locale code) is not here — the pattern is the rule, and `nilda plugin check` s
 | `MaxManifestNotifications` | 16 | notifications |
 | `MaxManifestNoticeTitleLen` | 120 characters | a notice's title, before its {field}s are filled |
 | `MaxManifestNoticeBodyLen` | 200 characters | a notice's body, before its {field}s are filled |
-| `MaxManifestProcessing` | 16 | processing |
+| `MaxManifestProcessing` | 32 | processing |
 | `MaxManifestProcessingTextLen` | 400 characters | a processing entry's what, recipient and retention, each |
 | `MaxManifestNetworkHosts` | 32 | network |
 | `MaxManifestFormActionOrigins` | 8 | form_action |
@@ -2197,10 +2197,12 @@ as a plain page with neither.
   joiners Persian and Arabic spell with aside); `secret` on anything but a text or long-text field, or with a default.
 - `edits` naming a content type this manifest does not declare, on a page with no form that edits, or one type
   edited by two pages.
-- More than 40 pages, 48 fields on a settings page, 20 filters on a report page, 20 columns or 20 search
+- More than 60 pages, 48 fields on a settings page, 20 filters on a report page, 20 columns or 20 search
   columns on a list page, 8 row actions, 4 filters on a list page, or 100 choices on a field; or a name or label longer than 120
   characters — and so is a placeholder, a choice or a page's icon — or help longer than 500 characters,
   or a row action's `confirm` longer than 300.
+  A Core from before the bound was sixty takes 40 pages and refuses the whole plugin over that: past 40, name the first
+  release that takes sixty in `nilda_compat` and as the version's required Core on the marketplace.
 
 #### In the Nilda app
 
