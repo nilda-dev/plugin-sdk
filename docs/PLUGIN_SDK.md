@@ -1818,6 +1818,15 @@ an invoice in a currency other than the seller's national one states its VAT in 
 keeps the last one through an outage; with no Central, or none held, the call is an error — say so on the invoice's
 blockers rather than guess a rate. Needs the Core release built on it; an older Core answers 404.
 
+**HMRC's monthly rates** (from v0.98.0). `core.API().Reference().HMRCRates(ctx, at)` returns an `HMRCRateSet`: the period
+rates HMRC publishes for the month `at` falls in, in the UK's time, which a seller may use to state UK VAT in sterling on a
+price in another currency (VAT Notice 700, 7.6) — each as units of the currency per 1 GBP, a decimal string, with the
+`Month`, its `From` and `To`, and the `Source`, `SourceURL` and `FetchedAt` where Nilda Central read it. `set.Rate("EUR", "GBP")` is how many pounds
+one euro is, an exact `*big.Rat`. A month whose rates are not held is `ErrHMRCRatesNotHeld` (an older Core too): no other
+month's rates and no other source's stand in for them, so a plugin says what it cannot do. Ask with an instant of next
+month to know in time; it is held about a week before it begins. Any other error is an outage. Show `Attribution` with a
+link to `LicenceURL` wherever the rates are shown. In a test, `nildatest`'s `SetHMRCRates` sets one month at a time.
+
 **The seller.** `core.API().Reference().Seller(ctx)` returns a `Seller`: who sells on the site — name, legal form,
 register, VAT ID, contact and address — read from its imprint, the supplier an invoice must name (Directive 2006/112/EC
 Art. 226(5)). Read it when the invoice is made and do not keep a copy, so an invoice and the published imprint never
@@ -4686,7 +4695,7 @@ writes: what your plugin does when Core is having a bad day — one that ignores
 customer's receipt with nothing recorded anywhere.
 
 `nildatest.NewReference()` fakes every `/reference` read: `SetSeller`, `SetPrivacyPolicy`, and (v0.50.0)
-`SetEUVATRates`, `SetExchangeRates`, `SetTaxTable`; a read nothing was set for is a 404, as with no Nilda Central;
+`SetEUVATRates`, `SetExchangeRates`, `SetTaxTable`, and (v0.98.0) `SetHMRCRates`; a read nothing was set for is a 404, as with no Nilda Central;
 `Down(path, status)` makes one fail as an outage would, and `Asked()` says which routes your plugin read.
 
 For the API half, `nildatest.NewWithAPI(key, handler, grants...)` points `core.API()` at a test server you

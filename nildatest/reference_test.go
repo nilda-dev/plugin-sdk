@@ -2,6 +2,7 @@ package nildatest
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -62,5 +63,26 @@ func TestReferenceAnswersTheRatesAndTheTable(t *testing.T) {
 	}
 	if asked := ref.Asked(); len(asked) < 4 || !strings.HasPrefix(asked[0], "/reference/exchange-rates?at=") {
 		t.Errorf("asked: %v", asked)
+	}
+}
+
+// THE FAKE ANSWERS BY THE UK'S MONTH, as Core does: an instant half an hour before midnight UTC is already July in summer time and still
+// December in winter. A month not set is not held.
+func TestTheFakesHMRCRatesGoByTheUKsMonth(t *testing.T) {
+	ref := NewReference()
+	ref.SetHMRCRates(nilda.HMRCRateSet{Month: "2026-07", Rates: map[string]string{"USD": "1.31"}})
+	ref.SetHMRCRates(nilda.HMRCRateSet{Month: "2026-12", Rates: map[string]string{"USD": "1.33"}})
+	core, _, srv := ref.Core("shop")
+	defer srv.Close()
+	for at, want := range map[string]string{"2026-06-30T22:59:59Z": "", "2026-06-30T23:00:00Z": "2026-07", "2026-07-31T22:59:59Z": "2026-07",
+		"2026-07-31T23:00:00Z": "", "2026-12-31T23:59:59Z": "2026-12", "2027-01-01T00:00:00Z": ""} {
+		when, err := time.Parse(time.RFC3339, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		set, err := core.API().Reference().HMRCRates(context.Background(), when)
+		if set.Month != want || errors.Is(err, nilda.ErrHMRCRatesNotHeld) != (want == "") {
+			t.Errorf("%s: %q %v, want %q", at, set.Month, err, want)
+		}
 	}
 }
