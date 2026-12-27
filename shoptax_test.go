@@ -11,7 +11,7 @@ var shopTaxV1 = contractDef{
 	methods: []methodDef{
 		{ContractMethod{Name: ShopTaxSales, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block", Idempotent: true, Agent: "none",
 			AgentReason: "the owner and their assistant read the same figures in the tax plugin's report and in the shop's own reports",
-			Description: "EXPERIMENTAL. What was sold into a country's regions, month by month: how many sales, their money without tax and less what went back, and the part of both that carried tax or was sold through a marketplace."},
+			Description: "EXPERIMENTAL. What was sold into a country's regions, month by month: how many sales, their money without tax and less what went back, what went back, and the part of both that carried tax or was sold through a marketplace."},
 			RegionSalesRequest{}, RegionSalesAnswer{}},
 	},
 }
@@ -35,7 +35,7 @@ func TestSalesByRegionHoldTogether(t *testing.T) {
 	good := func() RegionSalesAnswer {
 		return RegionSalesAnswer{TimeZone: "Europe/Vienna", Sales: []RegionSales{
 			{Region: "CA", Month: "2026-11", Currency: "USD", Orders: 3, SalesMinor: 9000, TaxedOrders: 1, TaxedSalesMinor: 3000, TaxMinor: 217,
-				MarketplaceOrders: 2, MarketplaceSalesMinor: 6000},
+				MarketplaceOrders: 2, MarketplaceSalesMinor: 6000, RefundedMinor: 500, MarketplaceRefundedMinor: 500},
 			{Region: "", Month: "2026-11", Currency: "USD", Orders: 1, SalesMinor: 0}}}
 	}
 	if err := good().ValidateFor(req); err != nil {
@@ -49,6 +49,8 @@ func TestSalesByRegionHoldTogether(t *testing.T) {
 		"more taxed than sold":       func(a *RegionSalesAnswer) { a.Sales[0].TaxedSalesMinor = 9001 },
 		"more taxed orders than all": func(a *RegionSalesAnswer) { a.Sales[0].TaxedOrders = 4 },
 		"more on marketplaces":       func(a *RegionSalesAnswer) { a.Sales[0].MarketplaceSalesMinor = 9001 },
+		"more given back there":      func(a *RegionSalesAnswer) { a.Sales[0].MarketplaceRefundedMinor = 501 },
+		"a refund below 0":           func(a *RegionSalesAnswer) { a.Sales[1].RefundedMinor = -1 },
 		"more orders there than all": func(a *RegionSalesAnswer) { a.Sales[0].MarketplaceOrders = 4 },
 		"a currency that is none":    func(a *RegionSalesAnswer) { a.Sales[0].Currency = "usd" },
 	} {

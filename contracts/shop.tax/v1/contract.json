@@ -5,7 +5,7 @@
     {
       "name": "sales.by_region",
       "answered_by": "provider",
-      "description": "EXPERIMENTAL. What was sold into a country's regions, month by month: how many sales, their money without tax and less what went back, and the part of both that carried tax or was sold through a marketplace.",
+      "description": "EXPERIMENTAL. What was sold into a country's regions, month by month: how many sales, their money without tax and less what went back, what went back, and the part of both that carried tax or was sold through a marketplace.",
       "retry_class": "failure",
       "fallback": "block",
       "idempotent": true,
@@ -59,6 +59,9 @@
                 "sales_minor": {
                   "type": "integer"
                 },
+                "refunded_minor": {
+                  "type": "integer"
+                },
                 "taxed_orders": {
                   "type": "integer"
                 },
@@ -72,6 +75,9 @@
                   "type": "integer"
                 },
                 "marketplace_sales_minor": {
+                  "type": "integer"
+                },
+                "marketplace_refunded_minor": {
                   "type": "integer"
                 }
               },

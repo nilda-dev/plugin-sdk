@@ -92,7 +92,8 @@ A state asks a seller to register once their sales into it reach a line. `sales.
 lines the shop's sales by region and month: how many, their money without tax and less what went back, and the part of both
 that carried tax or was sold through a marketplace (`marketplace_orders`, `marketplace_sales_minor`: states differ on whether
 those count, so a report shows them apart). Sums only; at most 36 months at once; a sale whose address names no region is listed under `""`, never
-left out. `tax_minor`, like `sales_minor`, is less what went back. The shop does not know of sales made elsewhere, of a warehouse or an office, nor what a state counts as a sale: the
+left out. `sales_minor` and `tax_minor` are less what went back, and `refunded_minor` is what did, so a report can count gross sales where a
+state's rule does. The shop does not know of sales made elsewhere, of a warehouse or an office, nor what a state counts as a sale: the
 report that uses these sums says so.
 
 A plugin that `uses` it is also one the shop is asked about when it leaves (PLUGIN_SDK.md, obligations): that is how the

@@ -59,6 +59,9 @@ type RegionSales struct {
 	// SalesMinor is the money that came in for them, delivery and fees included, without tax and less what went back. A
 	// refund counts in the month of its sale.
 	SalesMinor int64 `json:"sales_minor"`
+	// RefundedMinor is what went back of the money that came in, without its tax: with SalesMinor it is what was sold. A state whose
+	// rule says gross sales counts both. A payment made twice and given back is in it, never in SalesMinor.
+	RefundedMinor int64 `json:"refunded_minor,omitempty"`
 	// TaxedOrders and TaxedSalesMinor are the part of both that carried tax.
 	TaxedOrders     int64 `json:"taxed_orders"`
 	TaxedSalesMinor int64 `json:"taxed_sales_minor"`
@@ -68,6 +71,8 @@ type RegionSales struct {
 	// states count such sales towards a seller's line and some do not. Absent: none, or a shop that cannot tell them apart.
 	MarketplaceOrders     int64 `json:"marketplace_orders,omitempty"`
 	MarketplaceSalesMinor int64 `json:"marketplace_sales_minor,omitempty"`
+	// MarketplaceRefundedMinor is their part of RefundedMinor.
+	MarketplaceRefundedMinor int64 `json:"marketplace_refunded_minor,omitempty"`
 }
 
 // RegionSalesAnswer is a period's sales. A region and month without any is not listed.
@@ -95,7 +100,8 @@ func (a RegionSalesAnswer) ValidateFor(r RegionSalesRequest) error {
 			return fmt.Errorf("nilda: %s is there twice", key)
 		case s.Orders < 1 || s.TaxedOrders < 0 || s.TaxedOrders > s.Orders || s.SalesMinor < 0 || s.TaxMinor < 0 ||
 			s.TaxedSalesMinor < 0 || s.TaxedSalesMinor > s.SalesMinor || s.MarketplaceOrders < 0 || s.MarketplaceOrders > s.Orders ||
-			s.MarketplaceSalesMinor < 0 || s.MarketplaceSalesMinor > s.SalesMinor:
+			s.MarketplaceSalesMinor < 0 || s.MarketplaceSalesMinor > s.SalesMinor || s.RefundedMinor < 0 ||
+			s.MarketplaceRefundedMinor < 0 || s.MarketplaceRefundedMinor > s.RefundedMinor:
 			return fmt.Errorf("nilda: the sums of %s do not hold together", key)
 		}
 		seen[key] = true
