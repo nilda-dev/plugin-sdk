@@ -1,0 +1,570 @@
+{
+  "name": "tax.provider/v1",
+  "description": "Working out an order's sales tax: a plugin that connects a tax service on the merchant's own account quotes the tax on a basket sent to an address, records the sale once it stands and takes a refund off that record (TAX_PROVIDER.md). It answers for places in the United States only. A provider that does not answer is never a zero: the shop refuses the address.",
+  "methods": [
+    {
+      "name": "describe",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. The tax service's name, the places it answers for, and whether it can answer now — with why not.",
+      "retry_class": "failure",
+      "fallback": "skip",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "a quote is asked by the shop's own checkout and a record is made of a sale that stands; the owner and their assistant read and switch the tax through the shop's abilities and the tax plugin's own",
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "places": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "country": {
+                  "type": "string"
+                },
+                "region": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "country"
+              ]
+            }
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "not_ready": {
+            "type": "string"
+          },
+          "test": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "places",
+          "ready"
+        ]
+      }
+    },
+    {
+      "name": "quote",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. The tax on a basket's lines, delivery and fees for one address, each split by the authority that takes it, or why there is none: address_invalid, unsupported, unavailable. It has four seconds. The request names nobody: an address and what is bought by tax class.",
+      "retry_class": "failure",
+      "fallback": "skip",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "a quote is asked by the shop's own checkout and a record is made of a sale that stands; the owner and their assistant read and switch the tax through the shop's abilities and the tax plugin's own",
+      "input": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "prices_include_tax": {
+            "type": "boolean"
+          },
+          "buyer_exempt": {
+            "type": "boolean"
+          },
+          "to": {
+            "type": "object",
+            "properties": {
+              "country": {
+                "type": "string"
+              },
+              "region": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "postal_code": {
+                "type": "string"
+              },
+              "line1": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "country"
+            ]
+          },
+          "from": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "country": {
+                "type": "string"
+              },
+              "region": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "postal_code": {
+                "type": "string"
+              },
+              "line1": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "country"
+            ]
+          },
+          "sold_at": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "amount_minor": {
+                  "type": "integer"
+                },
+                "tax_class": {
+                  "type": "string"
+                },
+                "delivered": {
+                  "type": "boolean"
+                },
+                "not_taxed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "key",
+                "quantity",
+                "amount_minor"
+              ]
+            }
+          },
+          "shipping_minor": {
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "fees": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "amount_minor": {
+                  "type": "integer"
+                },
+                "tax_class": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "amount_minor"
+              ]
+            }
+          }
+        },
+        "required": [
+          "currency",
+          "to",
+          "lines"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "quote_id": {
+            "type": "string"
+          },
+          "record_until": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tax_minor": {
+            "type": "integer"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "tax_minor": {
+                  "type": "integer"
+                },
+                "parts": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "rate_percent": {
+                        "type": "string"
+                      },
+                      "amount_minor": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "rate_percent",
+                      "amount_minor"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "tax_minor"
+              ]
+            }
+          },
+          "shipping": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "tax_minor": {
+                "type": "integer"
+              },
+              "parts": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "rate_percent": {
+                      "type": "string"
+                    },
+                    "amount_minor": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "rate_percent",
+                    "amount_minor"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "tax_minor"
+            ]
+          },
+          "fees": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "tax_minor": {
+                  "type": "integer"
+                },
+                "parts": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "rate_percent": {
+                        "type": "string"
+                      },
+                      "amount_minor": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "rate_percent",
+                      "amount_minor"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "tax_minor"
+              ]
+            }
+          },
+          "not_collecting": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      }
+    },
+    {
+      "name": "commit",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Record a sale at exactly the tax it was quoted and charged. The same key is the same record, however late it is asked again: recorded, unavailable (ask again) or refused with a code.",
+      "retry_class": "failure",
+      "fallback": "skip",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "a quote is asked by the shop's own checkout and a record is made of a sale that stands; the owner and their assistant read and switch the tax through the shop's abilities and the tax plugin's own",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "quote_id": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "sold_at": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "tax_minor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "quote_id",
+          "reference",
+          "sold_at",
+          "currency",
+          "tax_minor"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "record_id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      }
+    },
+    {
+      "name": "reverse",
+      "answered_by": "provider",
+      "description": "EXPERIMENTAL. Take what was refunded off a sale's record: the whole of it, or amounts by line, delivery and fee. The same key is the same reversal: recorded, unavailable (ask again) or refused with a code.",
+      "retry_class": "failure",
+      "fallback": "skip",
+      "idempotent": true,
+      "agent": "none",
+      "agent_reason": "a quote is asked by the shop's own checkout and a record is made of a sale that stands; the owner and their assistant read and switch the tax through the shop's abilities and the tax plugin's own",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "record_id": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "reversed_at": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "all": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "amount_minor": {
+                  "type": "integer"
+                },
+                "tax_minor": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "amount_minor",
+                "tax_minor"
+              ]
+            }
+          },
+          "shipping": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "integer"
+              },
+              "amount_minor": {
+                "type": "integer"
+              },
+              "tax_minor": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "amount_minor",
+              "tax_minor"
+            ]
+          },
+          "fees": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "amount_minor": {
+                  "type": "integer"
+                },
+                "tax_minor": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "amount_minor",
+                "tax_minor"
+              ]
+            }
+          }
+        },
+        "required": [
+          "key",
+          "record_id",
+          "reference",
+          "reversed_at",
+          "currency"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "record_id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      }
+    }
+  ],
+  "status": "experimental"
+}
