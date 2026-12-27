@@ -59,6 +59,31 @@ func TestASaleIsRecordedOnceAndReversedOnce(t *testing.T) {
 	}
 }
 
+// A rate of two authorities is two parts, and a state's flat fee is on the delivery, also a free one.
+func TestTheStubSplitsARateAndAddsADeliveryFee(t *testing.T) {
+	tax := NewStubTax(map[string]string{"CO": "2.9+5.91"})
+	tax.DeliveryFee = map[string]int64{"CO": 31}
+	free := int64(0)
+	req := nilda.TaxQuoteRequest{Currency: "USD", To: nilda.TaxAddress{Country: "US", Region: "CO", PostalCode: "80202"},
+		Lines: []nilda.TaxQuoteLine{{Key: "MUG", Quantity: 1, AmountMinor: 3333, Goods: true}}, Shipping: &free}
+	for _, inclusive := range []bool{false, true} {
+		req.PricesIncludeTax = inclusive
+		q, err := tax.QuoteTax(context.Background(), req)
+		if err != nil || q.ValidateFor(req) != nil {
+			t.Fatalf("%+v %v %v", q, err, q.ValidateFor(req))
+		}
+		if inclusive {
+			if q.Status != nilda.TaxUnsupported {
+				t.Fatalf("a fee outside the price: %+v", q)
+			}
+			continue
+		}
+		if q.TaxMinor != 294+31 || len(q.Lines[0].Parts) != 2 || q.Lines[0].Parts[0].AmountMinor != 97 || q.Shipping.TaxMinor != 31 {
+			t.Fatalf("%+v", q)
+		}
+	}
+}
+
 // NO ANSWER IS NEVER A ZERO: a service that is down, a plugin that is not there, a state with no registration.
 func TestNoTaxAnswerIsNeverAZero(t *testing.T) {
 	ctx := context.Background()

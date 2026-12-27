@@ -145,6 +145,7 @@ field StubGateway.VoidErr error
 field StubGateway.VoidResult nilda.PaymentVoidResult
 field StubGateway.Voided []nilda.PaymentVoidRequest
 field StubTax.BadAddress string
+field StubTax.DeliveryFee map[string]int64
 field StubTax.Down bool
 field StubTax.Latency time.Duration
 field StubTax.LoseAnswers int

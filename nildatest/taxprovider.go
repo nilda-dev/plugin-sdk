@@ -5,6 +5,7 @@ import (
 	"math/big"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,7 +19,8 @@ import (
 //	tax := nildatest.NewStubTax(map[string]string{"WA": "10.25", "OR": "0"})
 //	desk.Provider("stubtax", tax)
 //
-// A state it has no rate for is one the merchant is not registered in (NotCollecting). Set Down to make it answer
+// A rate of several authorities is written "6.5+3.75" and answered as as many parts. A state it has no rate for is one the
+// merchant is not registered in (NotCollecting). Set Down to make it answer
 // "unavailable", LoseAnswers to make it record and then lose the answer, as a dropped connection does.
 type StubTax struct {
 	Name string
@@ -32,6 +34,9 @@ type StubTax struct {
 	NotReady string
 	// BadAddress is a postal code it cannot place.
 	BadAddress string
+	// DeliveryFee is a state's flat fee for each delivery, on top, by region: a tax on a delivery that may cost nothing. Where
+	// prices include tax it cannot be in the price, and the quote is "unsupported".
+	DeliveryFee map[string]int64
 
 	mu      sync.Mutex
 	rates   map[string]string
@@ -57,7 +62,8 @@ type StubTaxRecord struct {
 	left                  map[string][2]int64 // by item: amount and tax not reversed yet
 }
 
-// NewStubTax is a service with a rate, as a decimal percent, for each state the merchant is registered in.
+// NewStubTax is a service with a rate, as a decimal percent or several joined by "+", for each state the merchant is
+// registered in.
 func NewStubTax(rates map[string]string) *StubTax {
 	return &StubTax{Name: "Stub Tax", rates: rates, quotes: map[string]stubQuote{}, records: map[string]*StubTaxRecord{}}
 }
@@ -128,7 +134,7 @@ func (s *StubTax) QuoteTax(ctx context.Context, req nilda.TaxQuoteRequest) (nild
 	switch {
 	case s.Down || s.NotReady != "":
 		return nilda.TaxQuoteResult{Status: nilda.TaxUnavailable, Message: "down"}, nil
-	case s.BadAddress != "" && req.To.PostalCode == s.BadAddress:
+	case req.To.Region == "" || (s.BadAddress != "" && req.To.PostalCode == s.BadAddress): // it reads no state from a ZIP code
 		return nilda.TaxQuoteResult{Status: nilda.TaxAddressInvalid}, nil
 	}
 	rate, registered := s.rates[req.To.Region]
@@ -138,9 +144,7 @@ func (s *StubTax) QuoteTax(ctx context.Context, req nilda.TaxQuoteRequest) (nild
 		if !registered || free || (req.BuyerExempt && !req.PricesIncludeTax) {
 			return item
 		}
-		if item.TaxMinor = stubTaxOn(amount, rate, req.PricesIncludeTax); item.TaxMinor > 0 {
-			item.Parts = []nilda.TaxPart{{Name: req.To.Region + " sales tax", RatePercent: rate, AmountMinor: item.TaxMinor}}
-		}
+		item.TaxMinor, item.Parts = stubTaxOn(req.To.Region, amount, rate, req.PricesIncludeTax)
 		out.TaxMinor += item.TaxMinor
 		return item
 	}
@@ -149,6 +153,13 @@ func (s *StubTax) QuoteTax(ctx context.Context, req nilda.TaxQuoteRequest) (nild
 	}
 	if req.Shipping != nil {
 		item := tax("", *req.Shipping, false)
+		if fee := s.DeliveryFee[req.To.Region]; fee > 0 && registered && !req.BuyerExempt {
+			if req.PricesIncludeTax {
+				return nilda.TaxQuoteResult{Status: nilda.TaxUnsupported, Message: "a flat delivery fee is not in the price"}, nil
+			}
+			item.Parts = append(item.Parts, nilda.TaxPart{Name: req.To.Region + " retail delivery fee", RatePercent: "0", AmountMinor: fee})
+			item.TaxMinor, out.TaxMinor = item.TaxMinor+fee, out.TaxMinor+fee
+		}
 		out.Shipping = &item
 	}
 	for _, f := range req.Fees {
@@ -158,19 +169,43 @@ func (s *StubTax) QuoteTax(ctx context.Context, req nilda.TaxQuoteRequest) (nild
 	return out, nil
 }
 
-// stubTaxOn is a percent of an amount, or the part of an amount that holds it, rounded half up.
-func stubTaxOn(amount int64, percent string, inclusive bool) int64 {
-	rate, ok := new(big.Rat).SetString(percent)
-	if !ok {
-		return 0
+// stubTaxOn is the tax of a rate on an amount, or inside it, rounded half up once and shared by its parts, the last taking
+// the rest.
+func stubTaxOn(region string, amount int64, rate string, inclusive bool) (int64, []nilda.TaxPart) {
+	each := strings.Split(rate, "+")
+	hundred, all := big.NewRat(100, 1), new(big.Rat)
+	shares := make([]*big.Rat, len(each))
+	for i, percent := range each {
+		r, ok := new(big.Rat).SetString(percent)
+		if !ok {
+			return 0, nil
+		}
+		shares[i] = r.Quo(r, hundred)
+		all.Add(all, r)
 	}
-	rate.Quo(rate, big.NewRat(100, 1))
-	tax := new(big.Rat).Mul(new(big.Rat).SetInt64(amount), rate)
-	if inclusive {
-		tax.Quo(tax, new(big.Rat).Add(big.NewRat(1, 1), rate))
+	of := func(share *big.Rat) int64 {
+		tax := new(big.Rat).Mul(new(big.Rat).SetInt64(amount), share)
+		if inclusive {
+			tax.Quo(tax, new(big.Rat).Add(big.NewRat(1, 1), all))
+		}
+		tax.Add(tax, big.NewRat(1, 2))
+		return new(big.Int).Quo(tax.Num(), tax.Denom()).Int64()
 	}
-	tax.Add(tax, big.NewRat(1, 2))
-	return new(big.Int).Quo(tax.Num(), tax.Denom()).Int64()
+	total := of(all)
+	if total == 0 {
+		return 0, nil
+	}
+	left := total
+	var parts []nilda.TaxPart
+	for i, share := range shares {
+		part := min(of(share), left)
+		if i == len(shares)-1 {
+			part = left
+		}
+		left -= part
+		parts = append(parts, nilda.TaxPart{Name: region + [...]string{" sales tax", " local sales tax"}[min(i, 1)], RatePercent: each[i], AmountMinor: part})
+	}
+	return total, parts
 }
 
 const (

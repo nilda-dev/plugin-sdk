@@ -158,7 +158,8 @@ func (d TaxProviderDescription) Covers(country, region string) bool {
 
 // TaxAddress is where something is sent to or from. It holds nobody's name, email or phone: a tax needs none.
 type TaxAddress struct {
-	Country    string `json:"country"`
+	Country string `json:"country"`
+	// Region is the state's code ("WA"); "" when the shop has none, and the postal code says it.
 	Region     string `json:"region,omitempty"`
 	City       string `json:"city,omitempty"`
 	PostalCode string `json:"postal_code,omitempty"`
