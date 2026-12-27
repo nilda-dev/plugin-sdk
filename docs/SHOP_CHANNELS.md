@@ -55,7 +55,9 @@ merchant gets more or cancels on the marketplace.
 `tax_collected_by` says who pays the sale's tax to the state:
 
 - `seller`: every amount **includes** the tax. The shop works it out with its own tax table for the delivery address,
-  as for a sale of its own, and counts it in its tax reports and invoices.
+  as for a sale of its own, and counts it in its tax reports and invoices. Except for a delivery in the United States or
+  Puerto Rico: the buyer's total is fixed and no tax can be added, so the shop books none and tells the owner that the
+  sales tax was not collected.
 - `channel` (a marketplace facilitator, the EU's deemed supplier, IOSS through the marketplace): every amount is
   **without** that tax. `channel_tax_minor` and `tax_scheme` are kept with the order. The shop charges none on it and
   issues no invoice for it.
