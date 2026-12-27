@@ -871,6 +871,15 @@
           },
           "ref": {
             "type": "string"
+          },
+          "external_ids": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

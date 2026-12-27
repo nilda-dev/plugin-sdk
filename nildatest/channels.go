@@ -389,7 +389,8 @@ func (s *ChannelShop) ForgetChannelBuyers(ctx context.Context, req nilda.Channel
 			var a nilda.ChannelForgetAnswer
 			for _, o := range s.orders {
 				switch {
-				case o.Plugin != caller || o.State.Channel != req.Channel || o.Forgotten:
+				case o.Plugin != caller || o.State.Channel != req.Channel || o.Forgotten ||
+					len(req.ExternalIDs) > 0 && !slices.Contains(req.ExternalIDs, o.State.ExternalID):
 				case len(o.left()) > 0:
 					a.Kept++
 				default:

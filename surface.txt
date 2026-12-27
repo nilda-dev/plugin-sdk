@@ -1666,6 +1666,7 @@ field ChannelForgetAnswer.Forgotten int64 json:forgotten
 field ChannelForgetAnswer.Kept int64 json:kept
 field ChannelForgetAnswer.Refused string json:refused
 field ChannelForgetRequest.Channel string json:channel
+field ChannelForgetRequest.ExternalIDs []string json:external_ids
 field ChannelForgetRequest.Ref string json:ref
 field ChannelHoldAnswer.Refused string json:refused
 field ChannelHoldAnswer.Short []ChannelQuantity json:short

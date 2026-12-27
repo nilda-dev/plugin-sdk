@@ -26,7 +26,7 @@ shop says how many of each item it can sell, so the marketplace offers no more. 
 | `order.cancel` | write, final | units cancelled before they left, and the money given back: they go back on sale |
 | `order.refund` | write, final | money given back for goods that left, or goodwill: no stock moves |
 | `order.notice` | write, final | the buyer asked to cancel, or a person must look: a note and an alert |
-| `buyers.forget` | write, final | the plugin is disconnected or removed: buyers of its sent and cancelled orders are removed now |
+| `buyers.forget` | write, final | the plugin is disconnected or removed, or a marketplace asked for one buyer's data to go (`external_ids`): buyers of the sent and cancelled orders are removed now, of the others once sent |
 
 Every write follows `WRITE_COMMANDS.md`: a "no" is the answer's `refused` (`ChannelRefusals()`), never an error. The
 client methods make the idempotency key from what the write is for, and the shop also keeps one order per marketplace

@@ -146,6 +146,11 @@ func TestAChannelsBuyersAreForgottenOnceSent(t *testing.T) {
 	if _, err := shop.Ship(first.RecordID, "DHL", "JD"); err != nil {
 		t.Fatal(err)
 	}
+	// One order named: only it.
+	one, err := s.ForgetChannelBuyers(ctx, nilda.ChannelForgetRequest{Channel: "amazon", Ref: "deletion-1", ExternalIDs: []string{"555-2"}})
+	if err != nil || one.Forgotten != 0 || one.Kept != 1 {
+		t.Fatalf("%+v, %v", one, err)
+	}
 	a, err := s.ForgetChannelBuyers(ctx, nilda.ChannelForgetRequest{Channel: "amazon", Ref: "disconnect-1"})
 	if err != nil || a.Forgotten != 1 || a.Kept != 1 {
 		t.Fatalf("%+v, %v", a, err)

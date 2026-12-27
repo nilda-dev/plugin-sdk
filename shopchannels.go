@@ -566,15 +566,27 @@ func (r ChannelNotice) Validate() error {
 // ChannelForgetRequest is buyers.forget: the plugin no longer has the marketplace's permission to hold its buyers' data
 // (its merchant disconnected it, or is removing it), so the shop removes them now from every order of that channel that is
 // sent or cancelled. An order still to be sent keeps them, for it must be delivered; personal_data_days removes them
-// after. Ref is the plugin's name for this disconnection: one ref is one write.
+// after. Ref is the plugin's name for this write: one ref is one write.
+//
+// With ExternalIDs, only those orders: a marketplace asked for one buyer's data to be removed (eBay's account deletion
+// notice). An order named that is still to be sent keeps its buyer until it is.
 type ChannelForgetRequest struct {
 	Channel string `json:"channel"`
 	Ref     string `json:"ref"`
+	// ExternalIDs are the marketplace's ids of the orders meant; none means every order of the channel.
+	ExternalIDs []string `json:"external_ids,omitempty"`
 }
 
-// Validate refuses a request that names no channel or no ref.
+// Validate refuses a request that names no channel or no ref, or too many orders.
 func (r ChannelForgetRequest) Validate() error {
-	return errors.Join(channelName(r.Channel), attributeText("ref", r.Ref, maxChannelRef, true))
+	if len(r.ExternalIDs) > MaxChannelSKUs {
+		return fmt.Errorf("nilda: buyers.forget names at most %d orders", MaxChannelSKUs)
+	}
+	errs := []error{channelName(r.Channel), attributeText("ref", r.Ref, maxChannelRef, true)}
+	for _, id := range r.ExternalIDs {
+		errs = append(errs, attributeText("external_ids", id, maxChannelRef, true))
+	}
+	return errors.Join(errs...)
 }
 
 // ChannelForgetAnswer is buyers.forget's answer: how many orders' buyers were removed now, and how many are still to be
