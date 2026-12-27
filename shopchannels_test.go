@@ -1,6 +1,9 @@
 package nilda
 
 import (
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -141,5 +144,53 @@ func TestAChannelWritesKeyNamesWhatItIsFor(t *testing.T) {
 	long := channelKey("refund", strings.Repeat("o", 200), strings.Repeat("r", 100))
 	if len(long) > 255 || !strings.HasPrefix(long, "refund:") || long == channelKey("refund", strings.Repeat("o", 200), strings.Repeat("s", 100)) {
 		t.Fatal(long)
+	}
+}
+
+// Serve answers a plugin that is a ChannelShop and wrote no ServiceMethods: every method of the contract, or the door is
+// shut on a real site while every test of the shop's own methods passes.
+func TestServeFindsAChannelShopByItself(t *testing.T) {
+	contract, found := ContractNamed(ContractShopChannels)
+	sp := serviceProviderOf(struct {
+		Handler
+		ChannelShop
+	}{})
+	if !found || sp == nil {
+		t.Fatal("a ChannelShop is answered by nothing")
+	}
+	answered := map[string]bool{}
+	for _, m := range sp.ServiceMethods() {
+		answered[m.Method] = m.Contract == ContractShopChannels
+	}
+	for _, m := range contract.Methods {
+		if !answered[m.Name] {
+			t.Errorf("%s is not answered", m.Name)
+		}
+	}
+}
+
+// And the same of every provider interface the SDK has methods for: each XMethods(p X) has its X in serviceProviderOf.
+func TestServeFindsEveryProvider(t *testing.T) {
+	files, _ := filepath.Glob("*.go")
+	declares := regexp.MustCompile(`(?m)^func \w+Methods\(p (\w+)\) \[\]ServiceMethod`)
+	discovery, err := os.ReadFile("services.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for _, f := range files {
+		src, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range declares.FindAllStringSubmatch(string(src), -1) {
+			found++
+			if !strings.Contains(string(discovery), "h.("+m[1]+")") {
+				t.Errorf("%s: Serve does not find a %s by itself", f, m[1])
+			}
+		}
+	}
+	if found < 10 {
+		t.Fatalf("only %d provider interfaces found", found)
 	}
 }
