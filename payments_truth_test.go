@@ -856,7 +856,9 @@ func TestDoorD5sRulesAreCores(t *testing.T) {
 		{endpage, "endpage.go", "return pageOpen(cur) || (cur.Status == StatusExpired && cur.VoidRequested && cur.HoldAskPending)"},
 		{kit, "nildatest/paymentinperson.go", "return pageOpen(s) || (s.Status == nilda.PaymentExpired && s.VoidRequested && p.holdDue[s.ID])"},
 		{endpage, "endpage.go", "case cur.ConfirmAskedAt != nil: return apperr.Conflict("},
-		{service, "service.go", "if row.VoidRequested { return ConfirmResult{}, errEnding()"},
+		// In two parts, as Core writes the answer in place or in a check it asks twice (core #1459): either way the ask is refused.
+		{service, "service.go", "if row.VoidRequested { return "},
+		{service, "service.go", "errEnding() // the page is being ended (endpage.go); a void that comes later finds this ask"},
 		{capture, "capture.go", "case StatusPending, StatusRedirected: if cur.Status != StatusRedirected {"},
 		{capture, "capture.go", "if r.AmountMinor <= 0 || cur.Status == StatusRedirected {"},
 		// A reader left waiting: Core's figures, the kit's too.
