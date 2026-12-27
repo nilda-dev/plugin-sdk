@@ -7,6 +7,17 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
+## v0.98.0 — unreleased (three refusals that hold a subscription's renewal, `shop.subscriptions/v1`)
+
+### Added
+
+- **`tax_unavailable`, `sales_closed`, `age_restricted`** (`SubscriptionTaxUnavailable`, `SubscriptionSalesClosed`,
+  `SubscriptionAgeRestricted`; docs/SHOP_SUBSCRIPTIONS.md): why a shop places no renewal when nothing is wrong with the
+  agreement. Each holds the cycle: no charge, no dunning attempt, no failed-payment mail, asked again later, shown to
+  the merchant. A shop answers them only from the release built on this one. A plugin built before it rejects the
+  unknown code (`SubscriptionRenewalAnswer.Validate`), so `renewal.place` reads as an error: it too charges nothing and
+  asks again.
+
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
 ### Added
