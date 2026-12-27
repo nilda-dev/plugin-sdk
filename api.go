@@ -334,7 +334,8 @@ func checkAPIPath(path string) error {
 // # Retries
 //
 // A 429 or a 5xx is retried with exponential backoff and jitter, honouring Retry-After when the server
-// sends one. This is in the SDK rather than left to each plugin because it cannot reasonably be left to
+// sends one. A Retry-After the call cannot wait out — past ten seconds, or past ctx's deadline — is not waited:
+// the *APIError is returned at once, with the server's figure in RetryAfter. This is in the SDK rather than left to each plugin because it cannot reasonably be left to
 // each plugin: an importer creating five hundred products meets a rate limit or a restarting Core sooner
 // or later, and the difference between "the SDK waited 200ms" and "the import died at product 312" is the
 // whole experience of the platform. Every third-party SDK a plugin author has used — Stripe's, GitHub's,
@@ -380,7 +381,7 @@ func (a *API) send(ctx context.Context, method, path string, payload []byte, con
 				return apiErr
 			}
 		}
-		if attempt >= a.maxRetries || !a.retryable(method, payload) {
+		if attempt >= a.maxRetries || !a.retryable(method, payload) || !waitFits(ctx, retryAfterOf(lastErr)) {
 			return lastErr
 		}
 		if err := sleepBackoff(ctx, attempt, retryAfterOf(lastErr)); err != nil {
@@ -526,8 +527,8 @@ type APIError struct {
 	// Code is Core's own error code from the response body (apperr), when there was one. A plugin that
 	// wants to branch on WHAT went wrong should read this rather than scan Body for a phrase.
 	Code string
-	// RetryAfter is the server's own instruction, from the Retry-After header. Honoured by the retry loop;
-	// exposed so a plugin doing its own scheduling can honour it too.
+	// RetryAfter is the server's own instruction, from the Retry-After header (at most 24 hours). The retry loop waits
+	// it when the call can (waitFits); exposed so a plugin doing its own scheduling can honour it.
 	RetryAfter time.Duration
 	// ContentRange is the Content-Range of a 416 ("bytes */<size>"): the file's length, for the plugin that passed a
 	// visitor's Range on (OpenMediaFile) to answer its own 416 with. "" for any other answer.
@@ -647,6 +648,25 @@ func retryAfterOf(err error) time.Duration {
 	return 0
 }
 
+// waitFits reports whether the server's own wait can be waited out here: no longer than maxBackoff, and over before
+// ctx's deadline. Sleeping part of a longer one and asking again spends a call of the same allowance for the same
+// answer, and inside a hook it spends the hook: a plugin blocked for ten minutes, or past Core's five seconds, is
+// worse than a failed call. No figure (0) is the client's own backoff, which ctx ends.
+func waitFits(ctx context.Context, serverWait time.Duration) bool {
+	if serverWait <= 0 {
+		return true
+	}
+	if serverWait > maxBackoff {
+		return false
+	}
+	deadline, has := ctx.Deadline()
+	return !has || time.Until(deadline) > serverWait
+}
+
+// maxRetryAfter bounds the figure kept from a Retry-After header: past a day it is no schedule, and a large one
+// overflows a Duration.
+const maxRetryAfter = 24 * time.Hour
+
 // parseRetryAfter reads a Retry-After header. Only the delta-seconds form is honoured; an HTTP-date would
 // need a trusted clock on both ends, and guessing wrong there means either hammering or stalling.
 func parseRetryAfter(v string) time.Duration {
@@ -654,12 +674,7 @@ func parseRetryAfter(v string) time.Duration {
 	if err != nil || secs < 0 {
 		return 0
 	}
-	if d := time.Duration(secs) * time.Second; d <= maxBackoff {
-		return d
-	}
-	// A server asking for longer than we are willing to wait is refused rather than obeyed: a plugin
-	// blocked for ten minutes inside a hook is worse than a failed call.
-	return maxBackoff
+	return time.Duration(min(secs, int(maxRetryAfter/time.Second))) * time.Second
 }
 
 const (

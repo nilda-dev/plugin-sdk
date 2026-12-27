@@ -110,13 +110,14 @@ The base URL is Core's `/api/rest/v1` — the versioned contract of SPEC_73/74, 
 authenticates API tokens. The content type is part of the PATH.
 
 **Failures worth branching on.** A 429 or a 5xx is retried for you with exponential backoff, honouring
-`Retry-After` up to ten seconds a wait; a 4xx is not, because repeating it changes nothing.
+`Retry-After`; a 4xx is not, because repeating it changes nothing. A `Retry-After` the call cannot wait out —
+longer than ten seconds, or past your context's deadline — is not waited: you get the error at once.
 
 **Your token is rate-limited like any API token.** Core allows `API_RATE_LIMIT_PER_TOKEN` requests in its
 window — 1,000 an hour unless the operator set otherwise — and answers the next with 429 and a `Retry-After`
-that can be most of the hour. The client will not wait that long inside your code: after its retries it returns
-the 429, and the call has failed. Plan bulk work to fit (one `/batch` call carries 50 operations), and read
-`APIError.RetryAfter` to schedule the rest yourself.
+that can be most of the hour. The client does not wait that long inside your code: it returns the 429 at once,
+with Core's figure in `APIError.RetryAfter`. Plan bulk work to fit (one `/batch` call carries 50 operations), and
+**a job that writes much must pause for that long and go on** — neither fail the run nor skip the record.
 
 ```go
 var apiErr *nilda.APIError

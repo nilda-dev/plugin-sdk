@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call)
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited)
 
 ### Changed
 
@@ -17,6 +17,11 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   on the marketplace (docs/PLUGIN_SDK.md, the admin_page section).
 - **A plugin may declare 152 tables (was 128) and 32 uses of personal data (was 16)**, as Core: `MaxManifestTables`,
   `MaxManifestProcessing`. A Core older than this release refuses a manifest past the old numbers.
+- **A `Retry-After` longer than a call can wait is no longer waited.** Past ten seconds, or past the context's deadline,
+  `core.API()` returns the `*APIError` at once, where it slept up to ten seconds three times (thirty inside a hook Core
+  stops after five). A wait that fits is waited as before. **A bulk job must now pause for `RetryAfter` and go on**
+  where it relied on the client to sit out a refusal of 11 to 30 seconds.
+- `APIError.RetryAfter` is the server's figure (at most 24 hours); it was cut to ten seconds.
 
 ### Added
 
