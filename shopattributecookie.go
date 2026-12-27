@@ -50,7 +50,8 @@ func RememberAttribute(w http.ResponseWriter, plugin string, f AttributeField, v
 	return nil
 }
 
-// ForgetAttribute takes the cookie back: the visitor's own wish, or the shop's once an order was placed with it.
+// ForgetAttribute takes the cookie back when the visitor wishes it. The shop never does: a buyer whose payment failed orders
+// again, and the value is still theirs.
 func ForgetAttribute(w http.ResponseWriter, plugin, key string) {
 	http.SetCookie(w, attributeCookie(plugin, key, "", -1))
 }
