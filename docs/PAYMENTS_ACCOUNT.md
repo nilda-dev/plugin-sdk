@@ -38,7 +38,7 @@ of item 5. Without them any plugin with `service_consumer` could read the mercha
 | `balance.state`, `payouts.state` | `read`, `permission_missing`, `key_rejected`, `refused`, `unavailable`, `not_connected` |
 | `balance.balances[]` | per currency: `available_minor`, `pending_minor`, `held_minor`, `total_minor`, `set_aside_minor`, `set_aside_pending_minor`, `cards_minor`, each only if the gateway said it; never added up |
 | `balance.reserves_reported` | whether `held_minor` comes from the gateway's own report of money held back |
-| `payouts.list[]` | amount, currency, `status`, `created_on`, `expected_on`, `automatic`, `bank_name`, `bank_last4`; `more` when there are older ones |
+| `payouts.list[]` | amount, currency, `status`, `created_on`, `expected_on`, `automatic`, `bank_name`, `bank_last4`; `more` when there are older ones. A positive amount goes towards the merchant's bank, a negative one was taken from it |
 | `payouts.since_days` | set when the list reaches back only that far |
 
 `read_at` is when the provider asked the gateway; a gateway's own figures can be older, and `note` says so.

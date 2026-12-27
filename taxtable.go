@@ -90,7 +90,7 @@ type TaxThresholdValue struct {
 	// Period is how the sales are counted: "rolling_12m", "calendar_year", "annual" (the source says a year and no
 	// more), "none" (no period: from the first sale).
 	Period string `json:"period"`
-	// Counts is which sales count: "b2c_digital", "b2c_all", "b2c_small_consignments", "worldwide_all", "all_supplies".
+	// Counts is which sales count: "b2c_digital", "b2c_all", "small_consignments", "worldwide_all", "all_supplies".
 	Counts string `json:"counts"`
 	Scheme string `json:"scheme"`
 }

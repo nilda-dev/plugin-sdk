@@ -97,7 +97,8 @@ type PaymentsAccountPayouts struct {
 // PaymentsPayout is one payout to the merchant's bank.
 type PaymentsPayout struct {
 	Currency string `json:"currency" contract:"pattern=currency_or_none"`
-	// AmountMinor is what reached or is to reach the bank; absent when the gateway did not say it exactly.
+	// AmountMinor is what reached or is to reach the bank; absent when the gateway did not say it exactly. Positive goes
+	// towards the merchant's bank, negative was taken from it: a gateway that reports the other way round turns it over.
 	AmountMinor *int64 `json:"amount_minor,omitempty"`
 	Status      string `json:"status" contract:"enum=pending|in_transit|paid|failed|canceled|reversed|unknown"`
 	CreatedOn   string `json:"created_on,omitempty" contract:"pattern=date_or_none"`
