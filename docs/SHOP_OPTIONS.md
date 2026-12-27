@@ -54,7 +54,7 @@ member prices), a price per order line rather than per unit (it breaks a refund 
 | method | kind | what |
 |---|---|---|
 | `options.set` | write command; record `product_options`, undo `options.undo`, emits `ecommerce.product_options.set` | `OptionsSetRequest{sku, currency, groups}`: REPLACES the caller's groups on one product (`sku` is the product's or any of its variants'); `groups: []` takes them all off. Only the caller's groups move; another plugin's stay |
-| `options.undo` | undo, emits `ecommerce.product_options.undone` | the groups the set replaced return; only by the plugin that wrote it, once, never past a later set of the same product (`replaced`) |
+| `options.undo` | undo, emits `ecommerce.product_options.undone` | the groups the set replaced return; only by the plugin that wrote it, once, never past a later set of the same product (`replaced`). Refused `not_for_kind` where the groups that would return stand on a product that takes none now (put on a plan since, say) |
 | `options.get` | read | `OptionsGetRequest{sku}` → `OptionsGetAnswer{found, product_sku, currency, prices_include_tax, groups}`: the caller's own groups on the product as the shop keeps them, each with `price_minor`; `currency` and `prices_include_tax` are answered whenever the product is found, groups or not, so a plugin's screen says whether to type prices with VAT or without |
 
 Every write keeps `WRITE_COMMANDS.md`: a key derived from what the write is for (`"options-" + product SKU + "-" + the
