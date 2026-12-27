@@ -5,13 +5,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"time"
+	_ "time/tzdata" // ukMonth's, on a machine without the zones
 
 	nilda "github.com/nilda-dev/plugin-sdk"
 )
 
 // Reference is a fake of Core's /reference routes — who sells on the site (Seller), whether it publishes a privacy
 // policy (PrivacyPolicy, v0.42.0), and, from v0.50.0, the EU VAT rates (EUVATRates), the ECB's exchange rates
-// (ExchangeRates) and the tax table (TaxTable) — answering what the test set, as Core answers plugins. A read the test
+// (ExchangeRates), HMRC's monthly rates (HMRCRates, v0.98.0) and the tax table (TaxTable) — answering what the test set, as Core answers plugins. A read the test
 // set nothing for answers 404, as Core does with no Nilda Central behind it; Down makes a route fail with a status (an
 // outage), and Asked says which routes the plugin read, in order.
 //
@@ -26,6 +28,7 @@ type Reference struct {
 	privacy  nilda.PrivacyPolicy
 	euVAT    *nilda.EUVATRateSet
 	rates    *nilda.ExchangeRateSet
+	hmrc     map[string]nilda.HMRCRateSet
 	taxTable *nilda.TaxTable
 	down     map[string]int
 	asked    []string
@@ -43,6 +46,26 @@ func (r *Reference) SetExchangeRates(set nilda.ExchangeRateSet) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.rates = &set
+}
+
+// SetHMRCRates sets what HMRCRates answers for an instant in set.Month (yyyy-mm), in the UK. A month not set is not held.
+func (r *Reference) SetHMRCRates(set nilda.HMRCRateSet) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.hmrc == nil {
+		r.hmrc = map[string]nilda.HMRCRateSet{}
+	}
+	r.hmrc[set.Month] = set
+}
+
+// ukMonth is the month an instant falls in, in the UK, as Core reads it.
+func ukMonth(at string) string {
+	t, err := time.Parse(time.RFC3339, at)
+	london, lerr := time.LoadLocation("Europe/London")
+	if err != nil || lerr != nil {
+		return ""
+	}
+	return t.In(london).Format("2006-01")
 }
 
 // SetTaxTable sets what TaxTable answers, whatever day is asked.
@@ -116,6 +139,10 @@ func (r *Reference) serve(w http.ResponseWriter, req *http.Request) {
 		data = *r.euVAT
 	case req.URL.Path == "/reference/exchange-rates" && r.rates != nil:
 		data = *r.rates
+	case req.URL.Path == "/reference/hmrc-rates":
+		if set, ok := r.hmrc[ukMonth(req.URL.Query().Get("at"))]; ok {
+			data = set
+		}
 	case req.URL.Path == "/reference/tax-table" && r.taxTable != nil:
 		data = *r.taxTable
 	}

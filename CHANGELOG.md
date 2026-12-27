@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice; all the ids of a term in one call; a wait that does not fit is not waited)
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice; all the ids of a term in one call; a wait that does not fit is not waited; HMRC's exchange rates, `Reference().HMRCRates`)
 
 ### Changed
 
@@ -47,6 +47,9 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   why. A DAP declaration, or none, is what it was, with no call more. `nildatest.StubCarrier` has `DDP` and `TaxNumbers`.
 - **`ShopInvoiceBuyer.PurchaseOrder`** (`shop.invoices/v1`, EXPERIMENTAL): the buyer's own number for the order (EN 16931's BT-13),
   beside `BuyerReference` (BT-10), which repeats it when the buyer has no reference of their own.
+- **`Reference().HMRCRates(ctx, at)`** and `HMRCRateSet`: HMRC's exchange rates for the month an instant falls in, in the UK, for UK VAT on
+  a price in another currency. A month that is not held is `ErrHMRCRatesNotHeld`, never another month's rates; an older Core answers the
+  same. `nildatest.Reference` has `SetHMRCRates`. Needs the Core release built on it.
 
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
