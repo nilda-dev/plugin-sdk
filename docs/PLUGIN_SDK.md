@@ -4466,7 +4466,8 @@ from (`OfferedBy`), and the subscription period it pays for (`OrderLineSubscript
 `renewal.quote` (`SubscriptionQuoteRequest` → `SubscriptionQuoteAnswer`). An
 agreement is a `SubscriptionAgreement` of `SubscriptionLine`s at the price locked at sign-up, its `SubscriptionMethod`'s
 label (never its id) and its `SubscriptionCycle`s. A cycle's `LateMoney` (`SubscriptionLateMoney`, v0.99.0; nil when none) is money that arrived on its order after the order
-was closed, whatever `Status` says: show it, or the buyer who paid an old page is told only "cancelled". Refusals are `SubscriptionRefusals()`; events `SubscriptionEvents()`.
+was closed, whatever `Status` says: show it, or the buyer who paid an old page is told only "cancelled". `EventRenewalLateMoney`
+says when to read it again. Refusals are `SubscriptionRefusals()`; events `SubscriptionEvents()`.
 A subscriptions plugin places a cycle with `Services.PlaceRenewal`. A shop that also implements `SubscriptionLinksProvider` (v0.69.0)
 answers the buyer's two links — `renewal.pay_link` (`SubscriptionPayLinkRequest`) and `method.update_link`
 (`SubscriptionMethodLinkRequest`), each a `SubscriptionLinkAnswer` — which a subscriptions plugin asks with
