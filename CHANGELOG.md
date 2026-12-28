@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.100.0 — unreleased (a renewal is never placed dearer than the plugin allows; a choice has the words a person reads)
+## v0.100.0 — unreleased (a renewal is never placed dearer than the plugin allows; a choice has the words a person reads; the market picker's key)
 
 ### Added
 
@@ -23,6 +23,8 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   this shows the value as before and its `plugin check` refuses the key: raise `nilda_compat` to the first Core that has
   it.
 - **`BulkAction.MarshalJSON`** holds a bulk action's fields to the same rule.
+- **`WidgetMarketPicker`** (`market_picker`): Core's "Country and Currency" block by name, for a plugin that writes a layout with it.
+  It draws the markets a shop names (`CommerceEndpoints.Markets`, v0.99.0) and nothing where the shop names none.
 
 ## v0.99.0 — 2026-12-29 (one charge the payer starts after a purchase, and one after goods kept on trial; a row button's effect writes `always_ask` too; 32 contracts in a list; a shop that sells in several markets; a payment read by the key it was asked under)
 
