@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`; a checkout field a plugin remembered in the buyer's browser)
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`; a checkout field a plugin remembered in the buyer's browser; three refusals that hold a subscription's renewal, `shop.subscriptions/v1`)
 
 ### Added
 
@@ -35,6 +35,14 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   checkout from a cookie that plugin set with the visitor's consent, so an affiliate's link opened today still names them in next
   week's order. The buyer sees the value and can clear it. `RememberAttribute`, `ForgetAttribute`, `RememberedAttribute`,
   `AttributeCookieName`, `MaxAttributeRemembered`. A shop that does not know the property draws the field empty, as before.
+- **`tax_unavailable`, `sales_closed`, `age_restricted`** (`SubscriptionTaxUnavailable`, `SubscriptionSalesClosed`,
+  `SubscriptionAgeRestricted`; docs/SHOP_SUBSCRIPTIONS.md): why a shop places no renewal when nothing is wrong with the
+  agreement. Each holds the cycle: no charge, no dunning attempt, no failed-payment mail, asked again later, shown to
+  the merchant. A shop answers them only from the release built on this one. A plugin built before it rejects the
+  unknown code (`SubscriptionRenewalAnswer.Validate`), so `renewal.place` reads as an error: it too charges nothing and
+  asks again. But on a retry of a declined charge such a plugin asks only until the date its failed-payment mail named,
+  and then gives the subscription up: it can pause or end one that is only held. A site needs the subscriptions plugin
+  that knows the codes before the shop that answers them.
 
 ### Changed
 

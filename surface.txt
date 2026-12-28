@@ -1155,6 +1155,7 @@ const StockAlertAlready
 const StockAlertRefused
 const StockAlertSubscribed
 const SubscriptionAccountRefused
+const SubscriptionAgeRestricted
 const SubscriptionAgreementGet
 const SubscriptionAgreementList
 const SubscriptionAgreementPending
@@ -1193,6 +1194,8 @@ const SubscriptionRenewalPlace
 const SubscriptionRenewalQuote
 const SubscriptionRenewalRecord
 const SubscriptionRenewalUndo
+const SubscriptionSalesClosed
+const SubscriptionTaxUnavailable
 const SubscriptionTooEarly
 const SubscriptionUndoneAlready
 const SubscriptionUnknownAgreement
