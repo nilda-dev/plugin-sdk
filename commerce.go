@@ -536,7 +536,7 @@ type CommerceEndpoints struct {
 	// MainCurrency is the ISO 4217 code of the main prices, which the market widget offers beside the markets.
 	MainCurrency string `json:"main_currency,omitempty"`
 	// Market is where a visitor chooses: a POST of the form field "market" — a Markets key, or "" for the main prices —
-	// that sets or clears CommerceMarketCookie, moves the visitor's basket to that market and answers 204; 404 for a market
+	// that sets CommerceMarketCookie, moves the visitor's basket to that market and answers 204; 404 for a market
 	// that is no longer there. A GET answers a CommerceMarketAnswer. Both same-origin, Cache-Control: no-store.
 	Market string `json:"market,omitempty"`
 }

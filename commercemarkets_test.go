@@ -118,7 +118,7 @@ func TestAShopsMarketsAreChecked(t *testing.T) {
 			t.Errorf("wanted a refusal saying %q, got %v", say, err)
 		}
 	}
-	if ValidCommerceMarketKey("") || ValidCommerceMarketKey(strings.Repeat("a", MaxCommerceMarketKey+1)) || !ValidCommerceMarketKey(strings.Repeat("a", MaxCommerceMarketKey)) {
+	if ValidCommerceMarketKey("") || ValidCommerceMarketKey(CommerceMarketMain) || ValidCommerceMarketKey(strings.Repeat("a", MaxCommerceMarketKey+1)) || !ValidCommerceMarketKey(strings.Repeat("a", MaxCommerceMarketKey)) {
 		t.Error("a key's length is not held")
 	}
 }

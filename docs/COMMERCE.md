@@ -338,8 +338,8 @@ A market is a group of countries with prices, a currency and an assortment of it
 `MainCurrency`, and where a visitor chooses on `Market`. A shop that names none is as before, to the byte.
 
 - **The visitor chooses, nobody is sent.** Core's market widget posts `market=<key>` to `Market`, or an empty `market` for
-  the main prices. Answer 204, set or clear the cookie `nilda_market` (`CommerceMarketCookie`: the key and nothing else,
-  `Path=/`, `SameSite=Lax`, `HttpOnly`), and move the visitor's basket to that market in the same request. Answer 404 for a
+  the main prices. Answer 204, set the cookie `nilda_market` (`CommerceMarketCookie`: the key, or `main`,
+  `CommerceMarketMain`, for the main prices, and nothing else; `Path=/`, `SameSite=Lax`, `HttpOnly`), and move the visitor's basket to that market in the same request. Answer 404 for a
   market you no longer have. A GET answers `CommerceMarketAnswer`: the market chosen and, for a visitor who chose none, the
   one of the country they seem to be in (`VisitorCountry`), which the widget offers and never chooses. Both with
   `Cache-Control: no-store`. Regulation (EU) 2018/302 Art. 3 asks for the visitor's consent before another version is shown.

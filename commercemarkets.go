@@ -14,10 +14,14 @@ import (
 // put in a market they did not choose: Regulation (EU) 2018/302 lets no shop send a visitor to another version without
 // their consent, so the shop may suggest one (CommerceMarketAnswer.Suggested) and no more.
 
-// CommerceMarketCookie is the cookie that says which market a visitor chose: its CommerceMarket.Key and nothing else. Your
-// CommerceEndpoints.Market sets it, with Path=/, SameSite=Lax and HttpOnly, only when the visitor chooses, and clears it
-// when they choose the main prices. Core reads it, and takes a key you do not name for no choice.
+// CommerceMarketCookie is the cookie that says which market a visitor chose: its CommerceMarket.Key, or CommerceMarketMain
+// for the main prices, and nothing else. Your CommerceEndpoints.Market sets it, with Path=/, SameSite=Lax and HttpOnly, only
+// when the visitor chooses. Core reads it, and takes a key you do not name for no choice.
 const CommerceMarketCookie = "nilda_market"
+
+// CommerceMarketMain is the cookie of a visitor who chose the main prices: they are offered no other market. No market has it
+// for its key.
+const CommerceMarketMain = "main"
 
 const (
 	// MaxCommerceMarkets bounds CommerceEndpoints.Markets: there are fewer than 250 countries, and one is in one market.
@@ -30,7 +34,7 @@ const (
 
 // CommerceMarket is one market a visitor may choose.
 type CommerceMarket struct {
-	// Key is yours and stable: 1 to MaxCommerceMarketKey lowercase letters, digits and hyphens.
+	// Key is yours and stable: 1 to MaxCommerceMarketKey lowercase letters, digits and hyphens, never CommerceMarketMain.
 	Key string `json:"key"`
 	// Name is what the visitor reads ("Sweden"), one plain line.
 	Name string `json:"name"`
@@ -47,16 +51,16 @@ type CommerceMarketAnswer struct {
 	Suggested string `json:"suggested,omitempty"`
 }
 
-// ValidCommerceMarketKey says whether a market's key is one Core keeps.
+// ValidCommerceMarketKey says whether a market's key is one Core keeps; CommerceMarketMain is none.
 func ValidCommerceMarketKey(k string) bool {
-	return k != "" && len(k) <= MaxCommerceMarketKey && strings.Trim(k, "abcdefghijklmnopqrstuvwxyz0123456789-") == ""
+	return k != "" && k != CommerceMarketMain && len(k) <= MaxCommerceMarketKey && strings.Trim(k, "abcdefghijklmnopqrstuvwxyz0123456789-") == ""
 }
 
 // Validate refuses a market Core could not draw or keep apart.
 func (m CommerceMarket) Validate() error {
 	switch {
 	case !ValidCommerceMarketKey(m.Key):
-		return fmt.Errorf("market key %q is not 1 to %d lowercase letters, digits and hyphens", m.Key, MaxCommerceMarketKey)
+		return fmt.Errorf("market key %q is not 1 to %d lowercase letters, digits and hyphens, or is %q", m.Key, MaxCommerceMarketKey, CommerceMarketMain)
 	case strings.TrimSpace(m.Name) == "" || utf8.RuneCountInString(m.Name) > MaxCommerceMarketName || strings.ContainsFunc(m.Name, unicode.IsControl):
 		return fmt.Errorf("market %s: its name is not one line of 1 to %d characters", m.Key, MaxCommerceMarketName)
 	case !currencyCode(m.Currency):
