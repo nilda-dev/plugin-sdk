@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -987,8 +989,8 @@ func DispatchAdminCalendar(ctx context.Context, hook string, payload []byte,
 //
 // It reads TEXT: text, textarea, url, email, phone, select, radio and color fields. Core sends a switch as true or false
 // and a number as a number, never as the word, so Setting answers "" for both whatever the owner chose: comparing it with
-// "true" reads every switch as off. Read a switch with SettingBool and a number with SettingNumber. Setting logs a
-// warning, once for each key, that names the setting and the reader to use, and never the value.
+// "true" reads every switch as off. Read a switch with SettingBool and a number with SettingNumber. When Init is done,
+// Serve logs a warning for each switch or number that was read with Setting and never with its own reader.
 func (c *Core) Setting(key string) string {
 	if c == nil {
 		return ""
@@ -996,30 +998,40 @@ func (c *Core) Setting(key string) string {
 	switch v := c.settings[key].(type) {
 	case string:
 		return v
-	case bool:
-		c.warnMisread(key, "a switch", "SettingBool")
-	case float64, int:
-		c.warnMisread(key, "a number", "SettingNumber")
+	case bool, float64, int:
+		readAsText.Store(settingRead{c, key}, true)
 	}
 	return ""
 }
 
-// misread holds the settings Setting has warned about, so each is said once. It is beside Core and not in it: Core is
-// passed by value where it prints itself (redactprint.go), and a plugin's process has one Core.
-var misread sync.Map
+// readAsText holds the switches and numbers read with Setting, and readAsItself those read with SettingBool or
+// SettingNumber. They are beside Core and not in it: Core is passed by value where it prints itself (redactprint.go),
+// and a plugin's process has one Core.
+var readAsText, readAsItself sync.Map
 
-type misreadSetting struct {
+type settingRead struct {
 	core *Core
 	key  string
 }
 
-// warnMisread says once for each key that Setting was asked for a value that is not text. The value is not logged.
-func (c *Core) warnMisread(key, is, reader string) {
-	if _, said := misread.LoadOrStore(misreadSetting{c, key}, true); said {
-		return
+// warnMisreadSettings says which switches and numbers were read with Setting alone, once Init has read the settings. A
+// plugin that asks Setting first and then the right reader — one helper for fields of every type — reads the owner's
+// choice, and hears nothing. The values are not logged.
+func (c *Core) warnMisreadSettings() {
+	for _, key := range slices.Sorted(maps.Keys(c.settings)) {
+		if _, text := readAsText.Load(settingRead{c, key}); !text {
+			continue
+		}
+		if _, right := readAsItself.Load(settingRead{c, key}); right {
+			continue
+		}
+		is, reader := "a switch", "SettingBool"
+		if _, isSwitch := c.settings[key].(bool); !isSwitch {
+			is, reader = "a number", "SettingNumber"
+		}
+		c.Log().Warn("a setting that is not text was read with Setting, which answers \"\" for it whatever the owner chose",
+			"setting", key, "it_is", is, "read_it_with", reader)
 	}
-	c.Log().Warn("a setting that is not text was read with Setting, which answers \"\" for it whatever the owner chose",
-		"setting", key, "it_is", is, "read_it_with", reader)
 }
 
 // SettingBool returns a boolean setting.
@@ -1029,6 +1041,7 @@ func (c *Core) SettingBool(key string) bool {
 	}
 	switch v := c.settings[key].(type) {
 	case bool:
+		readAsItself.Store(settingRead{c, key}, true)
 		return v
 	case string:
 		return v == "true" || v == "1"
@@ -1044,8 +1057,10 @@ func (c *Core) SettingNumber(key string) float64 {
 	}
 	switch v := c.settings[key].(type) {
 	case float64:
+		readAsItself.Store(settingRead{c, key}, true)
 		return v
 	case int:
+		readAsItself.Store(settingRead{c, key}, true)
 		return float64(v)
 	}
 	return 0

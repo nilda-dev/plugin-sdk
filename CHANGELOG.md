@@ -17,9 +17,10 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 
 ### Changed
 
-- **`Core.Setting` logs a warning when the setting is a switch or a number**, once for each key, naming the setting and the
-  reader to use (`SettingBool`, `SettingNumber`), never the value. It answers `""` for both, as it always did: two payment
-  plugins compared a switch with `"true"` this way, and it stayed off whatever the owner chose.
+- **A switch or a number read with `Core.Setting` alone is named in the log when Init is done**, with the reader to use
+  (`SettingBool`, `SettingNumber`), never the value. `Setting` answers `""` for both, as it always did: two payment plugins
+  compared a switch with `"true"` this way, and it stayed off whatever the owner chose. A plugin that also asks the right
+  reader hears nothing.
 - **`MaxManifestAdminPages` is 60; it was 40** (Core D-107, amended 2026-12-27). A Core released before that refuses a
   plugin with more than forty pages whole, at install and at update, and keeps the installed version running. So a plugin
   that goes past forty names the first Core release that takes sixty: in `nilda_compat`, and as the version's required Core

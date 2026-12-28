@@ -291,6 +291,7 @@ func (s *pluginServer) Init(ctx context.Context, req *contract.InitRequest) (res
 		api:             newAPI(req.ApiBaseUrl, req.ApiToken, req.ApiScopes),
 	}
 	res, err := s.handler.Init(ctx, core)
+	core.warnMisreadSettings()
 	if err != nil {
 		return nil, err
 	}

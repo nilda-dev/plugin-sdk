@@ -1874,8 +1874,8 @@ field with a `default` is likewise never empty. Ask `HasSetting` about the text 
 plugin cannot work without.
 
 **`Setting` answers `""` for a checkbox and for a number**, whatever the owner chose: Core sends `true`, never the word
-`"true"`, so `core.Setting("enabled") == "true"` is off for ever. From v0.98.0 the SDK logs a warning, once for each
-key, that names the setting and the reader to use, never the value. Test it with the values Core really sends:
+`"true"`, so `core.Setting("enabled") == "true"` is off for ever. From v0.98.0 the SDK logs a warning
+when `Init` is done for each one read with `Setting` alone: it names the setting and the reader to use, never the value. Test it with the values Core really sends:
 `nildatest.ManifestSettings` (v0.98.0) reads your `plugin.json`, adds the declared defaults, and fails the test for a key
 no settings page declares or a value of the wrong type.
 
