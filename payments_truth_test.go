@@ -207,8 +207,8 @@ func TestThePaymentNumbersInTheGuideAreCores(t *testing.T) {
 		{calls, "internal/plugin/calltable.go", "gatewayCall = hookRule{budget: PaymentHookBudget}"},
 		{calls, "internal/plugin/calltable.go", "HookPaymentDescribe: gatewayCall, HookPaymentStart: gatewayCall,"},
 		{calls, "internal/plugin/calltable.go", "HookPaymentRefund: {budget: PaymentHookBudget, errorIsAnswer: true}, " +
-			"HookPaymentSync: {budget: PaymentHookBudget, errorIsAnswer: true},"},
-		{calls, "internal/plugin/calltable.go", "HookPaymentForget: {budget: PaymentHookBudget, errorIsAnswer: true},"},
+			"HookPaymentSync: {budget: PaymentHookBudget, errorIsAnswer: true, byItself: true},"},
+		{calls, "internal/plugin/calltable.go", "HookPaymentForget: {budget: PaymentHookBudget, errorIsAnswer: true, byItself: true},"},
 		{calls, "internal/plugin/calltable.go", "HookPaymentCapture: {budget: PaymentHookBudget, errorIsAnswer: true}, " +
 			"HookPaymentVoid: {budget: PaymentHookBudget, errorIsAnswer: true},"},
 		{service, "internal/payments/service.go", "Lifetime: sessionLifetime,"},
