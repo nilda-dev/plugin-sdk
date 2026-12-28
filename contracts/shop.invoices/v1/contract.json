@@ -600,6 +600,9 @@
               "refund_id": {
                 "type": "string"
               },
+              "payment_id": {
+                "type": "string"
+              },
               "payment_method": {
                 "type": "string"
               },
@@ -1342,6 +1345,9 @@
                   }
                 },
                 "refund_id": {
+                  "type": "string"
+                },
+                "payment_id": {
                   "type": "string"
                 },
                 "payment_method": {
@@ -2147,6 +2153,9 @@
                   }
                 },
                 "refund_id": {
+                  "type": "string"
+                },
+                "payment_id": {
                   "type": "string"
                 },
                 "payment_method": {

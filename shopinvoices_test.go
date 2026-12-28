@@ -240,6 +240,19 @@ func TestADepositsVATIsOwedOnce(t *testing.T) {
 	if due := other.TaxDue(); len(due) != 2 || due[1].NetMinor != -1500 { // a rate the invoice no longer has
 		t.Errorf("%+v", due)
 	}
+	// Goods called off whose deposit was not given back yet: the invoice of the rest takes off more than it charges, and is told all the same.
+	more := invoice
+	more.Deposits = nil
+	for range 7 {
+		more.Deposits = append(more.Deposits, invoice.Deposits[0])
+	}
+	if err := more.Validate(); err != nil || more.TaxDue()[0].TaxMinor != 2000-7*300 {
+		t.Errorf("takes off more than it charges: %v, %+v", err, more.TaxDue())
+	}
+	deposit.PaymentID = "t1"
+	if err := deposit.Validate(); err != nil {
+		t.Error(err)
+	}
 	for name, breakIt := range map[string]func() ShopInvoice{
 		"a deposit that amends":       func() ShopInvoice { d := deposit; d.Amends = back.Amends; return d },
 		"a deposit of money back":     func() ShopInvoice { d := back; d.Kind, d.Amends = InvoiceKindDeposit, nil; return d },
@@ -250,13 +263,7 @@ func TestADepositsVATIsOwedOnce(t *testing.T) {
 			d.Deposits = invoice.Deposits
 			return d
 		},
-		"more taken off than charged": func() ShopInvoice {
-			d := invoice
-			for range 7 {
-				d.Deposits = append(d.Deposits, invoice.Deposits[0])
-			}
-			return d
-		},
+		"an invoice for a payment": func() ShopInvoice { d := invoice; d.PaymentID = "t1"; return d },
 		"a deduction that is not its VAT": func() ShopInvoice {
 			d := invoice
 			d.Deposits = []ShopInvoiceDeposit{invoice.Deposits[0]}

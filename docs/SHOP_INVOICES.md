@@ -28,24 +28,29 @@ payments need an invoice of their own (Art. 220(1)(4)). A shop that sells on dep
 | `kind` | what it is | its amounts |
 |---|---|---|
 | `deposit` | an invoice for a payment on account, before the goods; `supply_date` is the day the money came (Art. 226(7)) | positive, paid |
-| `deposit_credit` | what went back of it before the order's invoice; `amends` names the deposit invoice | NEGATIVE |
+| `deposit_credit` | what went back of it before the order's invoice; `amends` names the deposit invoice, `refund_id` the refund (none for a payment that never arrived) | NEGATIVE |
+
+`payment_id` on both is the payment (`payments[].id`) the deposit's invoice is for.
 
 The order's `invoice` states the WHOLE sale, and `deposits` the deposit invoices it takes off, each with its VAT per rate, its credit notes off
 already. So:
 
 - **what the order was charged** is the sum of the three kinds above, as before. A deposit's two are not part of it;
 - **when its VAT is owed**: add `TaxDue()` up over every document, the deposit's included: `tax_totals`, less those of `deposits`. Each part of a
-  sale is there once, in the period of its document.
+  sale is there once, in the period of its document. `TaxDue()` may be below zero: where goods were called off and their deposit was not given back
+  yet, the invoice takes off more than it charges.
 
-A plugin that sends electronic invoices sends both: the deposit's document as it is, and the order's invoice with the deposits taken off, in the
-way its format has for it.
+**A plugin that sends electronic invoices must ask, or it sends a wrong document.** Without `with_deposits` the order's electronic invoice states the
+whole VAT and takes nothing off, while the deposit's invoice, which the buyer has, states a part of the same VAT. It sends both: the deposit's
+document as it is, and the order's invoice with the deposits taken off, in the way its format has for it.
 
 **Nothing of this is told to a reader that did not ask.** `invoice.get`, `invoices.list`, `invoices.totals` and `issued.read` each take
 `with_deposits`. Without it no such document is answered (`invoice.get` finds none) and an invoice carries no `deposits`: a plugin written before
 v0.98.0 refuses a page with a kind it does not know. It books what was charged rightly, and the VAT of a deposit when the goods go: too late, where
 deposits are taxed when they are paid. A plugin that starts to ask has read past the ones issued before, and reads them once more.
 
-A shop before v0.98.0 answers as if nobody asked.
+A shop before v0.98.0 ignores `with_deposits` and answers as if nobody asked. But it REFUSES `kinds` that names `deposit` or `deposit_credit`, as any
+kind it does not know: leave `kinds` empty and keep the ones you want, to ask any shop.
 
 A line's `net_minor`, `tax_minor` and `gross_minor` are exact. `unit_net_minor` is rounded: never multiply it to get the
 net. Discounts are already inside each line. A credit note's line has `quantity` 0 when it credits money and no whole unit.
