@@ -1875,6 +1875,7 @@ field CommerceEndpoints.LookQuote string json:look_quote
 field CommerceEndpoints.MainCurrency string json:main_currency
 field CommerceEndpoints.Market string json:market
 field CommerceEndpoints.Markets []CommerceMarket json:markets
+field CommerceEndpoints.MemberPrices bool json:member_prices
 field CommerceEndpoints.PaymentMarks []string json:payment_marks
 field CommerceEndpoints.Reviews string json:reviews
 field CommerceEndpoints.SearchSuggest string json:search_suggest

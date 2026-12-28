@@ -539,6 +539,12 @@ type CommerceEndpoints struct {
 	// that sets CommerceMarketCookie, moves the visitor's basket to that market and answers 204; 404 for a market
 	// that is no longer there. A GET answers a CommerceMarketAnswer. Both same-origin, Cache-Control: no-store.
 	Market string `json:"market,omitempty"`
+	// MemberPrices says that some signed-in buyers have prices of their own (a wholesale group, a members' group): your
+	// PriceGroup names a group for somebody today (v0.99.0, EXPERIMENTAL). One page address then has several prices for the
+	// other reason, and Core lets no shared cache outside it (a CDN) keep a page of the site, exactly as while there is one of
+	// Markets. False, or left out, is as before: a CDN may keep the public page and hand it to a member too. Emit
+	// EventCommerceEndpointsChanged when it changes. Your PriceGroup decides whose price it is; this never does.
+	MemberPrices bool `json:"member_prices,omitempty"`
 }
 
 // Commerce is the interface a shop plugin implements.

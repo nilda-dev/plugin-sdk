@@ -358,6 +358,16 @@ A market is a group of countries with prices, a currency and an assortment of it
 and `ValidCommerceMarketKey`, a name of at most `MaxCommerceMarketName` characters on one line, a currency code there is, and
 never `Markets` without `Market` and `MainCurrency`.
 
+### Some buyers have their own prices: `MemberPrices` (v0.99.0, experimental)
+
+Core draws a page for the price group your `PriceGroup` names and keeps that page to itself. A CDN in front of the site knows
+no groups: it may hand a signed-in member the public page it kept, with the public price on it. Answer `MemberPrices: true`
+while somebody has a price of their own, a wholesale or a members' group with a buyer in it, and Core sends every page of the
+site with `Cache-Control: private` and empties the CDN when it turns true. It is the same rule as for `Markets`, for the other
+reason one address has several prices, and either is enough. Say the cost where the owner switches such prices on, and emit
+`commerce.endpoints.changed` when the answer changes. Left out it is `false`, as before, and a Core from before this version
+ignores it.
+
 ### The mini-cart drawer: `Cart` with `view=mini`
 
 Core's cart badge may open a drawer — a native `<dialog>` from the page's end side — whose body is your `Cart` endpoint

@@ -122,3 +122,20 @@ func TestAShopsMarketsAreChecked(t *testing.T) {
 		t.Error("a key's length is not held")
 	}
 }
+
+// Some buyers have their own prices: said when it is so, and nothing on the wire when it is not, so a shop that never heard of it
+// answers what it did.
+func TestAShopSaysThatSomeBuyersHaveTheirOwnPrices(t *testing.T) {
+	for _, own := range []bool{false, true} {
+		raw, err := json.Marshal(CommerceEndpoints{Cart: "/cart", MemberPrices: own})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(raw), `"member_prices":true`); got != own || strings.Contains(string(raw), "member_prices") != own {
+			t.Errorf("MemberPrices %v: %s", own, raw)
+		}
+		if err := (CommerceEndpoints{MemberPrices: own}).ValidateMarkets(); err != nil {
+			t.Errorf("a shop without markets, own prices %v: %v", own, err)
+		}
+	}
+}
