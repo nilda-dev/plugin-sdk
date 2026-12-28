@@ -238,9 +238,11 @@ func Serves[In, Out any](contract, method string, fn func(ctx context.Context, i
 // serviceProviderOf is what answers a plugin's service hooks: its own ServiceMethods, or — for a plugin that
 // implements Carrier, CatalogProvider, OrdersProvider, DeliverablesProvider, AttributeProvider, AttributeValuesProvider,
 // ShopEventsProvider, AdIdentifiersProvider, RewardsProvider, SubscriptionsProvider, AccountSectionsProvider, ShopImportProvider,
-// OptionsProvider, MarketingProvider, FulfilmentProvider, ShopInvoicesProvider, ShopLedgerProvider, GroupsProvider or PaymentsAccountProvider and wrote no ServiceMethods — their methods (CarrierMethods, CatalogMethods,
+// OptionsProvider, MarketingProvider, FulfilmentProvider, ShopInvoicesProvider, ShopLedgerProvider, GroupsProvider, PaymentsAccountProvider, TaxProvider,
+// ShopTaxProvider or ChannelShop and wrote no ServiceMethods — their methods (ChannelMethods, CarrierMethods, CatalogMethods,
 // OrdersMethods, DeliverablesMethods, AttributeMethods, AttributeValuesMethods, ShopEventsMethods, RewardsMethods,
-// SubscriptionsMethods, AccountSectionsMethods, ShopImportMethods, OptionsMethods, MarketingMethods, FulfilmentMethods, ShopInvoicesMethods, ShopLedgerMethods, GroupsMethods, PaymentsAccountMethods), so a provider that forgot the one line is still answered rather than failing
+// SubscriptionsMethods, AccountSectionsMethods, ShopImportMethods, OptionsMethods, MarketingMethods, FulfilmentMethods, ShopInvoicesMethods, ShopLedgerMethods, GroupsMethods,
+// PaymentsAccountMethods, TaxProviderMethods, ShopTaxMethods), so a provider that forgot the one line is still answered rather than failing
 // every call. A plugin may be several.
 func serviceProviderOf(h Handler) ServiceProvider {
 	if sp, is := h.(ServiceProvider); is {
@@ -303,6 +305,15 @@ func serviceProviderOf(h Handler) ServiceProvider {
 	}
 	if c, is := h.(PaymentsAccountProvider); is {
 		methods = append(methods, PaymentsAccountMethods(c)...)
+	}
+	if c, is := h.(TaxProvider); is {
+		methods = append(methods, TaxProviderMethods(c)...)
+	}
+	if c, is := h.(ShopTaxProvider); is {
+		methods = append(methods, ShopTaxMethods(c)...)
+	}
+	if c, is := h.(ChannelShop); is {
+		methods = append(methods, ChannelMethods(c)...)
 	}
 	if methods == nil {
 		return nil

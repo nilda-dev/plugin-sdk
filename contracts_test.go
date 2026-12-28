@@ -235,7 +235,8 @@ const deliverablesAgentReason = "what was delivered is shown to its buyer; the o
 // contractDefs is every contract this module defines.
 var contractDefs = []contractDef{paymentsV1, shippingCarrierV1, shopCatalogV1, shopOrdersV1,
 	shopDeliverablesV1, siteReaderV1, shopAttributesV1, shopAttributeValuesV1, shopEventsV1, shopRewardsV1, shopSubscriptionsV1,
-	shopAccountSectionsV1, shopImportV1, shopOptionsV1, shopMarketingV1, shopFulfilmentV1, shopInvoicesV1, shopLedgerV1, shopGroupsV1, paymentsAccountV1}
+	shopAccountSectionsV1, shopImportV1, shopOptionsV1, shopMarketingV1, shopFulfilmentV1, shopInvoicesV1, shopLedgerV1, shopGroupsV1, paymentsAccountV1,
+	taxProviderV1, shopTaxV1, shopChannelsV1}
 
 // paymentsAccountV1 is the merchant's own money at the gateway (PAYMENTS_ACCOUNT.md): read only, every gateway asked at
 // once, a failed one skipped and nothing kept. Experimental until its first gateway ships.

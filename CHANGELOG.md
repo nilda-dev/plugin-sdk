@@ -7,27 +7,42 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice; all the ids of a term in one call; a wait that does not fit is not waited; HMRC's exchange rates, `Reference().HMRCRates`)
-
-### Changed
-
-- **`MaxManifestAdminPages` is 60; it was 40** (Core D-107, amended 2026-12-27). A Core released before that refuses a
-  plugin with more than forty pages whole, at install and at update, and keeps the installed version running. So a plugin
-  that goes past forty names the first Core release that takes sixty: in `nilda_compat`, and as the version's required Core
-  on the marketplace (docs/PLUGIN_SDK.md, the admin_page section).
-- **A plugin may declare 152 tables (was 128) and 32 uses of personal data (was 16)**, as Core: `MaxManifestTables`,
-  `MaxManifestProcessing`. A Core older than this release refuses a manifest past the old numbers.
-- **A `Retry-After` longer than a call can wait is no longer waited.** Past ten seconds, or past the context's deadline,
-  `core.API()` returns the `*APIError` at once, where it slept up to ten seconds three times (thirty inside a hook Core
-  stops after five). A wait that fits is waited as before. **A bulk job must now pause for `RetryAfter` and go on**
-  where it relied on the client to sit out a refusal of 11 to 30 seconds.
-- `APIError.RetryAfter` is the server's figure (at most 24 hours); it was cut to ten seconds.
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`; a checkout field a plugin remembered in the buyer's browser; three refusals that hold a subscription's renewal, `shop.subscriptions/v1`; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice; HMRC's exchange rates, `Reference().HMRCRates`)
 
 ### Added
 
 - **`API.TermContentIDs`** (`GET /terms/{id}/content-ids`, `taxonomy.read`): the ids of every published item under a term,
   at most `MaxTermContentIDs` (20,000), and the total. A Core without the route answers 404: page with `TermContent` there.
   `nildatest.Site` serves it.
+- **`tax.provider/v1`** (EXPERIMENTAL; `taxprovider.go`; docs/TAX_PROVIDER.md; the shop's door D4): a plugin that connects a tax
+  service on the merchant's own account works out an order's US sales tax (`quote`), records the sale once it stands (`commit`)
+  and takes a refund off the record (`reverse`). `TaxProvider` and `TaxProviderMethods` for the plugin; `Services.TaxProviders`,
+  `.QuoteTax`, `.CommitTax` and `.ReverseTax` for the shop; `nildatest.StubTax` to test against. Places in the United States only
+  (`TaxProviderCountries`). No answer is never a zero, and the request has no field for a person.
+- **`shop.tax/v1`** (EXPERIMENTAL; `shoptax.go`; docs/TAX_PROVIDER.md §6): `sales.by_region`, the shop's sales by region and month as
+  sums, for a plugin that watches where a seller must register. `ShopTaxProvider` and `ShopTaxMethods` for the shop,
+  `Services.SalesByRegion` for the plugin, `nildatest.ShopTax` to test against.
+
+  Nothing uses either until the shop's release that does. Core must be built with this version before it installs a plugin whose
+  manifest names one of them.
+- **`shop.channels/v1`** (EXPERIMENTAL; `shopchannels.go`; docs/SHOP_CHANNELS.md; the shop's door D7): a plugin that sells the
+  shop's goods on a marketplace asks how many of each item can be sold (`stock.get`), sets units aside for a pending order
+  (`stock.hold`), records each paid marketplace order as an order to ship (`order.record`, once per marketplace order, with
+  no buyer's email), reads its parcels (`order.get`), and records the parcels, cancellations and refunds the marketplace made; `buyers.forget` removes a disconnected channel's buyers, or those of the orders it names.
+  `ChannelShop` and `ChannelMethods` for the shop; `Services.RecordChannelOrder` and its siblings for the plugin;
+  `nildatest.ChannelShop` to test against. Nothing provides it until the shop's release that does.
+- **`AttributeField.Remembered`** (EXPERIMENTAL; `shopattributecookie.go`; docs/ATTRIBUTES.md §3a): the shop fills a plugin's text field at
+  checkout from a cookie that plugin set with the visitor's consent, so an affiliate's link opened today still names them in next
+  week's order. The buyer sees the value and can clear it. `RememberAttribute`, `ForgetAttribute`, `RememberedAttribute`,
+  `AttributeCookieName`, `MaxAttributeRemembered`. A shop that does not know the property draws the field empty, as before.
+- **`tax_unavailable`, `sales_closed`, `age_restricted`** (`SubscriptionTaxUnavailable`, `SubscriptionSalesClosed`,
+  `SubscriptionAgeRestricted`; docs/SHOP_SUBSCRIPTIONS.md): why a shop places no renewal when nothing is wrong with the
+  agreement. Each holds the cycle: no charge, no dunning attempt, no failed-payment mail, asked again later, shown to
+  the merchant. A shop answers them only from the release built on this one. A plugin built before it rejects the
+  unknown code (`SubscriptionRenewalAnswer.Validate`), so `renewal.place` reads as an error: it too charges nothing and
+  asks again. But on a retry of a declined charge such a plugin asks only until the date its failed-payment mail named,
+  and then gives the subscription up: it can pause or end one that is only held. A site needs the subscriptions plugin
+  that knows the codes before the shop that answers them.
 - **`payments.account/v1`** (experimental; docs/PAYMENTS_ACCOUNT.md): a payment plugin says what the merchant's account at
   the gateway holds, what it paid out and, when the gateway says, how often it pays out (`PaymentsPayoutSchedule`); the site's shop asks. Read only. `PaymentsAccountProvider`,
   `Services.PaymentsAccounts`. **A Core must have core#1457 (only the shop may call it, only a payment gateway may
@@ -35,7 +50,6 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 - **`CommerceEndpoints.Challenge`** (EXPERIMENTAL; `challenge.go`; docs/COMMERCE.md): a shop may name the bot check its
   storefront shows — `ChallengeTurnstile`, `ChallengeHCaptcha` or `ChallengeFriendlyCaptcha`, never an address. A shop that
   names none is as before.
-
 - `EventCommerceEndpointsChanged` (`commerce.endpoints.changed`, experimental): a shop emits it when a saved setting
   changes what `CommerceEndpoints` answers, such as the bot check; Core asks again only on this.
 - **A parcel sent with its import charges paid, and the number its tax was charged under** (`shipping.carrier/v1`, EXPERIMENTAL;
@@ -50,6 +64,21 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 - **`Reference().HMRCRates(ctx, at)`** and `HMRCRateSet`: HMRC's exchange rates for the month an instant falls in, in the UK, for UK VAT on
   a price in another currency. A month that is not held is `ErrHMRCRatesNotHeld`, never another month's rates; an older Core answers the
   same. `nildatest.Reference` has `SetHMRCRates`. Needs the Core release built on it.
+
+
+### Changed
+
+- **`MaxManifestAdminPages` is 60; it was 40** (Core D-107, amended 2026-12-27). A Core released before that refuses a
+  plugin with more than forty pages whole, at install and at update, and keeps the installed version running. So a plugin
+  that goes past forty names the first Core release that takes sixty: in `nilda_compat`, and as the version's required Core
+  on the marketplace (docs/PLUGIN_SDK.md, the admin_page section).
+- **A plugin may declare 152 tables (was 128) and 32 uses of personal data (was 16)**, as Core: `MaxManifestTables`,
+  `MaxManifestProcessing`. A Core older than this release refuses a manifest past the old numbers.
+- **A `Retry-After` longer than a call can wait is no longer waited.** Past ten seconds, or past the context's deadline,
+  `core.API()` returns the `*APIError` at once, where it slept up to ten seconds three times (thirty inside a hook Core
+  stops after five). A wait that fits is waited as before. **A bulk job must now pause for `RetryAfter` and go on**
+  where it relied on the client to sit out a refusal of 11 to 30 seconds.
+- `APIError.RetryAfter` is the server's figure (at most 24 hours); it was cut to ten seconds.
 
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
