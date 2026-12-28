@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`)
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice)
 
 ### Changed
 
@@ -30,6 +30,15 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 
 - `EventCommerceEndpointsChanged` (`commerce.endpoints.changed`, experimental): a shop emits it when a saved setting
   changes what `CommerceEndpoints` answers, such as the bot check; Core asks again only on this.
+- **A parcel sent with its import charges paid, and the number its tax was charged under** (`shipping.carrier/v1`, EXPERIMENTAL;
+  `shippingcustoms.go`; docs/SHIPPING.md). `Customs.Incoterm` may be `DDP` (`IncotermDAP`, `IncotermDDP`), and `Customs.TaxNumber`
+  (`CustomsTaxNumber`: ioss, voec, vat or gst, its country, the number) goes with the declaration. A carrier says which service files
+  them: `CarrierService.FilesDDP`, `FilesTaxNumber`. **No carrier drops either in silence**: `CarrierMethods` refuses the label of a
+  service that does not say so (`rejected`, `unsupported`) and leaves out its rates, and `Services.CreateShippingLabel` asks `describe`
+  first, so a plugin built before this is refused too (`ErrCarrierCustomsUnfiled`), with no label bought. `CarrierService.Unfiled` says
+  why. A DAP declaration, or none, is what it was, with no call more. `nildatest.StubCarrier` has `DDP` and `TaxNumbers`.
+- **`ShopInvoiceBuyer.PurchaseOrder`** (`shop.invoices/v1`, EXPERIMENTAL): the buyer's own number for the order (EN 16931's BT-13),
+  beside `BuyerReference` (BT-10), which repeats it when the buyer has no reference of their own.
 
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 

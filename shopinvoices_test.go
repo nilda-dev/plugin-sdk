@@ -129,7 +129,7 @@ func TestAStatusSaysWhyAndNeverWho(t *testing.T) {
 func TestADocumentEventNamesNobody(t *testing.T) {
 	d := issuedInvoice()
 	d.Buyer = ShopInvoiceBuyer{Name: "SECRET-NAME", Company: "SECRET-COMPANY", VATID: "SECRET-VAT", VATIDUnconfirmed: "SECRET-UNC",
-		PeppolID: "SECRET-PEPPOL", BuyerReference: "SECRET-REF", CustomerUserID: "SECRET-USER", Email: "SECRET-MAIL",
+		PeppolID: "SECRET-PEPPOL", BuyerReference: "SECRET-REF", PurchaseOrder: "SECRET-PO", CustomerUserID: "SECRET-USER", Email: "SECRET-MAIL",
 		TaxExemptReason: "SECRET-WHY", Address: ShopInvoiceAddress{Line1: "SECRET-STREET", City: "SECRET-CITY", Country: "DE"}, Business: true}
 	e := ShopInvoiceEventFor(d, "evt")
 	raw, err := json.Marshal(e)

@@ -4197,7 +4197,10 @@ shop. `docs/SHIPPING.md` is the whole of it; `_examples/carrier` is a working on
   `ServicePointsResult` of `ServicePoint`s with `ServicePointHours`, at most `MaxServicePoints`, `DefaultServicePoints`
   when no limit is asked). The shop sets `RatesRequest.ServicePoints` to be offered rates with `NeedsServicePoint`, asks
   `Services.ShippingServicePoints` of that rate's carrier, and sends the choice as `LabelRequest.ServicePoint` (a
-  `ChosenServicePoint`); a label that does not fit its service is `rejected`, `CarrierInvalidServicePoint`.
+  `ChosenServicePoint`); a label that does not fit its service is `rejected`, `CarrierInvalidServicePoint`. Since v0.98.0
+  (EXPERIMENTAL) `Customs` may say `IncotermDDP` and carry a `CustomsTaxNumber`; a service files them only when its
+  `CarrierService.FilesDDP` and `FilesTaxNumber` say so, and a label on terms it does not file is never bought
+  (`docs/SHIPPING.md`, Customs).
 
 ### Reading another platform's site (`site.reader/v1`, experimental)
 
