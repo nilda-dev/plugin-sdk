@@ -4233,6 +4233,10 @@ door D0. Both experimental, every method agent class `none`.
   is per language, picked by `LabelIn`; `AttributeField.CheckValue` is the one rule for a value (an `AttributeValueError`
   with a code the shop words); `AttributeField.FormField` is it in the `PageForm` vocabulary; `AttributeInputName` names
   its input on the shop's pages.
+- **A field filled in from the buyer's browser** (`AttributeField.Remembered`, v0.98.0; ATTRIBUTES.md §3a): once the visitor
+  agreed on your page, `RememberAttribute` keeps the value in a first-party cookie named by `AttributeCookieName`, for at most
+  `MaxAttributeRemembered`; the shop draws the checkout with what `RememberedAttribute` answers, where the buyer sees it and can
+  clear it; `ForgetAttribute` takes it back.
 - The shop implements `AttributeValuesProvider` (`AttributeValuesMethods`): `values.get` (`AttributeValuesRequest` of an
   `AttributeTarget` → `AttributeValuesAnswer`), `value.set` (`AttributeSetRequest`) and `value.undo` (`UndoInput`), each
   answering an `AttributeWriteAnswer` — the record, or `refused` with a code: a refusal is a result, never an error.

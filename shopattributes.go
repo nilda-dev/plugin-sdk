@@ -208,6 +208,10 @@ type AttributeField struct {
 	MaxDate   string   `json:"max_date,omitempty"`
 	// SKUs limits a line field to the lines of these SKUs (a product's or a variant's); empty is every line.
 	SKUs []string `json:"skus,omitempty"`
+	// Remembered lets the shop fill the field, at checkout, from what this plugin kept in the buyer's browser with their consent
+	// (RememberAttribute, RememberedAttribute; ATTRIBUTES.md §3a). Only a text on the order that is shown at checkout, where the
+	// buyer sees it and can change or clear it before they order (v0.98.0, EXPERIMENTAL).
+	Remembered bool `json:"remembered,omitempty"`
 }
 
 // AttributeDescription is a plugin's answer to describe: its fields, whether it validates them when an order is placed
@@ -583,6 +587,9 @@ func (f AttributeField) Validate() error {
 	}
 	if err := f.validBounds(); err != nil {
 		return wrap(err)
+	}
+	if f.Remembered && (f.Target != AttributeOrder || f.Type != AttributeText || !slices.Contains(f.Shown, AttributeShownCheckout)) {
+		return wrap(errors.New("only a text on the order that is shown at checkout is remembered: there the buyer sees it before they order"))
 	}
 	if len(f.SKUs) > 0 && f.Target != AttributeLine {
 		return wrap(errors.New("skus limit a line field to some products; this field is not on a line"))

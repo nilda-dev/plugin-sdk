@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`)
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`; a checkout field a plugin remembered in the buyer's browser)
 
 ### Added
 
@@ -31,6 +31,10 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   no buyer's email), reads its parcels (`order.get`), and records the parcels, cancellations and refunds the marketplace made; `buyers.forget` removes a disconnected channel's buyers, or those of the orders it names.
   `ChannelShop` and `ChannelMethods` for the shop; `Services.RecordChannelOrder` and its siblings for the plugin;
   `nildatest.ChannelShop` to test against. Nothing provides it until the shop's release that does.
+- **`AttributeField.Remembered`** (EXPERIMENTAL; `shopattributecookie.go`; docs/ATTRIBUTES.md §3a): the shop fills a plugin's text field at
+  checkout from a cookie that plugin set with the visitor's consent, so an affiliate's link opened today still names them in next
+  week's order. The buyer sees the value and can clear it. `RememberAttribute`, `ForgetAttribute`, `RememberedAttribute`,
+  `AttributeCookieName`, `MaxAttributeRemembered`. A shop that does not know the property draws the field empty, as before.
 
 ### Changed
 

@@ -638,6 +638,7 @@ const MaxAttributeLanguages
 const MaxAttributeLinePresets
 const MaxAttributeLines
 const MaxAttributeMessage
+const MaxAttributeRemembered
 const MaxAttributeSKUs
 const MaxAttributeText
 const MaxAttributeTextarea
@@ -1502,6 +1503,7 @@ field AttributeField.MaxLength int json:max_length
 field AttributeField.Min *float64 json:min
 field AttributeField.MinDate string json:min_date
 field AttributeField.MinLength int json:min_length
+field AttributeField.Remembered bool json:remembered
 field AttributeField.Required bool json:required
 field AttributeField.SKUs []string json:skus
 field AttributeField.Shown []string json:shown
@@ -4251,6 +4253,7 @@ func AdIdentifiersMethods(AdIdentifiersProvider) ([]ServiceMethod)
 func AdminFormURL(string, string, string, string) (string)
 func AdminPageURL(string, string, string) (string)
 func AgentOf(*http.Request) (Agent, bool)
+func AttributeCookieName(string, string) (string)
 func AttributeFieldTypes() ([]string)
 func AttributeInputName(string, string, string) (string)
 func AttributeMethods(AttributeProvider) ([]ServiceMethod)
@@ -4319,6 +4322,7 @@ func EmptyFormValue(any) (bool)
 func EventOf(context.Context) (EventInfo)
 func FieldTypes() ([]string)
 func FilterPeriods() ([]string)
+func ForgetAttribute(http.ResponseWriter, string, string)
 func FormFieldTypes() ([]string)
 func FormatMinor(int64, string) (string, bool)
 func FulfilmentCodes() ([]string)
@@ -4374,6 +4378,8 @@ func RefundCanMove(string, string) (bool)
 func RefundRefusalOf(error) (RefundRefusal, bool)
 func RefuseVisitor(string, string) (error)
 func RegisterContractForTest(ServiceContract) (func())
+func RememberAttribute(http.ResponseWriter, string, AttributeField, string, time.Duration) (error)
+func RememberedAttribute(*http.Request, string, AttributeField) (string, bool)
 func ReportScreens() ([]string)
 func RewardRefusals() ([]string)
 func RewardsMethods(RewardsProvider) ([]ServiceMethod)
