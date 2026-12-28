@@ -331,6 +331,43 @@ keeps the old answer until your plugin starts again. Core asks you in the backgr
 few seconds. A place whose script did not arrive is marked `data-pb-challenge-failed`, so your fragment can offer its other
 way on.
 
+### Markets: `Markets`, `MainCurrency`, `Market` (v0.99.0, experimental)
+
+A market is a group of countries with prices, a currency and an assortment of its own. Name the ones a visitor may choose on
+`CommerceEndpoints.Markets` (`CommerceMarket`: a key, a name, a currency), the currency of your main prices on
+`MainCurrency`, and where a visitor chooses on `Market`. A shop that names none is as before, to the byte.
+
+- **The visitor chooses, nobody is sent.** Core's market widget posts `market=<key>` to `Market`, or an empty `market` for
+  the main prices. Answer 204, set the cookie `nilda_market` (`CommerceMarketCookie`: the key, or `main`,
+  `CommerceMarketMain`, for the main prices, and nothing else; `Path=/`, `SameSite=Lax`, `HttpOnly`), and move the visitor's basket to that market in the same request. Answer 404 for a
+  market you no longer have. A GET answers `CommerceMarketAnswer`: the market chosen and, for a visitor who chose none, the
+  one of the country they seem to be in (`VisitorCountry`), which the widget offers and never chooses. Both with
+  `Cache-Control: no-store`. Regulation (EU) 2018/302 Art. 3 asks for the visitor's consent before another version is shown.
+- **Core draws for the market chosen.** Every commerce hook then carries its key: `CommerceQuery.Market`, or
+  `CommerceMarketOf(ctx)` inside `Product` and `ProductForContent`. Price, sort, filter and count in that market, and leave
+  out of `Products` what is not sold there. Core reads the cookie, takes a key you do not name for no choice, and keeps
+  what it draws for a market apart from everybody else's.
+- **A CDN keeps no page while there is a market.** One address then has several prices, and a shared cache that knows
+  nothing of the cookie would hand one visitor's to the next. So Core sends every page of the site with
+  `Cache-Control: private` for as long as you name a market, and empties the CDN when the first one appears. Core's own page
+  cache goes on serving everybody who chose none. Say this cost where the owner switches a market on.
+- **Emit `commerce.endpoints.changed`** when a market is switched on or off, or its name or currency changes, and
+  `commerce.catalog.changed` when its prices or its assortment do.
+
+`CommerceEndpoints.ValidateMarkets` is the rule, and Serve holds you to it: at most `MaxCommerceMarkets` (250), each key once
+and `ValidCommerceMarketKey`, a name of at most `MaxCommerceMarketName` characters on one line, a currency code there is, and
+never `Markets` without `Market` and `MainCurrency`.
+
+### Some buyers have their own prices: `MemberPrices` (v0.99.0, experimental)
+
+Core draws a page for the price group your `PriceGroup` names and keeps that page to itself. A CDN in front of the site knows
+no groups: it may hand a signed-in member the public page it kept, with the public price on it. Answer `MemberPrices: true`
+while somebody has a price of their own, a wholesale or a members' group with a buyer in it, and Core sends every page of the
+site with `Cache-Control: private` and empties the CDN when it turns true. It is the same rule as for `Markets`, for the other
+reason one address has several prices, and either is enough. Say the cost where the owner switches such prices on, and emit
+`commerce.endpoints.changed` when the answer changes. Left out it is `false`, as before, and a Core from before this version
+ignores it.
+
 ### The mini-cart drawer: `Cart` with `view=mini`
 
 Core's cart badge may open a drawer — a native `<dialog>` from the page's end side — whose body is your `Cart` endpoint

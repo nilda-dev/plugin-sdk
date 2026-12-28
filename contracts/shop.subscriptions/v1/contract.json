@@ -341,6 +341,32 @@
                     },
                     "placed_at": {
                       "type": "string"
+                    },
+                    "late_money": {
+                      "type": [
+                        "null",
+                        "object"
+                      ],
+                      "properties": {
+                        "currency": {
+                          "type": "string"
+                        },
+                        "paid_minor": {
+                          "type": "integer"
+                        },
+                        "paid_at": {
+                          "type": "string"
+                        },
+                        "returned_minor": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "currency",
+                        "paid_minor",
+                        "paid_at",
+                        "returned_minor"
+                      ]
                     }
                   },
                   "required": [
@@ -605,6 +631,32 @@
                       },
                       "placed_at": {
                         "type": "string"
+                      },
+                      "late_money": {
+                        "type": [
+                          "null",
+                          "object"
+                        ],
+                        "properties": {
+                          "currency": {
+                            "type": "string"
+                          },
+                          "paid_minor": {
+                            "type": "integer"
+                          },
+                          "paid_at": {
+                            "type": "string"
+                          },
+                          "returned_minor": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "currency",
+                          "paid_minor",
+                          "paid_at",
+                          "returned_minor"
+                        ]
                       }
                     },
                     "required": [

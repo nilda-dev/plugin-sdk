@@ -3,7 +3,8 @@
 The shop's door D4. In the United States the tax depends on the street, the product and the day, so no table of rates holds
 it. The plugin that connects a tax service on the merchant's own account `provides` this contract; the shop `uses` it. Go:
 `taxprovider.go`; test kit: `nildatest.StubTax`. §6 is `shop.tax/v1`, what the shop sold where (`shoptax.go`,
-`nildatest.ShopTax`).
+`nildatest.ShopTax`). Any plugin may provide `tax.provider/v1`, and the owner chooses which one works; only the site's shop, the
+plugin holding `commerce`, may call it. Core refuses any other caller at install.
 
 ## 1. The methods
 
@@ -94,7 +95,7 @@ that carried tax or was sold through a marketplace (`marketplace_orders`, `marke
 those count, so a report shows them apart). Sums only; at most 36 months at once; a sale whose address names no region is listed under `""`, never
 left out. `sales_minor` and `tax_minor` are less what went back, and `refunded_minor` is what did, so a report can count gross sales where a
 state's rule does. The shop does not know of sales made elsewhere, of a warehouse or an office, nor what a state counts as a sale: the
-report that uses these sums says so.
+report that uses these sums says so. Only the site's shop may provide it; Core refuses any other at install.
 
 A plugin that `uses` it is also one the shop is asked about when it leaves (PLUGIN_SDK.md, obligations): that is how the
 shop learns of an uninstall, as opposed to a crash.

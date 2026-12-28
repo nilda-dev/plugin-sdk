@@ -908,7 +908,7 @@ locale code) is not here — the pattern is the rule, and `nilda plugin check` s
 | `MaxManifestProcessingTextLen` | 400 characters | a processing entry's what, recipient and retention, each |
 | `MaxManifestNetworkHosts` | 32 | network |
 | `MaxManifestFormActionOrigins` | 8 | form_action |
-| `MaxManifestContracts` | 16 | provides, requires and uses, each |
+| `MaxManifestContracts` | 32 | provides, requires and uses, each |
 | `MaxManifestRecommends` | 8 | recommends |
 | `MaxManifestRecommendationWhyLen` | 200 characters | a recommendation's why |
 | `MaxManifestPlanLimits` | 16 | limits |
@@ -1099,7 +1099,9 @@ assistant presses asks the person first, whatever a connected app was granted, u
 `Effect: EffectNone` (`"effect": "none"` in plugin.json) — a look-up, a resend of the owner's own copy. Core cannot
 tell a Refund from a Resend, so a button that declares nothing asks; so does every other effect, `EffectOutward`,
 `EffectPublish` and `EffectSpend` included, and `EffectDeletePermanent` is a person's own act. Declare `none` only
-where nobody would want to be asked. A button never declares `EffectCredential`, `EffectSignIn` or
+where nobody would want to be asked. The SDK writes `always_ask` beside every effect but `none` when a `RowAction`
+marshals (v0.99.0), as it does for a setting: Core reads a button's effect from 0.9.14 on and `always_ask` since
+before that. In a `plugin.json` written by hand, write both. A button never declares `EffectCredential`, `EffectSignIn` or
 `EffectSecretOnCard`: each names a value a person types, and a button carries none, so declare it on the settings or
 form field instead. Nor does it declare `EffectPanelCard` or `EffectPanelSecretCard`, Core's own cards for its admin
 panel (v0.94.0), `none` beside `AlwaysAsk`, or an effect Core does not know. Core refuses these
@@ -2846,6 +2848,13 @@ most `nilda.MaxPriceGroupLength` printable ASCII characters, no space; a name ou
 is the public price, never a guess. `nilda.CommerceViewer` is what arrives: the user id, to look the group's terms up,
 and the group.
 
+**In the market a visitor chose (v0.99.0, EXPERIMENTAL).** A shop that sells at other prices in some countries names those
+markets on `nilda.CommerceEndpoints` (`Markets`, `MainCurrency`, `Market`). Core offers them, and draws every page for the one a
+visitor chose: `q.Market` on a query, `nilda.CommerceMarketOf(ctx)` inside `Product` and `ProductForContent`. Nobody is put in
+one they did not choose. `nilda.CommerceMarket` is one (`nilda.ValidCommerceMarketKey` is its key's rule), and
+`nilda.CommerceMarketAnswer` is what your `Market` endpoint tells a visitor's browser. COMMERCE.md, "Markets", has the whole
+contract.
+
 **In the page's language (v0.69.0, EXPERIMENTAL).** Every commerce hook carries the language the page is drawn in —
 `q.Locale` on a query, `nilda.CommerceLocaleOf(ctx)` inside `Product` and `ProductForContent` — as a lowercase language
 code, one of the site's published languages. Answer titles, descriptions, choice names and category names in it where
@@ -4469,7 +4478,9 @@ from (`OfferedBy`), and the subscription period it pays for (`OrderLineSubscript
 `renewal.place` (`SubscriptionRenewalRequest` with optional `SubscriptionRenewalLine`s → `SubscriptionRenewalAnswer`); and
 `renewal.quote` (`SubscriptionQuoteRequest` → `SubscriptionQuoteAnswer`). An
 agreement is a `SubscriptionAgreement` of `SubscriptionLine`s at the price locked at sign-up, its `SubscriptionMethod`'s
-label (never its id) and its `SubscriptionCycle`s. Refusals are `SubscriptionRefusals()`; events `SubscriptionEvents()`.
+label (never its id) and its `SubscriptionCycle`s. A cycle's `LateMoney` (`SubscriptionLateMoney`, v0.99.0; nil when none) is money that arrived on its order after the order
+was closed, whatever `Status` says: show it, or the buyer who paid an old page is told only "cancelled". `EventRenewalLateMoney`
+says when to read it again. Refusals are `SubscriptionRefusals()`; events `SubscriptionEvents()`.
 A subscriptions plugin places a cycle with `Services.PlaceRenewal`. A shop that also implements `SubscriptionLinksProvider` (v0.69.0)
 answers the buyer's two links — `renewal.pay_link` (`SubscriptionPayLinkRequest`) and `method.update_link`
 (`SubscriptionMethodLinkRequest`), each a `SubscriptionLinkAnswer` — which a subscriptions plugin asks with
