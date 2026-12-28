@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`; a checkout field a plugin remembered in the buyer's browser; three refusals that hold a subscription's renewal, `shop.subscriptions/v1`; deposit invoices in `shop.invoices/v1`; a switch read as text says so)
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`; a checkout field a plugin remembered in the buyer's browser; three refusals that hold a subscription's renewal, `shop.subscriptions/v1`; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice; HMRC's exchange rates, `Reference().HMRCRates`; deposit invoices in `shop.invoices/v1`; a switch read as text says so)
 
 ### Added
 
@@ -43,6 +43,27 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   asks again. But on a retry of a declined charge such a plugin asks only until the date its failed-payment mail named,
   and then gives the subscription up: it can pause or end one that is only held. A site needs the subscriptions plugin
   that knows the codes before the shop that answers them.
+- **`payments.account/v1`** (experimental; docs/PAYMENTS_ACCOUNT.md): a payment plugin says what the merchant's account at
+  the gateway holds, what it paid out and, when the gateway says, how often it pays out (`PaymentsPayoutSchedule`); the site's shop asks. Read only. `PaymentsAccountProvider`,
+  `Services.PaymentsAccounts`. **A Core must have core#1457 (only the shop may call it, only a payment gateway may
+  provide it) before its SDK pin is raised to a tag that carries this contract.**
+- **`CommerceEndpoints.Challenge`** (EXPERIMENTAL; `challenge.go`; docs/COMMERCE.md): a shop may name the bot check its
+  storefront shows — `ChallengeTurnstile`, `ChallengeHCaptcha` or `ChallengeFriendlyCaptcha`, never an address. A shop that
+  names none is as before.
+- `EventCommerceEndpointsChanged` (`commerce.endpoints.changed`, experimental): a shop emits it when a saved setting
+  changes what `CommerceEndpoints` answers, such as the bot check; Core asks again only on this.
+- **A parcel sent with its import charges paid, and the number its tax was charged under** (`shipping.carrier/v1`, EXPERIMENTAL;
+  `shippingcustoms.go`; docs/SHIPPING.md). `Customs.Incoterm` may be `DDP` (`IncotermDAP`, `IncotermDDP`), and `Customs.TaxNumber`
+  (`CustomsTaxNumber`: ioss, voec, vat or gst, its country, the number) goes with the declaration. A carrier says which service files
+  them: `CarrierService.FilesDDP`, `FilesTaxNumber`. **No carrier drops either in silence**: `CarrierMethods` refuses the label of a
+  service that does not say so (`rejected`, `unsupported`) and leaves out its rates, and `Services.CreateShippingLabel` asks `describe`
+  first, so a plugin built before this is refused too (`ErrCarrierCustomsUnfiled`), with no label bought. `CarrierService.Unfiled` says
+  why. A DAP declaration, or none, is what it was, with no call more. `nildatest.StubCarrier` has `DDP` and `TaxNumbers`.
+- **`ShopInvoiceBuyer.PurchaseOrder`** (`shop.invoices/v1`, EXPERIMENTAL): the buyer's own number for the order (EN 16931's BT-13),
+  beside `BuyerReference` (BT-10), which repeats it when the buyer has no reference of their own.
+- **`Reference().HMRCRates(ctx, at)`** and `HMRCRateSet`: HMRC's exchange rates for the month an instant falls in, in the UK, for UK VAT on
+  a price in another currency. A month that is not held is `ErrHMRCRatesNotHeld`, never another month's rates; an older Core answers the
+  same. `nildatest.Reference` has `SetHMRCRates`. Needs the Core release built on it.
 - **`shop.invoices/v1` tells of an invoice for a deposit, to a plugin that asks** (EXPERIMENTAL; docs/SHOP_INVOICES.md, section 2). `WithDeposits` on
   its four reads answers the kinds `InvoiceKindDeposit` and `InvoiceKindDepositCredit` (`ShopDepositKind`) and, on an order's invoice, `Deposits`: the
   deposit invoices it takes off, each a `ShopInvoiceDeposit` with its VAT per rate. `ShopInvoice.PaymentID` is the payment a deposit's invoice is for;

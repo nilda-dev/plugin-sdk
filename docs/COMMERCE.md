@@ -315,6 +315,22 @@ maestro, paypal, klarna, apple-pay, google-pay, sepa, ideal, bancontact, eps, ba
 Yours and not Core's because only you know which methods a buyer can actually choose; Core's strip draws exactly this list
 and nothing else. Empty, no strip.
 
+### A bot check (`Challenge`, v0.98.0, experimental)
+
+`CommerceEndpoints.Challenge` names the bot check the storefront may show for your shop: `turnstile`, `hcaptcha` or
+`friendly_captcha` (`Challenges()`), "" for none. Never an address: Core holds each provider's origins and script. While it
+is named Core opens those origins on public pages only. Show the check only when you need it (after a visitor's failed try,
+say) by putting `<div data-pb-challenge="<the name>" data-sitekey="<the merchant's site key>"></div>` inside the form of a
+fragment; Core's widgets load the provider's script then and draw it there, after every redraw. Verify the token the
+provider puts in the form on your server, with the merchant's secret, over your own network grant. Keep a way to buy for a
+visitor whose browser shows no check, and never ask it of a door that cannot show it (a wallet's sheet, a JSON call, an
+agent): send that buyer to your checkout page instead.
+
+After the owner switches the check on or off, emit `commerce.endpoints.changed` (`EventCommerceEndpointsChanged`), or Core
+keeps the old answer until your plugin starts again. Core asks you in the background and serves the old answer for those
+few seconds. A place whose script did not arrive is marked `data-pb-challenge-failed`, so your fragment can offer its other
+way on.
+
 ### The mini-cart drawer: `Cart` with `view=mini`
 
 Core's cart badge may open a drawer — a native `<dialog>` from the page's end side — whose body is your `Cart` endpoint

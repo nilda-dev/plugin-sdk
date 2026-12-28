@@ -227,6 +227,9 @@
                   "buyer_reference": {
                     "type": "string"
                   },
+                  "purchase_order": {
+                    "type": "string"
+                  },
                   "tax_exempt_reason": {
                     "type": "string"
                   },
@@ -972,6 +975,9 @@
                       "type": "string"
                     },
                     "buyer_reference": {
+                      "type": "string"
+                    },
+                    "purchase_order": {
                       "type": "string"
                     },
                     "tax_exempt_reason": {
@@ -1780,6 +1786,9 @@
                       "type": "string"
                     },
                     "buyer_reference": {
+                      "type": "string"
+                    },
+                    "purchase_order": {
                       "type": "string"
                     },
                     "tax_exempt_reason": {
