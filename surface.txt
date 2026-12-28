@@ -624,8 +624,10 @@ const LookQuoteError
 const LookQuoteMixedCurrency
 const LookQuoteTooManyRequests
 const LookQuoteUnavailable
+const MandatePostPurchase
 const MandatePreOrder
 const MandateSubscription
+const MandateTrial
 const MandateUpdate
 const MarketingConsentRecord
 const MarketingConsentWithdraw
@@ -719,6 +721,7 @@ const MaxLookQuoteDiscounts
 const MaxLookQuoteLabel
 const MaxLookQuoteLines
 const MaxLookQuoteQty
+const MaxMandateWindow
 const MaxManifestAbilityDefinitionBytes
 const MaxManifestAbilityDescriptionLen
 const MaxManifestAccountHostLen
@@ -1239,6 +1242,7 @@ const SupportDisputes
 const SupportEndSession
 const SupportManualCapture
 const SupportPartialRefund
+const SupportPresentCharge
 const SupportRefund
 const SupportReprice
 const SupportSaveForLater
@@ -2814,6 +2818,7 @@ field PaymentMandate.MaxAmountMinor int64 json:max_amount_minor
 field PaymentMandate.Purpose string json:purpose
 field PaymentMandate.Replaces string json:replaces
 field PaymentMandate.Text string json:text
+field PaymentMandate.WindowMinutes int json:window_minutes
 field PaymentMethod.CredentialTypes []string json:credential_types
 field PaymentMethod.Currencies []string json:currencies
 field PaymentMethod.CurrencyDigits map[string]int json:currency_digits
@@ -2930,6 +2935,7 @@ field PaymentSession.Lines []PaymentLine json:lines
 field PaymentSession.Locale string json:locale
 field PaymentSession.Method string json:method
 field PaymentSession.OffSession string json:off_session
+field PaymentSession.PayerPresent bool json:payer_present
 field PaymentSession.ProviderRef string json:provider_ref
 field PaymentSession.Reader string json:reader
 field PaymentSession.RedirectURL string json:redirect_url
@@ -3216,6 +3222,7 @@ field RowAction.Undo AbilityUndo json:undo
 field RowCondition.Column string json:column
 field RowCondition.In []string json:in
 field RowCondition.NotIn []string json:not_in
+field SavedPaymentMethod.ChargeableUntil *time.Time json:chargeable_until
 field SavedPaymentMethod.Consumer string json:consumer
 field SavedPaymentMethod.CreatedAt time.Time json:created_at
 field SavedPaymentMethod.Email string json:email

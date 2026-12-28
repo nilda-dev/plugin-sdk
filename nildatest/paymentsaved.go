@@ -63,8 +63,12 @@ func (p *Payments) keep(s *nilda.PaymentSession, saved *nilda.PaymentSaved) {
 	}
 	m := &savedMethod{token: saved.Token, SavedPaymentMethod: nilda.SavedPaymentMethod{
 		ID: newID(), Consumer: s.Consumer, Gateway: s.Gateway, Method: s.Method, Label: saved.Label, Email: s.Email,
-		Mandate: *s.Save, Session: s.ID, Test: s.Test, ExpiresAt: saved.ExpiresAt, CreatedAt: time.Now().UTC(),
+		Mandate: *s.Save, Session: s.ID, Test: s.Test, ExpiresAt: saved.ExpiresAt, CreatedAt: p.clock().UTC(),
 	}}
+	if s.Save.Purpose == nilda.MandatePostPurchase {
+		until := m.CreatedAt.Add(time.Duration(s.Save.WindowMinutes) * time.Minute)
+		m.ChargeableUntil = &until
+	}
 	p.saved[m.ID] = m
 	s.SavedMethod = m.ID
 }
@@ -108,6 +112,10 @@ func (p *Payments) chargeSaved(ctx context.Context, consumer string, params nild
 		return nilda.PaymentSession{}, invalid("%q of %q now takes cards only at a reader; a kept payment method is not "+
 			"charged through it", kept.Method, kept.Gateway)
 	}
+	present := kept.Mandate.Purpose == nilda.MandatePostPurchase
+	if present && !nilda.Supports(nilda.SupportsOf(offered), nilda.SupportPresentCharge) {
+		return nilda.PaymentSession{}, invalid("%q of %q does not charge a kept payment method the payer started", kept.Method, kept.Gateway)
+	}
 	// Which kind of merchant-initiated charge this is, from what the payer's agreement is for (paymentinperson.go).
 	p.mu.Lock()
 	kind := p.chargeKind(m)
@@ -118,12 +126,22 @@ func (p *Payments) chargeSaved(ctx context.Context, consumer string, params nild
 		ID: newID(), Consumer: consumer, Gateway: kept.Gateway, Method: kept.Method, Reference: params.Reference,
 		AmountMinor: params.AmountMinor, Currency: currency, Status: nilda.PaymentCreated, Test: kept.Test,
 		Description: params.Description, Email: kept.Email, Fulfilment: params.Fulfilment,
-		ShippingAddress: params.ShippingAddress, ChargedSaved: kept.ID, OffSession: kind,
+		ShippingAddress: params.ShippingAddress, ChargedSaved: kept.ID, OffSession: kind, PayerPresent: present,
 		Agreement: params.Agreement, Cycle: params.Cycle,
 		Supports:  nilda.SupportsOf(offered),
 		ExpiresAt: &expires, CreatedAt: now, UpdatedAt: now,
 	}
 	p.mu.Lock()
+	// One trial charge, also for two of its cards at one moment: Core holds the agreement's first method from this check on.
+	if p.trialCharges(kept.SavedPaymentMethod) > 0 {
+		p.mu.Unlock()
+		return nilda.PaymentSession{}, invalid("a trial's agreement is one charge, and it was made")
+	}
+	// One post-purchase charge, also for two presses at one moment: Core holds the kept method's row from this check on.
+	if present && p.chargesLocked(kept.ID) > 0 {
+		p.mu.Unlock()
+		return nilda.PaymentSession{}, errPostPurchaseMade()
+	}
 	// Checked again under the lock, as Core's unique index holds it for two charges racing for one cycle.
 	if err := p.cycleFreeLocked(consumer, params.Agreement, params.Cycle); err != nil {
 		p.mu.Unlock()
@@ -373,6 +391,14 @@ func (p *Payments) forgetSaved(ctx context.Context, caller, id string) (nilda.Sa
 		m.ForgottenAt = &now
 	}
 	token, gateway := m.token, m.Gateway
+	// Another kept method, not forgotten, holds the same token (a processor keeps one PayPal account once): letting go of it
+	// at the processor would end that one too.
+	for _, o := range p.saved {
+		if o != m && o.Gateway == gateway && o.ForgottenAt == nil && o.token == token {
+			token, m.token = "", ""
+			break
+		}
+	}
 	p.mu.Unlock()
 	if token != "" {
 		if g, ok := p.installedGateway(gateway); ok {
@@ -427,6 +453,12 @@ func (p *Payments) savedRoutes(w http.ResponseWriter, r *http.Request, caller st
 
 // mayKeep refuses a Save session on a method that does not keep methods, as Core does.
 func mayKeep(m nilda.PaymentMethod, params nilda.PaymentSessionParams) error {
+	if params.Save != nil && params.Save.Purpose == nilda.MandatePostPurchase {
+		if !slices.Contains(nilda.SupportsOf(m), nilda.SupportPresentCharge) {
+			return invalid("%q of %q does not charge a kept payment method the payer started", params.Method, params.Gateway)
+		}
+		return nil
+	}
 	if params.Save != nil && !slices.Contains(nilda.SupportsOf(m), nilda.SupportSaveForLater) {
 		return invalid("%q of %q does not keep a payment method for later", params.Method, params.Gateway)
 	}
@@ -438,7 +470,7 @@ func mayKeep(m nilda.PaymentMethod, params nilda.PaymentSessionParams) error {
 const mandateGrace = 48 * time.Hour
 
 // insideMandate refuses a charge the payer did not agree to, as Core does: above the mandate's amount (or its most), a
-// pre-order's charge after its one, a subscription's sooner than its interval after the last.
+// pre-order's or a trial's charge after its one, a subscription's sooner than its interval after the last.
 func (p *Payments) insideMandate(kept savedMethod, amount int64) error {
 	m := kept.Mandate
 	limit := m.AmountMinor
@@ -465,12 +497,85 @@ func (p *Payments) insideMandate(kept savedMethod, amount int64) error {
 	if kept.Mandate.Purpose == nilda.MandatePreOrder && charges > 0 {
 		return invalid("a pre-order's agreement is one charge, and it was made")
 	}
+	if p.trialCharges(kept.SavedPaymentMethod) > 0 {
+		return invalid("a trial's agreement is one charge, and it was made")
+	}
+	if m.Purpose == nilda.MandatePostPurchase {
+		if charges > 0 {
+			return errPostPurchaseMade()
+		}
+		if kept.ChargeableUntil != nil && !p.clock().Before(*kept.ChargeableUntil) {
+			return invalid("the payer agreed to one charge within %d minutes, and they have passed", m.WindowMinutes)
+		}
+	}
 	if m.Interval != "" {
 		if first := p.sessions[kept.Session]; last.IsZero() && first != nil && first.AmountMinor > 0 {
 			last = first.CreatedAt // the payment the method was kept at is the first charge
 		}
 		if !last.IsZero() && p.clock().Before(nextCharge(last, m).Add(-mandateGrace)) {
 			return invalid("the payer agreed to a charge every %d %s; the next is not due yet", m.IntervalCount, m.Interval)
+		}
+	}
+	return nil
+}
+
+// trialCharges is how many charges stand under kept's agreement when it is a trial's, whichever of its methods made them: a card
+// the payer replaced (an update) shares the one charge, as Core holds it. 0 for every other agreement. Callers hold p.mu.
+func (p *Payments) trialCharges(kept nilda.SavedPaymentMethod) (n int) {
+	root := p.agreementRoot(kept)
+	if root.Mandate.Purpose != nilda.MandateTrial {
+		return 0
+	}
+	for id, m := range p.saved {
+		if m.Consumer == root.Consumer && p.agreementRoot(m.SavedPaymentMethod).ID == root.ID {
+			n += p.chargesLocked(id)
+		}
+	}
+	return n
+}
+
+// agreementRoot is the method an agreement began with: kept, or what the updates before it replaced.
+func (p *Payments) agreementRoot(kept nilda.SavedPaymentMethod) nilda.SavedPaymentMethod {
+	for kept.Mandate.Purpose == nilda.MandateUpdate { // a method replaces only one kept before it, so this ends
+		prev, ok := p.saved[strings.TrimSpace(kept.Mandate.Replaces)]
+		if !ok || prev.Consumer != kept.Consumer {
+			break
+		}
+		kept = prev.SavedPaymentMethod
+	}
+	return kept
+}
+
+func errPostPurchaseMade() error {
+	return invalid("a post-purchase agreement is one charge, and it was made")
+}
+
+// chargesLocked is how many charges of a kept method are paid or still deciding. Callers hold p.mu.
+func (p *Payments) chargesLocked(id string) (n int) {
+	for _, s := range p.sessions {
+		if s.ChargedSaved == id && s.Status != nilda.PaymentRejected && s.Status != nilda.PaymentExpired {
+			n++
+		}
+	}
+	return n
+}
+
+// EndWindows forgets every post-purchase method whose window has ended by Now, as Core's own job does (a minute after it),
+// also one whose charge is still deciding: Core asks no gateway about it again after the window, and it waits pending for the
+// processor's own report or a person.
+func (p *Payments) EndWindows(ctx context.Context) error {
+	p.mu.Lock()
+	var due []nilda.SavedPaymentMethod
+	for _, m := range p.saved {
+		if m.ForgottenAt != nil || m.ChargeableUntil == nil || p.clock().Before(*m.ChargeableUntil) {
+			continue
+		}
+		due = append(due, m.SavedPaymentMethod)
+	}
+	p.mu.Unlock()
+	for _, m := range due {
+		if _, err := p.forgetSaved(ctx, m.Consumer, m.ID); err != nil {
+			return err
 		}
 	}
 	return nil

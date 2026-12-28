@@ -1029,7 +1029,8 @@ strong customer authentication when the method is kept, later charges out of its
    so the processor answers with the first charge if there was one. Do not charge again while one is pending.
 3. **Forget it.** `Payments.ForgetSavedMethod` — when the last subscription on it ends and the pre-order is paid.
    Core asks the gateway to let go at the processor (`payment.saved.forget`) and drops the token; it charges nothing
-   again. Forgetting twice is no error.
+   again. Forgetting twice is no error. While another kept method, not forgotten, holds the same token (a processor may
+   keep one account once), the processor is not asked: that method goes on working, and the last one forgotten lets go.
 
 4. **Name the renewal (door D5, EXPERIMENTAL).** A charge may carry **`Agreement`** (your id for the subscription) and
    **`Cycle`** (1 for the first charge after sign-up). Core keeps at most ONE charge per consumer, agreement and cycle
@@ -1060,7 +1061,39 @@ strong customer authentication when the method is kept, later charges out of its
    CONFLICT`, naming the session that holds it. Never with `Save`, `Credential` or `Reader`. A payer who leaves the page
    lets the session expire (24 hours), and the cycle is free again for the next attempt. A Core older than this one drops
    the cycle it does not know; `CreateSession` then answers `nilda.ErrCycleNotHeld` — do not send the payer to it.
-6. **The card updater (v0.69.0, EXPERIMENTAL).** A card network replaces a kept card's expiry or number by itself and
+6. **One charge the payer starts (EXPERIMENTAL).** An offer on the page after an order, taken with one press. A
+   session's `Save` may be a mandate of purpose **`post_purchase`** (`nilda.MandatePostPurchase`): ONE charge, at most its
+   amount (or `max_amount_minor`), no interval, within **`window_minutes`** (1 to 60) of the moment the payment brought the
+   method. The method must list **`present_charge`** (`nilda.SupportPresentCharge`) — `save_for_later` alone is not enough,
+   and Core refuses the session where it is missing, so never show the payer the choice there. The consent is the payer's
+   own act before they pay: a box that is not ticked for them, with the mandate's `text` beside it.
+   `SavedPaymentMethod.ChargeableUntil` is when the window ends. The press charges it with `ChargeSaved`, as above, and
+   only a press: never a job, and never your own retry. The session says **`PayerPresent`**, with `OffSession` empty, so the
+   gateway tells its processor the customer started it. Core refuses a second charge while one is paid or still deciding
+   (the same idempotency key answers with the first), and any charge after the window. There is no page: a decline, or a bank that
+   wants the payer (`authentication_required`), ends the charge `rejected`, and you send the payer to your checkout; a
+   charge whose answer was lost is held `pending`, so say "we are checking", never "nothing was charged".
+   **A lost answer is not asked for after the window.** Core asks the gateway again under the same session only until a minute
+   after the window ended: had the first ask never arrived, a later one would be the first real charge, made when the payer's
+   agreement was over. From then the charge stays `pending` until the processor reports it by itself or a person decides it. The
+   buyer sees an order whose payment is still being confirmed, and no second button. The merchant finds the payment under
+   Settings → Payments, counted among those that wait for a person, looks it up at the processor, and records it as paid or refused;
+   your order follows with `PaymentUpdated`.
+   **Core forgets the method itself a minute after the window**, whatever its charge is doing, and you may forget it sooner. No
+   update replaces such a method. A session carries one mandate: a basket that keeps the method for a subscription or a
+   pre-order is not asked for this one.
+   **A Core older than this agreement refuses the whole session** (`VALIDATION`), also where a newer gateway lists
+   `present_charge`. The consent box must never cost the payer their purchase: when a session with this mandate is refused, start
+   the payment again without `Save`, under an idempotency key of its own, and offer the link alone afterwards.
+7. **A trial (EXPERIMENTAL).** Goods sent to the payer to try, paid for once they keep them. Purpose **`trial`**
+   (`nilda.MandateTrial`), on a method that lists `save_for_later`: ONE charge you start with the payer absent, at most its
+   amount, no interval, no window — a pre-order's rules, and its `off_session` (`unscheduled`), for an agreement that is
+   not "when the goods ship". The payment at the checkout (nothing, a deposit, other goods) is not that charge. The
+   `text` says when the trial ends and what is charged then. Core never forgets such a method by itself, however long the
+   trial takes; forget it when the goods came back. A card the payer replaced (an `update`) shares the one charge with the method
+   it replaced, whichever you charge first. A card may expire or be refused meanwhile, so a kept method is no
+   guarantee of the money.
+8. **The card updater (v0.69.0, EXPERIMENTAL).** A card network replaces a kept card's expiry or number by itself and
    tells the processor (Stripe's `payment_method.automatically_updated`); the token stays the same. The GATEWAY reports
    it — `Payments.ReportMethodUpdated(ctx, nilda.PaymentMethodUpdate{Token, Label, ExpiresAt, Source: "network",
    EventID})`, the token exactly as it was kept and the processor's event id. Core changes the label and expiry of
@@ -1102,7 +1135,7 @@ Hooks arrive over the plugin protocol (docs/ANY_LANGUAGE.md) with these JSON pay
 
 A session is `{"id","consumer","gateway","method","reference","amount_minor","currency","status","test",
 "description","return_url","cancel_url","redirect_url","client_action","provider_ref","failure_code","failure_reason","failure_message",
-"email","locale","supports","fulfilment","billing_address","shipping_address","reader","expires_at","save","saved_method","charged_saved","off_session","agreement","cycle","duplicate_of","instrument","resolved_at","risk",
+"email","locale","supports","fulfilment","billing_address","shipping_address","reader","expires_at","save","saved_method","charged_saved","off_session","payer_present","agreement","cycle","duplicate_of","instrument","resolved_at","risk",
 "lines","breakdown",
 "capture","authorized_minor","authorization_expires_at","capture_requested_minor","void_requested","refunded_minor",
 "created_at","updated_at"}`; a refund is `{"id","session","amount_minor","currency","status","reason",

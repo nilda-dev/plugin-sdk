@@ -7,6 +7,28 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
+## v0.99.0 — unreleased (one charge the payer starts after a purchase, and one after goods kept on trial)
+
+### Added
+
+- **`MandatePostPurchase`** (`post_purchase`, EXPERIMENTAL; docs/PAYMENTS.md, "A method kept for later", 6): the payer agrees at
+  the checkout that their method is kept for one offer, and one press on the page after the order charges it. The mandate says how
+  long it stands (`PaymentMandate.WindowMinutes`, 1 to `MaxMandateWindow`); Core takes one charge, inside the window and the amount,
+  asks no gateway again about a lost answer once the window ended, and forgets the method then. The charge says `PaymentSession.PayerPresent`: it is customer-initiated, never
+  `OffSession`. A decline or a bank that wants the payer ends it `rejected`; there is no page.
+- **`SupportPresentCharge`** (`present_charge`): a method that can make that charge. Core refuses such a mandate anywhere else, so a
+  gateway written before this one is never asked. A gateway that lists it implements `SavedMethodPayer`.
+- **`MandateTrial`** (`trial`, EXPERIMENTAL; the same chapter, 7): one charge the consumer starts, after the payer kept goods sent to
+  them on trial. A pre-order's rules (one charge, at most its amount, no interval, `unscheduled`, `save_for_later`), kept apart
+  from it because the payer agreed to something else. `pre_order` is unchanged, and a gateway needs no change for it.
+  **A Core must hold both agreements to their one charge (core#1456) before its SDK pin is raised to a tag that carries them.**
+- **`SavedPaymentMethod.ChargeableUntil`**, and `nildatest.Payments.EndWindows`: Core's job that forgets a method past its window.
+
+### Changed
+
+- Forgetting a kept method no longer lets go of it at the processor while another one, not forgotten, holds the same token.
+  Every gateway and consumer keeps working as written.
+
 ## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`; a checkout field a plugin remembered in the buyer's browser; three refusals that hold a subscription's renewal, `shop.subscriptions/v1`; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice; HMRC's exchange rates, `Reference().HMRCRates`; deposit invoices in `shop.invoices/v1`; a switch read as text says so)
 
 ### Added
