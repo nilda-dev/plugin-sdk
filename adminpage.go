@@ -527,7 +527,8 @@ type RowAction struct {
 	// own copy — and the assistant may press it on a connected app's grant. Every other button, and one that declares
 	// nothing, is asked of the person before EVERY press the assistant makes, whatever the app was granted: Core cannot
 	// tell a Refund from a Resend. EffectDeletePermanent is a person's own act, never the assistant's. A person's own
-	// press in the panel is not asked twice: Confirm already asks them.
+	// press in the panel is not asked twice: Confirm already asks them. Its JSON carries always_ask beside every effect
+	// but EffectNone (v0.99.0), so every Core that reads always_ask knows it; you need not set AlwaysAsk too.
 	Effect Effect `json:"effect,omitempty"`
 	// Permission is the key of one of your manifest's `permissions` a person needs to press this button (v0.70.0).
 	// Empty: only those who may configure the whole plugin — the page's own permission does not open its buttons.
@@ -583,13 +584,17 @@ func checkRowActions(pages []AdminPage) error {
 	return nil
 }
 
-// MarshalJSON writes the button as plugin.json declares it, refusing what Validate refuses.
+// MarshalJSON writes the button as plugin.json declares it, refusing what Validate refuses, with always_ask set beside
+// every effect but EffectNone — when Core asks the person before a press (v0.99.0). A button that declares no effect is
+// written as it is.
 func (a RowAction) MarshalJSON() ([]byte, error) {
 	if err := a.Validate(); err != nil {
 		return nil, err
 	}
 	type plain RowAction // without this method
-	return encodeWire(plain(a))
+	p := plain(a)
+	p.AlwaysAsk = a.AlwaysAsk || (a.Effect != "" && a.Effect != EffectNone)
+	return encodeWire(p)
 }
 
 // RowCondition is a test on one cell of a row. Column is a column of the page's table; a null cell reads as the
