@@ -80,7 +80,7 @@ a plugin cannot bring the link's code there by itself. A field with `remembered:
 1. The plugin's own page asks the visitor. After their yes it calls `nilda.RememberAttribute(w, plugin, field, value, keep)`:
    a first-party cookie for at most `MaxAttributeRemembered` (90 days) that no script reads. `ForgetAttribute` takes it back.
 2. Drawing the checkout, the shop asks `nilda.RememberedAttribute(r, plugin, field)` and draws the field with the value,
-   unless something was typed or posted already — an emptied field stays empty.
+   unless something was typed or posted already — an emptied field stays empty until the checkout is opened again.
 3. The buyer sees the value, and may change or clear it. What the form posts is the value, checked as every other (§4).
 4. The shop never takes the cookie away: a buyer whose payment failed orders again, and the value is still theirs. It ends on
    its own day, or when the plugin takes it back.
