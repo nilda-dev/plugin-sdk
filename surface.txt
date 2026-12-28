@@ -246,6 +246,8 @@ const CommerceFacetOption
 const CommerceFacetPrice
 const CommerceFacetRating
 const CommerceFacetStock
+const CommerceMarketCookie
+const CommerceMarketMain
 const CommerceOutOfStockCode
 const CommerceRedirectHeader
 const CommerceSignInHeader
@@ -402,6 +404,7 @@ const EventProductAccessSet
 const EventProductOptionsSet
 const EventProductOptionsUndone
 const EventRenewalFailed
+const EventRenewalLateMoney
 const EventRenewalPaid
 const EventRenewalPlaced
 const EventRenewalUndone
@@ -624,8 +627,10 @@ const LookQuoteError
 const LookQuoteMixedCurrency
 const LookQuoteTooManyRequests
 const LookQuoteUnavailable
+const MandatePostPurchase
 const MandatePreOrder
 const MandateSubscription
+const MandateTrial
 const MandateUpdate
 const MarketingConsentRecord
 const MarketingConsentWithdraw
@@ -687,6 +692,9 @@ const MaxCommerceFactText
 const MaxCommerceFilterAxes
 const MaxCommerceFilterValueBytes
 const MaxCommerceFilterValues
+const MaxCommerceMarketKey
+const MaxCommerceMarketName
+const MaxCommerceMarkets
 const MaxCommerceNote
 const MaxCommercePlanID
 const MaxCommercePlans
@@ -719,6 +727,7 @@ const MaxLookQuoteDiscounts
 const MaxLookQuoteLabel
 const MaxLookQuoteLines
 const MaxLookQuoteQty
+const MaxMandateWindow
 const MaxManifestAbilityDefinitionBytes
 const MaxManifestAbilityDescriptionLen
 const MaxManifestAccountHostLen
@@ -1239,6 +1248,7 @@ const SupportDisputes
 const SupportEndSession
 const SupportManualCapture
 const SupportPartialRefund
+const SupportPresentCharge
 const SupportRefund
 const SupportReprice
 const SupportSaveForLater
@@ -1867,6 +1877,10 @@ field CommerceEndpoints.Checkout string json:checkout
 field CommerceEndpoints.Express string json:express
 field CommerceEndpoints.ItemOptions string json:item_options
 field CommerceEndpoints.LookQuote string json:look_quote
+field CommerceEndpoints.MainCurrency string json:main_currency
+field CommerceEndpoints.Market string json:market
+field CommerceEndpoints.Markets []CommerceMarket json:markets
+field CommerceEndpoints.MemberPrices bool json:member_prices
 field CommerceEndpoints.PaymentMarks []string json:payment_marks
 field CommerceEndpoints.Reviews string json:reviews
 field CommerceEndpoints.SearchSuggest string json:search_suggest
@@ -1899,6 +1913,11 @@ field CommerceImage.Alt string json:alt
 field CommerceImage.MediaID string json:media_id
 field CommerceImage.Selection map[string]string json:selection
 field CommerceImage.URL string json:url
+field CommerceMarket.Currency string json:currency
+field CommerceMarket.Key string json:key
+field CommerceMarket.Name string json:name
+field CommerceMarketAnswer.Current string json:current
+field CommerceMarketAnswer.Suggested string json:suggested
 field CommerceMembersOnly.JoinLabel string json:join_label
 field CommerceMembersOnly.JoinPath string json:join_path
 field CommerceMembersOnly.Text string json:text
@@ -1946,6 +1965,7 @@ field CommerceQuery.Featured bool json:featured
 field CommerceQuery.Filters *CommerceFilters json:filters
 field CommerceQuery.Limit int json:limit
 field CommerceQuery.Locale string json:locale
+field CommerceQuery.Market string json:market
 field CommerceQuery.Offset int json:offset
 field CommerceQuery.Search string json:search
 field CommerceQuery.ShowPricesIncludingTax bool json:show_prices_including_tax
@@ -2814,6 +2834,7 @@ field PaymentMandate.MaxAmountMinor int64 json:max_amount_minor
 field PaymentMandate.Purpose string json:purpose
 field PaymentMandate.Replaces string json:replaces
 field PaymentMandate.Text string json:text
+field PaymentMandate.WindowMinutes int json:window_minutes
 field PaymentMethod.CredentialTypes []string json:credential_types
 field PaymentMethod.Currencies []string json:currencies
 field PaymentMethod.CurrencyDigits map[string]int json:currency_digits
@@ -2930,6 +2951,7 @@ field PaymentSession.Lines []PaymentLine json:lines
 field PaymentSession.Locale string json:locale
 field PaymentSession.Method string json:method
 field PaymentSession.OffSession string json:off_session
+field PaymentSession.PayerPresent bool json:payer_present
 field PaymentSession.ProviderRef string json:provider_ref
 field PaymentSession.Reader string json:reader
 field PaymentSession.RedirectURL string json:redirect_url
@@ -3216,6 +3238,7 @@ field RowAction.Undo AbilityUndo json:undo
 field RowCondition.Column string json:column
 field RowCondition.In []string json:in
 field RowCondition.NotIn []string json:not_in
+field SavedPaymentMethod.ChargeableUntil *time.Time json:chargeable_until
 field SavedPaymentMethod.Consumer string json:consumer
 field SavedPaymentMethod.CreatedAt time.Time json:created_at
 field SavedPaymentMethod.Email string json:email
@@ -4036,6 +4059,7 @@ field SubscriptionAgreementsRequest.Limit int json:limit
 field SubscriptionAgreementsRequest.Status string json:status
 field SubscriptionCycle.Cycle int json:cycle
 field SubscriptionCycle.FailCode string json:fail_code
+field SubscriptionCycle.LateMoney *SubscriptionLateMoney json:late_money
 field SubscriptionCycle.OrderID string json:order_id
 field SubscriptionCycle.OrderRef string json:order_ref
 field SubscriptionCycle.PeriodEnd *time.Time json:period_end
@@ -4046,6 +4070,10 @@ field SubscriptionCycle.TotalMinor int64 json:total_minor
 field SubscriptionCycles.DiscountCycles int json:discount_cycles
 field SubscriptionCycles.MaxCycles int json:max_cycles
 field SubscriptionCycles.MinCycles int json:min_cycles
+field SubscriptionLateMoney.Currency string json:currency
+field SubscriptionLateMoney.PaidAt time.Time json:paid_at
+field SubscriptionLateMoney.PaidMinor int64 json:paid_minor
+field SubscriptionLateMoney.ReturnedMinor int64 json:returned_minor
 field SubscriptionLine.PlanID string json:plan_id
 field SubscriptionLine.PlanName string json:plan_name
 field SubscriptionLine.PlanUnitMinor int64 json:plan_unit_minor
@@ -4380,6 +4408,7 @@ func ColumnTypes() ([]string)
 func CommerceChoiceRefusal(http.ResponseWriter, string, string, string)
 func CommerceFacetKey(string, string) (string)
 func CommerceLocaleOf(context.Context) (string, bool)
+func CommerceMarketOf(context.Context) (string, bool)
 func CommerceOutOfStock(http.ResponseWriter, string)
 func CommerceSignInRequired(http.ResponseWriter)
 func CommerceViewerOf(context.Context) (CommerceViewer, bool)
@@ -4546,6 +4575,7 @@ func UndoBy(string) (AbilityUndo)
 func UndoReasons() ([]UndoReason)
 func UndoWarnings([]Ability, []AdminPage) ([]string)
 func ValidAccountSectionPath(string) (error)
+func ValidCommerceMarketKey(string) (bool)
 func ValidPaymentMark(string) (bool)
 func ValidPriceGroup(string) (bool)
 func ValidWordsKey(string) (bool)
@@ -4833,6 +4863,7 @@ method (*Payments) Reprice(context.Context, string, string, PaymentReprice) (Pay
 method (*Payments) Resolve(context.Context, string, PaymentResolution) (PaymentSession, error)
 method (*Payments) ResolveRefund(context.Context, string, string) (PaymentRefund, error)
 method (*Payments) ReverseRefund(context.Context, string, PaymentRejection) (PaymentRefund, error)
+method (*Payments) SessionByKey(context.Context, string) (PaymentSession, error)
 method (*Payments) SetSecret(context.Context, string, string) (error)
 method (*Payments) SupersedeDispute(context.Context, string, string) (PaymentDispute, error)
 method (*Payments) Void(context.Context, string, string) (PaymentSession, error)
@@ -5001,8 +5032,10 @@ method (ChosenServicePoint) Validate() (error)
 method (ClientAction) GoString() (string)
 method (ClientAction) String() (string)
 method (CommerceAIRecord) Validate() (error)
+method (CommerceEndpoints) ValidateMarkets() (error)
 method (CommerceFacts) Validate() (error)
 method (CommerceFilters) Validate() (error)
+method (CommerceMarket) Validate() (error)
 method (CommerceProduct) Validate() (error)
 method (CommerceSearchAnswer) Validate() (error)
 method (ConsentSnapshot) AdStorageGranted() (bool)
@@ -5361,6 +5394,8 @@ type CommerceFacets
 type CommerceFacts
 type CommerceFilters
 type CommerceImage
+type CommerceMarket
+type CommerceMarketAnswer
 type CommerceMembersOnly
 type CommercePlan
 type CommercePreOrder
@@ -5810,6 +5845,7 @@ type SubscriptionAgreementsAnswer
 type SubscriptionAgreementsRequest
 type SubscriptionCycle
 type SubscriptionCycles
+type SubscriptionLateMoney
 type SubscriptionLine
 type SubscriptionLinkAnswer
 type SubscriptionLinksProvider

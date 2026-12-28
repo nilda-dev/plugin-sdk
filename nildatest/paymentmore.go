@@ -67,7 +67,7 @@ func (p *Payments) Sync(ctx context.Context, sessionID string) error {
 	if !ok {
 		return fmt.Errorf("gateway %q is not installed", snapshot.Gateway)
 	}
-	if snapshot.ChargedSaved != "" && snapshot.Status == nilda.PaymentPending && snapshot.ProviderRef == "" {
+	if snapshot.ChargedSaved != "" && snapshot.Status == nilda.PaymentPending && snapshot.ProviderRef == "" && !p.pressOver(snapshot) {
 		return p.restartCharge(ctx, sessionID) // a charge nobody answered: asked again, as Core asks (paymentsaved.go)
 	}
 	payload, _ := json.Marshal(nilda.PaymentSyncRequest{Session: snapshot})

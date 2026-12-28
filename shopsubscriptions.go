@@ -69,6 +69,10 @@ const (
 	EventRenewalPaid               = "ecommerce.renewal.paid"
 	EventRenewalFailed             = "ecommerce.renewal.failed"
 	EventSubscriptionMethodUpdated = "ecommerce.subscription.method_updated"
+	// EventRenewalLateMoney (v0.99.0): money arrived on a cycle's order after the order was closed, or some of it was
+	// given back. Carries agreement_id, cycle and order_id, never amounts: read SubscriptionCycle.LateMoney. The cycle
+	// stays as its status says; this is no payment of it.
+	EventRenewalLateMoney = "ecommerce.renewal.late_money"
 )
 
 // Why an agreement's method changed (the method_updated event's source, v0.69.0).
@@ -80,7 +84,7 @@ const (
 // SubscriptionEvents returns every event the door emits, sorted.
 func SubscriptionEvents() []string {
 	out := []string{EventSellingPlanSet, EventSellingPlanUndone, EventRenewalPlaced, EventRenewalUndone, EventSubscriptionStopped,
-		EventSubscriptionResumed, EventSubscriptionStarted, EventRenewalPaid, EventRenewalFailed, EventSubscriptionMethodUpdated}
+		EventSubscriptionResumed, EventSubscriptionStarted, EventRenewalPaid, EventRenewalFailed, EventRenewalLateMoney, EventSubscriptionMethodUpdated}
 	slices.Sort(out)
 	return out
 }
@@ -345,6 +349,21 @@ type SubscriptionCycle struct {
 	PeriodStart *time.Time `json:"period_start,omitempty"`
 	PeriodEnd   *time.Time `json:"period_end,omitempty"`
 	PlacedAt    time.Time  `json:"placed_at"`
+	// LateMoney is money that arrived on this cycle's order after the order was closed (cancelled or failed) — a buyer
+	// finishing an old payment page after the period was let go. nil when none did. Status says nothing of it.
+	LateMoney *SubscriptionLateMoney `json:"late_money,omitempty"`
+}
+
+// SubscriptionLateMoney is money a closed cycle's order was paid after all. It stays when all of it was given back.
+type SubscriptionLateMoney struct {
+	// Currency is the ISO 4217 code of both amounts, which are in its minor units.
+	Currency string `json:"currency"`
+	// PaidMinor is what arrived after the order was closed; PaidAt when the latest of it did.
+	PaidMinor int64     `json:"paid_minor"`
+	PaidAt    time.Time `json:"paid_at"`
+	// ReturnedMinor is what of PaidMinor has been refunded since, never more than it. A chargeback the shop lost is not
+	// counted: it is no refund.
+	ReturnedMinor int64 `json:"returned_minor"`
 }
 
 // SubscriptionAgreement is what the shop keeps of one subscription. Email is here to write to the buyer about THEIR

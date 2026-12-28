@@ -20,6 +20,11 @@ var aheadOfCore = map[string]struct {
 	file  []string // where in Core it will be
 	probe string   // what that file says once it is there
 }{
+	"commerce endpoint markets":       {"CM-64, markets (core's half)", []string{"internal", "plugin", "commerce.go"}, "json:\"markets,omitempty\""},
+	"commerce endpoint market":        {"CM-64, markets (core's half)", []string{"internal", "plugin", "commerce.go"}, "json:\"market,omitempty\""},
+	"commerce endpoint main_currency": {"CM-64, markets (core's half)", []string{"internal", "plugin", "commerce.go"}, "json:\"main_currency,omitempty\""},
+	"commerce endpoint member_prices": {"BACKLOG 585, a member behind a CDN (core's half)", []string{"internal", "plugin", "commerce.go"}, "json:\"member_prices,omitempty\""},
+
 	// Core landed X2b (the reprice hook and route, the session's client_action) in core #178 and the bridge's
 	// shown_total, shipping_option and press in the same PR (core ba8a428bf).
 
@@ -40,6 +45,15 @@ var aheadOfCore = map[string]struct {
 	// Core landed the private page a plugin may open to one visitor (v0.96.0: page_access, page.access) in core #1394.
 
 	// Core landed the bot check a shop may name (v0.98.0: CommerceEndpoints.Challenge) in core #1460.
+
+	// The two agreements a kept method may stand under (MandatePostPurchase, MandateTrial): core #1456. Until then a Core that
+	// keeps its own list of agreements (core #1478) refuses both, whatever SDK it is built with.
+	"session payer_present": {"core #1456", []string{"internal", "payments", "types.go"}, `json:"payer_present`},
+	"mandate post_purchase": {"core #1456", []string{"internal", "payments", "ownrules.go"}, "mandatePostPurchase"},
+	"mandate trial":         {"core #1456", []string{"internal", "payments", "ownrules.go"}, "mandateTrial"},
+	// A consumer's session by its key (v0.99.0: Payments.SessionByKey).
+	"route GET /payments/sessions": {"Core's step of the same change", []string{"internal", "payments", "rest.go"},
+		`g.GET("/sessions", h.getSessionByKey)`},
 }
 
 // coreLacks reports whether item is SDK surface Core does not serve yet (aheadOfCore).

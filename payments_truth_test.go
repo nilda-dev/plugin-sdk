@@ -197,6 +197,10 @@ func TestThePaymentNumbersInTheGuideAreCores(t *testing.T) {
 	// row's budget only when it is the longer — and only the gateway's four hooks have PaymentHookBudget there; a session's expiry starts at
 	// sessionLifetime from its creation, counted on the DATABASE's clock (Core's whole-plan review, P-m1: the
 	// sweep that closes it reads that clock).
+	payerPresent := "payer_present, "
+	if coreLacks("session payer_present") { // SDK-first (coreahead_test.go)
+		payerPresent = ""
+	}
 	for _, c := range []struct{ src, file, want string }{
 		{host, "internal/plugin/host.go", "callCtx, cancel := context.WithTimeout(ctx, hookBudget(hook, h.cfg.CallTimeout))"},
 		// Core's hookBudget also caps a row's `most` (widget.check's one second, core #608-#616); no payment row sets
@@ -215,7 +219,7 @@ func TestThePaymentNumbersInTheGuideAreCores(t *testing.T) {
 		// Core's 625bc5d33 (2026-10-30) added credential_type before expires_at, its migration 0377 (v0.58.0) capture_mode
 		// after it, 0378 (door D5) off_session and reader, 0421 (door D5) agreement and cycle, core #1379 updated_at; the expiry
 		// is still the database's now() plus the lifetime.
-		{queries, "internal/db/queries/payments.sql", "save, charged_saved_id, credential_type, expires_at, capture_mode, off_session, reader, lines, breakdown, agreement, cycle, updated_at ) VALUES ( $1, $2, $3, $4, $5, $6, $7, " +
+		{queries, "internal/db/queries/payments.sql", "save, charged_saved_id, credential_type, expires_at, capture_mode, off_session, reader, lines, breakdown, agreement, cycle, " + payerPresent + "updated_at ) VALUES ( $1, $2, $3, $4, $5, $6, $7, " +
 			"'created', $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, sqlc.narg('save'), sqlc.narg('charged_saved_id'), " +
 			"sqlc.arg('credential_type'), now() + sqlc.arg('lifetime')::interval,"},
 	} {
@@ -464,6 +468,7 @@ func TestThePaymentRoutesAreCores(t *testing.T) {
 				AmountMinor: 1, Currency: "EUR", ReturnURL: "https://site.test/x"})
 		},
 		"GetSession":    func() { _, _ = pay.GetSession(ctx, "sid") },
+		"SessionByKey":  func() { _, _ = pay.SessionByKey(ctx, "k1") },
 		"CreateRefund":  func() { _, _ = pay.CreateRefund(ctx, "k2", "sid", PaymentRefundParams{AmountMinor: 1}) },
 		"GetRefund":     func() { _, _ = pay.GetRefund(ctx, "rid") },
 		"Resolve":       func() { _, _ = pay.Resolve(ctx, "sid", PaymentResolution{AmountMinor: 1, Currency: "EUR"}) },
@@ -873,6 +878,30 @@ func TestDoorD5sRulesAreCores(t *testing.T) {
 	} {
 		if !strings.Contains(c.src, c.want) {
 			t.Errorf("%s no longer says %q — re-read door D5 on both sides", c.file, c.want)
+		}
+	}
+	// A trial's and a post-purchase agreement's own rules, once Core has them (SDK-first, coreahead_test.go).
+	if !coreLacks("mandate trial") && !coreLacks("mandate post_purchase") {
+		postpurchase := flat(corePaymentsSource(t, "internal", "payments", "postpurchase.go"))
+		ownrules := flat(corePaymentsSource(t, "internal", "payments", "ownrules.go"))
+		for _, c := range []struct{ src, file, want string }{
+			{saved, "saved.go", `const mandateTrial = "` + MandateTrial + `"`},
+			{inperson, "inperson.go", "if m.Purpose == mandateTrial { return OffSessionUnscheduled"},
+			{inperson, "inperson.go", "a trial's agreement is one charge once the goods are kept; it names no interval"},
+			{ownrules, "ownrules.go", "a trial's agreement is one charge, and it was made"},
+			{kitSaved, "nildatest/paymentsaved.go", "a trial's agreement is one charge, and it was made"},
+			{inperson, "inperson.go", "a method kept for one charge after a purchase is not replaced; its agreement ends with it"},
+			{kit, "nildatest/paymentinperson.go", "a method kept for one charge after a purchase is not replaced; its agreement ends with it"},
+			{postpurchase, "postpurchase.go", "windowGrace = time.Minute"}, // "a minute after", in PAYMENTS.md and SavedMethodPayer
+			{postpurchase, "postpurchase.go", `const mandatePostPurchase = "` + MandatePostPurchase + `"`},
+			{postpurchase, "postpurchase.go", `const SupportPresentCharge = "` + SupportPresentCharge + `"`},
+			{inperson, "inperson.go", "if m.Purpose == mandatePostPurchase { return \"\""},
+			{ownrules, "ownrules.go", "a post-purchase agreement is one charge, and it was made"},
+			{kitSaved, "nildatest/paymentsaved.go", "a post-purchase agreement is one charge, and it was made"},
+		} {
+			if !strings.Contains(c.src, c.want) {
+				t.Errorf("%s no longer says %q — re-read the mandate's rules on both sides", c.file, c.want)
+			}
 		}
 	}
 	// The SDK's rule is the one Core's words state: the purpose decides; an update is the kind it replaces.

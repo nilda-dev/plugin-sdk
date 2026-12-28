@@ -58,11 +58,16 @@ func TestAChargesKindIsItsAgreementsPurposeInTheKit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pre, err := keepFor(t, w, "k-pre", &nilda.PaymentMandate{Purpose: nilda.MandatePreOrder, Text: "€12.34 when it ships.",
-		AmountMinor: 1234, Currency: "EUR"})
-	if err != nil {
-		t.Fatal(err)
+	preOrder := func(key string) nilda.PaymentSession {
+		s, err := keepFor(t, w, key, &nilda.PaymentMandate{Purpose: nilda.MandatePreOrder, Text: "€12.34 when it ships.",
+			AmountMinor: 1234, Currency: "EUR"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
 	}
+	// One charge each (postpurchase_test.go), so each charge below has a pre-order of its own.
+	pre, replaced, atReader := preOrder("k-pre"), preOrder("k-pre-2"), preOrder("k-pre-3")
 	for name, c := range map[string]struct {
 		m    *nilda.PaymentMandate
 		want int
@@ -79,7 +84,7 @@ func TestAChargesKindIsItsAgreementsPurposeInTheKit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	updPre, err := keepFor(t, w, "k-upd-pre", updateOf(pre.SavedMethod, false))
+	updPre, err := keepFor(t, w, "k-upd-pre", updateOf(replaced.SavedMethod, false))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,8 +107,9 @@ func TestAChargesKindIsItsAgreementsPurposeInTheKit(t *testing.T) {
 	// A method that now takes cards only at a reader is never charged with the payer absent.
 	w.gw.Methods[0].Supports = append(w.gw.Methods[0].Supports, nilda.SupportCardPresent)
 	w.gw.Methods[0].Readers = []nilda.PaymentReader{{ID: "tmr_front", Label: "Front counter"}}
-	if _, err := w.shopAPI.ChargeSaved(ctx, "charge-at-reader", nilda.PaymentChargeParams{SavedMethod: updPre.SavedMethod,
-		Reference: "at-reader", AmountMinor: 1234, Currency: "EUR"}); err == nil || httpStatus(t, err) != 422 {
+	if _, err := w.shopAPI.ChargeSaved(ctx, "charge-at-reader", nilda.PaymentChargeParams{SavedMethod: atReader.SavedMethod,
+		Reference: "at-reader", AmountMinor: 1234, Currency: "EUR"}); err == nil || httpStatus(t, err) != 422 ||
+		!strings.Contains(err.Error(), "only at a reader") {
 		t.Fatalf("a kept method charged on a reader's method: %v", err)
 	}
 }

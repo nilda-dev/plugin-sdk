@@ -134,6 +134,26 @@ func (p *Payments) GetSession(ctx context.Context, id string) (PaymentSession, e
 	return out.Data, err
 }
 
+// SessionByKey reads the calling consumer's own session by the idempotency key it was asked under (CreateSession's,
+// or a saved method's charge's), for a create whose answer never came: it says whether Core has the payment and how it
+// stands, and asks for none. A key nothing was made under, another plugin's included, is a 404 (APIError.NotFound) — and
+// so is every key on a Core without this read: treat it as "I do not know of one", and do what you did before asking.
+// Any other error is no answer: ask again later. GetSession's capability.
+func (p *Payments) SessionByKey(ctx context.Context, idempotencyKey string) (PaymentSession, error) {
+	if err := validIdempotencyKey(idempotencyKey); err != nil {
+		return PaymentSession{}, err
+	}
+	var out struct {
+		Data PaymentSession `json:"data"`
+	}
+	err := p.api.Get(ctx, "/payments/sessions", url.Values{"key": {idempotencyKey}}, &out)
+	var apiErr *APIError
+	if errors.As(err, &apiErr) && apiErr.Status == http.StatusMethodNotAllowed {
+		apiErr.Status = http.StatusNotFound // an older Core: it has only the create at this path
+	}
+	return out.Data, err
+}
+
 // CreateRefund asks Core to give money back from a resolved session. Core refuses one past what was paid —
 // counting refunds still in flight — or for a method that cannot refund; a 503 means the gateway could not be
 // asked what it offers, and the same key runs again. Otherwise it answers the refund `requested` at once: the

@@ -3,7 +3,7 @@
 The shop's door D7. A merchant sells the shop's goods on a marketplace (Amazon, eBay, …); the plugin that connects it
 `uses` this contract, the shop `provides` it. Marketplace orders come into the shop as ordinary orders to ship, and the
 shop says how many of each item it can sell, so the marketplace offers no more. Go: `shopchannels.go`; test kit:
-`nildatest.ChannelShop`.
+`nildatest.ChannelShop`. Only the site's shop, the plugin holding `commerce`, may provide it; Core refuses any other at install.
 
 ## 1. The marketplace holds the money and the buyer
 

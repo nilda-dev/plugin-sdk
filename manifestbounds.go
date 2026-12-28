@@ -198,7 +198,7 @@ const (
 	// by a form: a count.
 	MaxManifestFormActionOrigins = 8
 	// MaxManifestContracts bounds provides, requires and uses, each: a count.
-	MaxManifestContracts = 16
+	MaxManifestContracts = 32
 	// MaxManifestRecommends bounds recommends: a count.
 	MaxManifestRecommends = 8
 	// MaxManifestRecommendationWhyLen bounds a recommendation's why: characters.

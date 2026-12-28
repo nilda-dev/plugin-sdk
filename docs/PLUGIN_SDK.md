@@ -908,7 +908,7 @@ locale code) is not here — the pattern is the rule, and `nilda plugin check` s
 | `MaxManifestProcessingTextLen` | 400 characters | a processing entry's what, recipient and retention, each |
 | `MaxManifestNetworkHosts` | 32 | network |
 | `MaxManifestFormActionOrigins` | 8 | form_action |
-| `MaxManifestContracts` | 16 | provides, requires and uses, each |
+| `MaxManifestContracts` | 32 | provides, requires and uses, each |
 | `MaxManifestRecommends` | 8 | recommends |
 | `MaxManifestRecommendationWhyLen` | 200 characters | a recommendation's why |
 | `MaxManifestPlanLimits` | 16 | limits |
@@ -2848,6 +2848,13 @@ most `nilda.MaxPriceGroupLength` printable ASCII characters, no space; a name ou
 is the public price, never a guess. `nilda.CommerceViewer` is what arrives: the user id, to look the group's terms up,
 and the group.
 
+**In the market a visitor chose (v0.99.0, EXPERIMENTAL).** A shop that sells at other prices in some countries names those
+markets on `nilda.CommerceEndpoints` (`Markets`, `MainCurrency`, `Market`). Core offers them, and draws every page for the one a
+visitor chose: `q.Market` on a query, `nilda.CommerceMarketOf(ctx)` inside `Product` and `ProductForContent`. Nobody is put in
+one they did not choose. `nilda.CommerceMarket` is one (`nilda.ValidCommerceMarketKey` is its key's rule), and
+`nilda.CommerceMarketAnswer` is what your `Market` endpoint tells a visitor's browser. COMMERCE.md, "Markets", has the whole
+contract.
+
 **In the page's language (v0.69.0, EXPERIMENTAL).** Every commerce hook carries the language the page is drawn in —
 `q.Locale` on a query, `nilda.CommerceLocaleOf(ctx)` inside `Product` and `ProductForContent` — as a lowercase language
 code, one of the site's published languages. Answer titles, descriptions, choice names and category names in it where
@@ -3102,6 +3109,12 @@ lists its card readers (`PaymentMethod.Readers`, each a `nilda.PaymentReader`, p
 `PaymentOption.Readers`); a till starts a session with `PaymentSessionParams.Reader` and no return address, the gateway
 answers it pending, and the till's cancel is `Void`; a payment left waiting is looked up and voided by Core after its
 deadline (five minutes, or the gateway's up to thirty). Such a gateway implements `nilda.PaymentCapturer`.
+
+**The next version adds, EXPERIMENTAL, one charge the payer starts** (PAYMENTS.md, "A method kept for later", 6): a mandate of purpose
+`nilda.MandatePostPurchase` (one charge, within `PaymentMandate.WindowMinutes`, at most `nilda.MaxMandateWindow`) on a method that lists
+`nilda.SupportPresentCharge`; its charge says `PaymentSession.PayerPresent`, and `SavedPaymentMethod.ChargeableUntil` when
+the window ends. In a test, `nildatest.Payments.EndWindows` does what Core's own job does. And **`nilda.MandateTrial`** (`trial`):
+one charge the consumer starts, after the payer kept goods sent to them on trial, under a pre-order's rules.
 
 **v0.58.0 also adds, EXPERIMENTAL, express wallet buttons** (commerce plan 10.2; PAYMENTS.md §4 "Express wallet buttons",
 §5 "Express checkout and re-pricing"): a method says how its buttons are drawn, `PaymentMethod.Express` — a
@@ -4465,7 +4478,9 @@ from (`OfferedBy`), and the subscription period it pays for (`OrderLineSubscript
 `renewal.place` (`SubscriptionRenewalRequest` with optional `SubscriptionRenewalLine`s → `SubscriptionRenewalAnswer`); and
 `renewal.quote` (`SubscriptionQuoteRequest` → `SubscriptionQuoteAnswer`). An
 agreement is a `SubscriptionAgreement` of `SubscriptionLine`s at the price locked at sign-up, its `SubscriptionMethod`'s
-label (never its id) and its `SubscriptionCycle`s. Refusals are `SubscriptionRefusals()`; events `SubscriptionEvents()`.
+label (never its id) and its `SubscriptionCycle`s. A cycle's `LateMoney` (`SubscriptionLateMoney`, v0.99.0; nil when none) is money that arrived on its order after the order
+was closed, whatever `Status` says: show it, or the buyer who paid an old page is told only "cancelled". `EventRenewalLateMoney`
+says when to read it again. Refusals are `SubscriptionRefusals()`; events `SubscriptionEvents()`.
 A subscriptions plugin places a cycle with `Services.PlaceRenewal`. A shop that also implements `SubscriptionLinksProvider` (v0.69.0)
 answers the buyer's two links — `renewal.pay_link` (`SubscriptionPayLinkRequest`) and `method.update_link`
 (`SubscriptionMethodLinkRequest`), each a `SubscriptionLinkAnswer` — which a subscriptions plugin asks with
