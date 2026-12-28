@@ -51,6 +51,9 @@ var aheadOfCore = map[string]struct {
 	"session payer_present": {"core #1456", []string{"internal", "payments", "types.go"}, `json:"payer_present`},
 	"mandate post_purchase": {"core #1456", []string{"internal", "payments", "ownrules.go"}, "mandatePostPurchase"},
 	"mandate trial":         {"core #1456", []string{"internal", "payments", "ownrules.go"}, "mandateTrial"},
+	// A consumer's session by its key (v0.99.0: Payments.SessionByKey).
+	"route GET /payments/sessions": {"Core's step of the same change", []string{"internal", "payments", "rest.go"},
+		`g.GET("/sessions", h.getSessionByKey)`},
 }
 
 // coreLacks reports whether item is SDK surface Core does not serve yet (aheadOfCore).

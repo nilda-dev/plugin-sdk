@@ -4857,6 +4857,7 @@ method (*Payments) Reprice(context.Context, string, string, PaymentReprice) (Pay
 method (*Payments) Resolve(context.Context, string, PaymentResolution) (PaymentSession, error)
 method (*Payments) ResolveRefund(context.Context, string, string) (PaymentRefund, error)
 method (*Payments) ReverseRefund(context.Context, string, PaymentRejection) (PaymentRefund, error)
+method (*Payments) SessionByKey(context.Context, string) (PaymentSession, error)
 method (*Payments) SetSecret(context.Context, string, string) (error)
 method (*Payments) SupersedeDispute(context.Context, string, string) (PaymentDispute, error)
 method (*Payments) Void(context.Context, string, string) (PaymentSession, error)

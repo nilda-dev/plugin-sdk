@@ -7,10 +7,13 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.99.0 — unreleased (one charge the payer starts after a purchase, and one after goods kept on trial; a row button's effect writes `always_ask` too; 32 contracts in a list; a shop that sells in several markets)
+## v0.99.0 — unreleased (one charge the payer starts after a purchase, and one after goods kept on trial; a row button's effect writes `always_ask` too; 32 contracts in a list; a shop that sells in several markets; a payment read by the key it was asked under)
 
 ### Added
 
+- **`Payments.SessionByKey`** (`GET /payments/sessions?key=`): a consumer reads its own session by the key it asked
+  under, for a create whose answer never came. A key of nobody's, another plugin's, and any key on a Core without the
+  read are a 404. `nildatest.Payments` serves it. No new capability.
 - **`MandatePostPurchase`** (`post_purchase`, EXPERIMENTAL; docs/PAYMENTS.md, "A method kept for later", 6): the payer agrees at
   the checkout that their method is kept for one offer, and one press on the page after the order charges it. The mandate says how
   long it stands (`PaymentMandate.WindowMinutes`, 1 to `MaxMandateWindow`); Core takes one charge, inside the window and the amount,

@@ -55,13 +55,15 @@ type Payments struct {
 	// behaviour: only /payments is served and /users is a 404.
 	Site *Site
 
-	mu        sync.Mutex
-	hosts     map[string]*Host // plugin key → the fake Core it was given, for its grants
-	gateways  []string         // registration order: the order Methods lists them in
-	off       map[string]bool  // gateways switched off, as the owner switches a plugin off in Plugins
-	gateway   map[string]nilda.PaymentGateway
-	consumer  map[string]nilda.PaymentConsumer
-	sessions  map[string]*nilda.PaymentSession
+	mu       sync.Mutex
+	hosts    map[string]*Host // plugin key → the fake Core it was given, for its grants
+	gateways []string         // registration order: the order Methods lists them in
+	off      map[string]bool  // gateways switched off, as the owner switches a plugin off in Plugins
+	gateway  map[string]nilda.PaymentGateway
+	consumer map[string]nilda.PaymentConsumer
+	sessions map[string]*nilda.PaymentSession
+	// byKey is the session each consumer's key made ("consumer\x00key").
+	byKey     map[string]string
 	order     []string // session ids, oldest first
 	refunds   map[string]*nilda.PaymentRefund
 	refundDue map[string]bool // refunds the delivery job still has to ask their gateway about
@@ -148,6 +150,7 @@ func NewPayments() *Payments {
 		gateway:   map[string]nilda.PaymentGateway{},
 		consumer:  map[string]nilda.PaymentConsumer{},
 		sessions:  map[string]*nilda.PaymentSession{},
+		byKey:     map[string]string{},
 		refunds:   map[string]*nilda.PaymentRefund{},
 		refundDue: map[string]bool{},
 		unmatched: map[string]*nilda.PaymentRefund{},
@@ -483,8 +486,13 @@ func (p *Payments) routes(caller string) http.Handler {
 					return 0, nil, invalid("the body is not a payment session: %v", err)
 				}
 				s, err := p.createSession(ctx, caller, params)
+				p.remember(r, caller, s, err)
 				return http.StatusCreated, s, err
 			})
+
+		case r.Method == http.MethodGet && len(parts) == 2 && parts[1] == "sessions":
+			s, err := p.sessionByKey(caller, r.URL.Query().Get("key"))
+			answer(w, http.StatusOK, s, err)
 
 		case r.Method == http.MethodGet && len(parts) == 3 && parts[1] == "sessions":
 			s, err := p.readSession(caller, parts[2])
@@ -1014,6 +1022,27 @@ func (p *Payments) deliver(ctx context.Context, o owed) {
 var ErrNotSubscribed = errors.New("not subscribed")
 
 // readSession is the session, for its consumer or its gateway; anyone else is told it does not exist.
+// remember keeps which session a consumer's key made, as Core's payment tables keep it for good.
+func (p *Payments) remember(r *http.Request, caller string, s nilda.PaymentSession, err error) {
+	if err != nil || s.ID == "" {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.byKey[caller+"\x00"+r.Header.Get("Idempotency-Key")] = s.ID
+}
+
+// sessionByKey is Core's GET /payments/sessions?key=: the caller's own session made under key, never another's.
+func (p *Payments) sessionByKey(caller, key string) (nilda.PaymentSession, error) {
+	if key == "" {
+		return nilda.PaymentSession{}, invalid("name the Idempotency-Key the payment was asked under (?key=)")
+	}
+	p.mu.Lock()
+	id := p.byKey[caller+"\x00"+key]
+	p.mu.Unlock()
+	return p.readSession(caller, id)
+}
+
 func (p *Payments) readSession(caller, id string) (nilda.PaymentSession, error) {
 	if p.may(caller, "payment_session") != nil && p.may(caller, "payment_gateway") != nil {
 		return nilda.PaymentSession{}, p.may(caller, "payment_session")
