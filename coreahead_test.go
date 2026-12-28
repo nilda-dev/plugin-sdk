@@ -20,7 +20,6 @@ var aheadOfCore = map[string]struct {
 	file  []string // where in Core it will be
 	probe string   // what that file says once it is there
 }{
-	"commerce endpoint challenge":     {"CM-72, the shop's CAPTCHA (core's half)", []string{"internal", "plugin", "commerce.go"}, "json:\"challenge,omitempty\""},
 	"commerce endpoint markets":       {"CM-64, markets (core's half)", []string{"internal", "plugin", "commerce.go"}, "json:\"markets,omitempty\""},
 	"commerce endpoint market":        {"CM-64, markets (core's half)", []string{"internal", "plugin", "commerce.go"}, "json:\"market,omitempty\""},
 	"commerce endpoint main_currency": {"CM-64, markets (core's half)", []string{"internal", "plugin", "commerce.go"}, "json:\"main_currency,omitempty\""},
@@ -43,6 +42,8 @@ var aheadOfCore = map[string]struct {
 	// Core landed the catalogue effect (v0.92.0: EffectCatalogue, Rule.AssistantOnly) in core claude/effect-catalogue.
 
 	// Core landed the private page a plugin may open to one visitor (v0.96.0: page_access, page.access) in core #1394.
+
+	// Core landed the bot check a shop may name (v0.98.0: CommerceEndpoints.Challenge) in core #1460.
 }
 
 // coreLacks reports whether item is SDK surface Core does not serve yet (aheadOfCore).
