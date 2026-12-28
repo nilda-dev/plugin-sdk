@@ -7,16 +7,46 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.99.0 — unreleased (a shop that sells in several markets)
+## v0.99.0 — unreleased (one charge the payer starts after a purchase, and one after goods kept on trial; a row button's effect writes `always_ask` too; 32 contracts in a list; a shop that sells in several markets)
 
 ### Added
 
+- **`MandatePostPurchase`** (`post_purchase`, EXPERIMENTAL; docs/PAYMENTS.md, "A method kept for later", 6): the payer agrees at
+  the checkout that their method is kept for one offer, and one press on the page after the order charges it. The mandate says how
+  long it stands (`PaymentMandate.WindowMinutes`, 1 to `MaxMandateWindow`); Core takes one charge, inside the window and the amount,
+  asks for a charge whose answer was lost no more once the window ended, but has it looked up (`payment.sync`), and forgets the method then. The charge says `PaymentSession.PayerPresent`: it is customer-initiated, never
+  `OffSession`. A decline or a bank that wants the payer ends it `rejected`; there is no page.
+- **`SupportPresentCharge`** (`present_charge`): a method that can make that charge. Core refuses such a mandate anywhere else, so a
+  gateway written before this one is never asked. A gateway that lists it implements `SavedMethodPayer`.
+- **`MandateTrial`** (`trial`, EXPERIMENTAL; the same chapter, 7): one charge the consumer starts, after the payer kept goods sent to
+  them on trial. A pre-order's rules (one charge, at most its amount, no interval, `unscheduled`, `save_for_later`), kept apart
+  from it because the payer agreed to something else. `pre_order` is unchanged, and a gateway needs no change for it.
+  **A Core must hold both agreements to their one charge (core#1456) before its SDK pin is raised to a tag that carries them.**
+- **`SavedPaymentMethod.ChargeableUntil`**, and `nildatest.Payments.EndWindows`: Core's job that forgets a method past its window.
 - **A shop may sell in several markets** (EXPERIMENTAL; `commercemarkets.go`; docs/COMMERCE.md, "Markets"):
   `CommerceEndpoints.Markets`, `MainCurrency` and `Market` name them, the main prices' currency and where a visitor chooses
   one; `CommerceQuery.Market` and `CommerceMarketOf` say which market a page is drawn for. `CommerceMarketCookie` holds the
   choice. A shop that names none is as before.
 - **A shop says that some buyers have their own prices** (EXPERIMENTAL): `CommerceEndpoints.MemberPrices`. Core then lets no CDN
   keep a page of the site, as it does while there is a market. Left out is no, as before, and an older Core ignores it.
+
+### Changed
+
+- Forgetting a kept method no longer lets go of it at the processor while another one, not forgotten, holds the same token.
+  Every gateway and consumer keeps working as written.
+- **`nildatest.Payments` refuses a second charge of a pre-order through a card that replaced its card**, as Core does since core#1478:
+  the old and the new card share the one charge. A test that charged both fails now, as the site would have refused it.
+- **`RowAction` writes `always_ask` beside its `Effect`**, for every effect but `none`, as `SettingField` and an ability do. Core reads a button's
+  effect from 0.9.14 on and `always_ask` since before that, so the manifest says the same to each; a Core that reads both asks once, as before. A button
+  that declares `none`, or no effect, is written as it was.
+  **What you do:** nothing in code. After raising the pin, write your `plugin.json` again; a test that holds it to your Go
+  declarations is red until then. A manifest written by hand carries both words. No name was added or removed.
+- **`MaxManifestContracts` is 32** (was 16), as Core's: the contracts a manifest names in each of `provides`, `requires` and `uses`. A Core
+  without the change (0.9.36 and older) refuses the seventeenth.
+  **What you do:** nothing, unless you name more than 16; then set `nilda_compat` to the first Core release after
+  0.9.36, which takes them.
+- **The documents say who may provide and call three of the shop's contracts**, as Core holds them: only the site's shop provides
+  `shop.channels/v1` and `shop.tax/v1` and calls `tax.provider/v1`; any plugin may provide `tax.provider/v1`.
 
 ## v0.98.0 — 2026-12-28 (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`; a checkout field a plugin remembered in the buyer's browser; three refusals that hold a subscription's renewal, `shop.subscriptions/v1`; what the merchant's account at a payment gateway holds and paid out, `payments.account/v1`; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`, and says when its answers change, `commerce.endpoints.changed`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice; HMRC's exchange rates, `Reference().HMRCRates`; an invoice for a deposit, `shop.invoices/v1`, to a plugin that asks; a charge whose answer was lost is `pending`; a plugin delivers a product once the shop's owner lets it; a switch or a number read as text is named in the log, and `nildatest.ManifestSettings` tests a plugin with the values Core sends)
 

@@ -294,7 +294,7 @@ type PaymentSession struct {
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 	// Save is the mandate when this session keeps the payer's method (PaymentSessionParams.Save); SavedMethod is the
 	// id Core gave the kept method once the session resolved; ChargedSaved is the kept method this session charged,
-	// with the payer absent (Payments.ChargeSaved). v0.30.0.
+	// with the payer absent unless PayerPresent says otherwise (Payments.ChargeSaved). v0.30.0.
 	Save         *PaymentMandate `json:"save,omitempty"`
 	SavedMethod  string          `json:"saved_method,omitempty"`
 	ChargedSaved string          `json:"charged_saved,omitempty"`
@@ -302,6 +302,9 @@ type PaymentSession struct {
 	// OffSessionUnscheduled, from the mandate (OffSessionOf) — set by Core, never by a consumer; "" when the payer is
 	// present (v0.58.0, door D5). A gateway tells its processor (Stripe: off_session "recurring" or "one_off").
 	OffSession string `json:"off_session,omitempty"`
+	// PayerPresent is true on a ChargedSaved session the payer started themselves (MandatePostPurchase,
+	// EXPERIMENTAL), set by Core from the mandate: a customer-initiated charge of a kept method. OffSession is "" there.
+	PayerPresent bool `json:"payer_present,omitempty"`
 	// Agreement and Cycle are the renewal the session pays: a ChargedSaved session's (PaymentChargeParams.Agreement,
 	// door D5, EXPERIMENTAL), or one the payer paid on-session (PaymentSessionParams.Agreement, v0.69.0); "" and 0 for
 	// every other session.
@@ -808,6 +811,15 @@ func DispatchPaymentGatewayHook(ctx context.Context, _ *Core, g PaymentGateway, 
 					return nil, true, fmt.Errorf("nilda: payment.describe: method %q supports %s, and this gateway "+
 						"does not implement PaymentCapturer — nothing could call off a payment waiting at a reader", m.Key,
 						SupportCardPresent)
+				}
+			}
+		}
+		// A method that charges a kept method for a payer who is there belongs to a gateway that charges kept methods.
+		if _, payer := g.(SavedMethodPayer); !payer {
+			for _, m := range methods {
+				if Supports(m.Supports, SupportPresentCharge) {
+					return nil, true, fmt.Errorf("nilda: payment.describe: method %q supports %s, and this gateway "+
+						"does not implement SavedMethodPayer — nothing could charge what it keeps", m.Key, SupportPresentCharge)
 				}
 			}
 		}

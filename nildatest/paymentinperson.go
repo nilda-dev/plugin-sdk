@@ -183,6 +183,9 @@ func (p *Payments) keepsRhythm(consumer string, m *nilda.PaymentMandate) error {
 	if !ok || replaced.Consumer != consumer {
 		return notFound("no kept payment method %q", m.Replaces)
 	}
+	if replaced.Mandate.Purpose == nilda.MandatePostPurchase {
+		return invalid("a method kept for one charge after a purchase is not replaced; its agreement ends with it")
+	}
 	if (m.Interval != "") != (p.chargeKind(replaced) == nilda.OffSessionRecurring) {
 		return invalid("an update keeps the rhythm of the agreement it replaces: an interval exactly when that " +
 			"agreement is a recurring one")

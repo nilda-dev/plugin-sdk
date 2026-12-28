@@ -908,7 +908,7 @@ locale code) is not here — the pattern is the rule, and `nilda plugin check` s
 | `MaxManifestProcessingTextLen` | 400 characters | a processing entry's what, recipient and retention, each |
 | `MaxManifestNetworkHosts` | 32 | network |
 | `MaxManifestFormActionOrigins` | 8 | form_action |
-| `MaxManifestContracts` | 16 | provides, requires and uses, each |
+| `MaxManifestContracts` | 32 | provides, requires and uses, each |
 | `MaxManifestRecommends` | 8 | recommends |
 | `MaxManifestRecommendationWhyLen` | 200 characters | a recommendation's why |
 | `MaxManifestPlanLimits` | 16 | limits |
@@ -1099,7 +1099,9 @@ assistant presses asks the person first, whatever a connected app was granted, u
 `Effect: EffectNone` (`"effect": "none"` in plugin.json) — a look-up, a resend of the owner's own copy. Core cannot
 tell a Refund from a Resend, so a button that declares nothing asks; so does every other effect, `EffectOutward`,
 `EffectPublish` and `EffectSpend` included, and `EffectDeletePermanent` is a person's own act. Declare `none` only
-where nobody would want to be asked. A button never declares `EffectCredential`, `EffectSignIn` or
+where nobody would want to be asked. The SDK writes `always_ask` beside every effect but `none` when a `RowAction`
+marshals (v0.99.0), as it does for a setting: Core reads a button's effect from 0.9.14 on and `always_ask` since
+before that. In a `plugin.json` written by hand, write both. A button never declares `EffectCredential`, `EffectSignIn` or
 `EffectSecretOnCard`: each names a value a person types, and a button carries none, so declare it on the settings or
 form field instead. Nor does it declare `EffectPanelCard` or `EffectPanelSecretCard`, Core's own cards for its admin
 panel (v0.94.0), `none` beside `AlwaysAsk`, or an effect Core does not know. Core refuses these
@@ -3107,6 +3109,12 @@ lists its card readers (`PaymentMethod.Readers`, each a `nilda.PaymentReader`, p
 `PaymentOption.Readers`); a till starts a session with `PaymentSessionParams.Reader` and no return address, the gateway
 answers it pending, and the till's cancel is `Void`; a payment left waiting is looked up and voided by Core after its
 deadline (five minutes, or the gateway's up to thirty). Such a gateway implements `nilda.PaymentCapturer`.
+
+**The next version adds, EXPERIMENTAL, one charge the payer starts** (PAYMENTS.md, "A method kept for later", 6): a mandate of purpose
+`nilda.MandatePostPurchase` (one charge, within `PaymentMandate.WindowMinutes`, at most `nilda.MaxMandateWindow`) on a method that lists
+`nilda.SupportPresentCharge`; its charge says `PaymentSession.PayerPresent`, and `SavedPaymentMethod.ChargeableUntil` when
+the window ends. In a test, `nildatest.Payments.EndWindows` does what Core's own job does. And **`nilda.MandateTrial`** (`trial`):
+one charge the consumer starts, after the payer kept goods sent to them on trial, under a pre-order's rules.
 
 **v0.58.0 also adds, EXPERIMENTAL, express wallet buttons** (commerce plan 10.2; PAYMENTS.md §4 "Express wallet buttons",
 §5 "Express checkout and re-pricing"): a method says how its buttons are drawn, `PaymentMethod.Express` — a
