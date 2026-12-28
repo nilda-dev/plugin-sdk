@@ -117,6 +117,8 @@ func TestEveryExportedProviderInterfaceIsInTheTable(t *testing.T) {
 		"SubscriptionLinksProvider": "an optional half of SubscriptionsProvider: SubscriptionsMethods answers it when the shop implements it — SHOP_SUBSCRIPTIONS.md",
 		"AccountSectionsProvider":   "Serve answers it through AccountSectionsMethods; Core subscribes it from provides — SHOP_ACCOUNT_SECTIONS.md",
 		"ShopImportProvider":        "Serve answers it through ShopImportMethods; Core subscribes it from provides — SHOP_IMPORT.md",
+		"TaxProvider":               "Serve answers it through TaxProviderMethods; Core subscribes it from provides — TAX_PROVIDER.md",
+		"ShopTaxProvider":           "Serve answers it through ShopTaxMethods; Core subscribes it from provides — TAX_PROVIDER.md",
 		"OptionsProvider":           "Serve answers it through OptionsMethods; Core subscribes it from provides — SHOP_OPTIONS.md",
 		"CredentialPayer":           "rides on PaymentGateway: payment.start, which its row subscribes, carries the credential",
 	}

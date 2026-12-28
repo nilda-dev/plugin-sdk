@@ -4291,6 +4291,19 @@ category is `TaxCategoryOf`), a `ShopInvoiceNationalVAT` when its currency is no
 is about, a `ShopInvoiceCorrected` on a correction, and the order's `ShopInvoicePayment`s. Test against
 `nildatest.ShopInvoices` (`NewShopInvoices`).
 
+### An order's sales tax, worked out by a tax service (`tax.provider/v1` and `shop.tax/v1`, experimental)
+
+`docs/TAX_PROVIDER.md` is the whole of it (`taxprovider.go`, `shoptax.go`). The plugin that connects a tax service implements
+`TaxProvider`, for places in `TaxProviderCountries()`; `TaxProviderMethods` answers and `Serve` finds it by itself: `describe`
+(`TaxProviderDescription` of `TaxPlace`s), `quote` (`TaxQuoteRequest` of `TaxQuoteLine`s and `TaxQuoteFee`s to a `TaxAddress` →
+`TaxQuoteResult` of `TaxedItem`s, each of `TaxPart`s, within `TaxQuoteBudget`), `commit` (`TaxCommitRequest`) and `reverse`
+(`TaxReverseRequest` of `TaxReversedItem`s), both answered with a `TaxRecordResult` whose refusal is one of
+`TaxRecordCodes()`. The shop asks with `Services.TaxProviders` (a `TaxProviderAnswer` each), `Services.QuoteTax`,
+`Services.CommitTax` and `Services.ReverseTax`: a provider that does not answer is `TaxUnavailable` or `TaxNotNow`, never a
+zero. The other way, the shop implements `ShopTaxProvider` (`ShopTaxMethods`) and a plugin reads `Services.SalesByRegion`
+(`RegionSalesRequest` → `RegionSalesAnswer` of `RegionSales`): sums by region and month, nothing of a buyer. Test against
+`nildatest.StubTax` (`NewStubTax`) and `nildatest.ShopTax`.
+
 ### The shop's money movements (`shop.ledger/v1`, experimental)
 
 `docs/SHOP_LEDGER.md` is the whole of it (`shopledger.go`). For a plugin that keeps books: every payment, refund, chargeback

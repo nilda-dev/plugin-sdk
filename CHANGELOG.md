@@ -7,7 +7,24 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited)
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`)
+
+### Added
+
+- **`API.TermContentIDs`** (`GET /terms/{id}/content-ids`, `taxonomy.read`): the ids of every published item under a term,
+  at most `MaxTermContentIDs` (20,000), and the total. A Core without the route answers 404: page with `TermContent` there.
+  `nildatest.Site` serves it.
+- **`tax.provider/v1`** (EXPERIMENTAL; `taxprovider.go`; docs/TAX_PROVIDER.md; the shop's door D4): a plugin that connects a tax
+  service on the merchant's own account works out an order's US sales tax (`quote`), records the sale once it stands (`commit`)
+  and takes a refund off the record (`reverse`). `TaxProvider` and `TaxProviderMethods` for the plugin; `Services.TaxProviders`,
+  `.QuoteTax`, `.CommitTax` and `.ReverseTax` for the shop; `nildatest.StubTax` to test against. Places in the United States only
+  (`TaxProviderCountries`). No answer is never a zero, and the request has no field for a person.
+- **`shop.tax/v1`** (EXPERIMENTAL; `shoptax.go`; docs/TAX_PROVIDER.md §6): `sales.by_region`, the shop's sales by region and month as
+  sums, for a plugin that watches where a seller must register. `ShopTaxProvider` and `ShopTaxMethods` for the shop,
+  `Services.SalesByRegion` for the plugin, `nildatest.ShopTax` to test against.
+
+  Nothing uses either until the shop's release that does. Core must be built with this version before it installs a plugin whose
+  manifest names one of them.
 
 ### Changed
 
@@ -22,12 +39,6 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   stops after five). A wait that fits is waited as before. **A bulk job must now pause for `RetryAfter` and go on**
   where it relied on the client to sit out a refusal of 11 to 30 seconds.
 - `APIError.RetryAfter` is the server's figure (at most 24 hours); it was cut to ten seconds.
-
-### Added
-
-- **`API.TermContentIDs`** (`GET /terms/{id}/content-ids`, `taxonomy.read`): the ids of every published item under a term,
-  at most `MaxTermContentIDs` (20,000), and the total. A Core without the route answers 404: page with `TermContent` there.
-  `nildatest.Site` serves it.
 
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 

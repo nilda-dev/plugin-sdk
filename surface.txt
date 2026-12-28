@@ -233,8 +233,10 @@ const ContractShopOptions
 const ContractShopOrders
 const ContractShopRewards
 const ContractShopSubscriptions
+const ContractShopTax
 const ContractSiteReader
 const ContractStable
+const ContractTaxProvider
 const CredentialStripeConfirmationToken
 const CredentialStripeSPT
 const DatastoreMaxConns
@@ -790,10 +792,14 @@ const MaxShopImportUnmapped
 const MaxShopInvoicesPage
 const MaxShopLedgerPage
 const MaxShopLedgerText
+const MaxShopTaxMonths
 const MaxSubscriptionCycles
 const MaxSubscriptionLines
 const MaxSubscriptionSKUs
 const MaxSuppressionsRead
+const MaxTaxFees
+const MaxTaxLines
+const MaxTaxParts
 const MaxTermContentIDs
 const MaxTermsPerCall
 const MaxTrashID
@@ -1079,6 +1085,7 @@ const ShopInvoicesTotals
 const ShopLedgerList
 const ShopLedgerRead
 const ShopLedgerTotals
+const ShopTaxSales
 const ShopTipOfferedBy
 const SiteFieldChoice
 const SiteFieldFile
@@ -1163,6 +1170,7 @@ const SuppressionComplaint
 const SuppressionHardBounce
 const SuppressionLiftLimitCode
 const SuppressionUnsubscribe
+const TaxAddressInvalid
 const TaxCategoryExempt
 const TaxCategoryExport
 const TaxCategoryIntraCommunity
@@ -1170,6 +1178,21 @@ const TaxCategoryOutsideScope
 const TaxCategoryReverseCharge
 const TaxCategoryStandard
 const TaxCategoryZero
+const TaxCodeAmounts
+const TaxCodeOther
+const TaxCodeQuoteGone
+const TaxCodeTooMany
+const TaxCodeUncertain
+const TaxCodeUnknownRecord
+const TaxCredentialsRefused
+const TaxNotConnected
+const TaxNotNow
+const TaxProviderCommit
+const TaxProviderDescribe
+const TaxProviderQuote
+const TaxProviderReverse
+const TaxQuoteBudget
+const TaxQuoted
 const TaxReasonBuyerExempt
 const TaxReasonCharged
 const TaxReasonChargedDestination
@@ -1180,11 +1203,17 @@ const TaxReasonReverseCharge
 const TaxReasonSellerExempt
 const TaxReasonServiceOutsideEU
 const TaxReasonZeroRate
+const TaxRecordBudget
+const TaxRecordRefused
+const TaxRecorded
 const TaxRowImportRegime
 const TaxRowNotice
 const TaxRowRate
 const TaxRowRegistration
 const TaxRowThreshold
+const TaxSetupIncomplete
+const TaxUnavailable
+const TaxUnsupported
 const TrackAttemptedDelivery
 const TrackAvailableForPickup
 const TrackCancelled
@@ -2872,6 +2901,23 @@ field RefundRefusal.PaidMinor int64 json:paid_minor
 field RefundRefusal.Reason string json:reason
 field RefundRefusal.RefundableMinor int64 json:refundable_minor
 field RefundRefusal.RefundedMinor int64 json:refunded_minor
+field RegionSales.Currency string json:currency
+field RegionSales.MarketplaceOrders int64 json:marketplace_orders
+field RegionSales.MarketplaceRefundedMinor int64 json:marketplace_refunded_minor
+field RegionSales.MarketplaceSalesMinor int64 json:marketplace_sales_minor
+field RegionSales.Month string json:month
+field RegionSales.Orders int64 json:orders
+field RegionSales.RefundedMinor int64 json:refunded_minor
+field RegionSales.Region string json:region
+field RegionSales.SalesMinor int64 json:sales_minor
+field RegionSales.TaxMinor int64 json:tax_minor
+field RegionSales.TaxedOrders int64 json:taxed_orders
+field RegionSales.TaxedSalesMinor int64 json:taxed_sales_minor
+field RegionSalesAnswer.Sales []RegionSales json:sales
+field RegionSalesAnswer.TimeZone string json:time_zone
+field RegionSalesRequest.Country string json:country
+field RegionSalesRequest.From string json:from
+field RegionSalesRequest.To string json:to
 field RenderAssetsRequest.Locale string json:locale
 field RenderAssetsRequest.PageKind string json:page_kind
 field ReportLink.Install string json:install
@@ -3803,15 +3849,69 @@ field TableExport.RowCount int json:row_count
 field TableExport.Rows [][]json.RawMessage json:rows
 field TableExport.Truncated bool json:truncated
 field TableExport.Types map[string]string json:types
+field TaxAddress.City string json:city
+field TaxAddress.Country string json:country
+field TaxAddress.Line1 string json:line1
+field TaxAddress.PostalCode string json:postal_code
+field TaxAddress.Region string json:region
+field TaxCommitRequest.Currency string json:currency
+field TaxCommitRequest.Key string json:key
+field TaxCommitRequest.QuoteID string json:quote_id
+field TaxCommitRequest.Reference string json:reference
+field TaxCommitRequest.SoldAt time.Time json:sold_at
+field TaxCommitRequest.TaxMinor int64 json:tax_minor
 field TaxImportRegimeValue.Basis string json:basis
 field TaxImportRegimeValue.Currency string json:currency
 field TaxImportRegimeValue.Scheme string json:scheme
 field TaxImportRegimeValue.ThresholdMinor int64 json:threshold_minor
 field TaxNoticeValue.Text string json:text
+field TaxPart.AmountMinor int64 json:amount_minor
+field TaxPart.Name string json:name
+field TaxPart.RatePercent string json:rate_percent
+field TaxPlace.Country string json:country
+field TaxPlace.Region string json:region
+field TaxProviderAnswer.Description TaxProviderDescription
+field TaxProviderAnswer.Provider string
+field TaxProviderDescription.Name string json:name
+field TaxProviderDescription.NotReady string json:not_ready
+field TaxProviderDescription.Places []TaxPlace json:places
+field TaxProviderDescription.Ready bool json:ready
+field TaxProviderDescription.Test bool json:test
+field TaxQuoteFee.AmountMinor int64 json:amount_minor
+field TaxQuoteFee.Key string json:key
+field TaxQuoteFee.TaxClass string json:tax_class
+field TaxQuoteLine.AmountMinor int64 json:amount_minor
+field TaxQuoteLine.Goods bool json:goods
+field TaxQuoteLine.Key string json:key
+field TaxQuoteLine.NotTaxed bool json:not_taxed
+field TaxQuoteLine.Quantity int64 json:quantity
+field TaxQuoteLine.TaxClass string json:tax_class
+field TaxQuoteRequest.BuyerExempt bool json:buyer_exempt
+field TaxQuoteRequest.Currency string json:currency
+field TaxQuoteRequest.Fees []TaxQuoteFee json:fees
+field TaxQuoteRequest.From *TaxAddress json:from
+field TaxQuoteRequest.Lines []TaxQuoteLine json:lines
+field TaxQuoteRequest.PricesIncludeTax bool json:prices_include_tax
+field TaxQuoteRequest.Shipping *int64 json:shipping_minor
+field TaxQuoteRequest.SoldAt *time.Time json:sold_at
+field TaxQuoteRequest.To TaxAddress json:to
+field TaxQuoteResult.Fees []TaxedItem json:fees
+field TaxQuoteResult.Lines []TaxedItem json:lines
+field TaxQuoteResult.Message string json:message
+field TaxQuoteResult.NotCollecting bool json:not_collecting
+field TaxQuoteResult.QuoteID string json:quote_id
+field TaxQuoteResult.RecordUntil *time.Time json:record_until
+field TaxQuoteResult.Shipping *TaxedItem json:shipping
+field TaxQuoteResult.Status string json:status
+field TaxQuoteResult.TaxMinor int64 json:tax_minor
 field TaxRateValue.Compound bool json:compound
 field TaxRateValue.Priority int json:priority
 field TaxRateValue.RatePercent float64 json:rate_percent
 field TaxRateValue.Scheme string json:scheme
+field TaxRecordResult.Code string json:code
+field TaxRecordResult.Message string json:message
+field TaxRecordResult.RecordID string json:record_id
+field TaxRecordResult.Status string json:status
 field TaxReferenceNext.ValidFrom string json:valid_from
 field TaxReferenceNext.Value json.RawMessage json:value
 field TaxReferenceRow.Country string json:country
@@ -3827,6 +3927,19 @@ field TaxReferenceRow.ValidFrom string json:valid_from
 field TaxReferenceRow.ValidTo string json:valid_to
 field TaxReferenceRow.Value json.RawMessage json:value
 field TaxRegistrationValue.Scheme string json:scheme
+field TaxReverseRequest.All bool json:all
+field TaxReverseRequest.Currency string json:currency
+field TaxReverseRequest.Fees []TaxReversedItem json:fees
+field TaxReverseRequest.Key string json:key
+field TaxReverseRequest.Lines []TaxReversedItem json:lines
+field TaxReverseRequest.RecordID string json:record_id
+field TaxReverseRequest.Reference string json:reference
+field TaxReverseRequest.ReversedAt time.Time json:reversed_at
+field TaxReverseRequest.Shipping *TaxReversedItem json:shipping
+field TaxReversedItem.AmountMinor int64 json:amount_minor
+field TaxReversedItem.Key string json:key
+field TaxReversedItem.Quantity int64 json:quantity
+field TaxReversedItem.TaxMinor int64 json:tax_minor
 field TaxTable.On string json:on
 field TaxTable.Rows []TaxReferenceRow json:rows
 field TaxTable.Version string json:version
@@ -3835,6 +3948,9 @@ field TaxThresholdValue.Counts string json:counts
 field TaxThresholdValue.Currency string json:currency
 field TaxThresholdValue.Period string json:period
 field TaxThresholdValue.Scheme string json:scheme
+field TaxedItem.Key string json:key
+field TaxedItem.Parts []TaxPart json:parts
+field TaxedItem.TaxMinor int64 json:tax_minor
 field TemplatedEmail.Data map[string]any
 field TemplatedEmail.IdempotencyKey string
 field TemplatedEmail.Key string
@@ -4136,6 +4252,7 @@ func ShopInvoiceEventOf(string) (string)
 func ShopInvoiceEventTypes() ([]string)
 func ShopInvoicesMethods(ShopInvoicesProvider) ([]ServiceMethod)
 func ShopLedgerMethods(ShopLedgerProvider) ([]ServiceMethod)
+func ShopTaxMethods(ShopTaxProvider) ([]ServiceMethod)
 func ShowPricesIncludingTax(context.Context) (bool)
 func ShowsPricesIncludingTax(*http.Request) (bool)
 func SortShopLedgerTotals([]ShopLedgerTotal)
@@ -4152,6 +4269,9 @@ func Supports([]string, string) (bool)
 func SupportsOf(PaymentMethod) ([]string)
 func SuppressionReasons() ([]string)
 func TaxCategoryOf(string) (string)
+func TaxProviderCountries() ([]string)
+func TaxProviderMethods(TaxProvider) ([]ServiceMethod)
+func TaxRecordCodes() ([]string)
 func TestHintFor(map[string]string, string) (string)
 func TextBody(string) (json.RawMessage)
 func TrashRestoreEffects() ([]Effect)
@@ -4289,6 +4409,7 @@ imethod ShopInvoicesProvider.ShopInvoicesTotals(context.Context, ShopInvoicesTot
 imethod ShopLedgerProvider.ShopLedger(context.Context, ShopLedgerReadRequest) (ShopLedgerFacts, error)
 imethod ShopLedgerProvider.ShopLedgerPeriod(context.Context, ShopLedgerListRequest) (ShopLedgerFacts, error)
 imethod ShopLedgerProvider.ShopLedgerSums(context.Context, ShopLedgerTotalsRequest) (ShopLedgerTotalsAnswer, error)
+imethod ShopTaxProvider.SalesByRegion(context.Context, RegionSalesRequest) (RegionSalesAnswer, error)
 imethod SubscriptionLinksProvider.MethodUpdateLink(context.Context, SubscriptionMethodLinkRequest) (SubscriptionLinkAnswer, error)
 imethod SubscriptionLinksProvider.RenewalPayLink(context.Context, SubscriptionPayLinkRequest) (SubscriptionLinkAnswer, error)
 imethod SubscriptionsProvider.PlaceRenewal(context.Context, SubscriptionRenewalRequest) (SubscriptionRenewalAnswer, error)
@@ -4300,6 +4421,10 @@ imethod SubscriptionsProvider.SubscriptionAgreement(context.Context, Subscriptio
 imethod SubscriptionsProvider.SubscriptionAgreements(context.Context, SubscriptionAgreementsRequest) (SubscriptionAgreementsAnswer, error)
 imethod SubscriptionsProvider.UndoRenewal(context.Context, UndoInput) (SubscriptionWriteAnswer, error)
 imethod SubscriptionsProvider.UndoSubscriptionPlan(context.Context, UndoInput) (SubscriptionWriteAnswer, error)
+imethod TaxProvider.CommitTax(context.Context, TaxCommitRequest) (TaxRecordResult, error)
+imethod TaxProvider.DescribeTax(context.Context) (TaxProviderDescription, error)
+imethod TaxProvider.QuoteTax(context.Context, TaxQuoteRequest) (TaxQuoteResult, error)
+imethod TaxProvider.ReverseTax(context.Context, TaxReverseRequest) (TaxRecordResult, error)
 imethod WidgetChecker.CheckWidget(context.Context, WidgetCheckRequest) ([]WidgetWarning, error)
 imethod WidgetProvider.RenderWidget(context.Context, WidgetRenderRequest) (string, error)
 imethod WidgetProvider.Widgets() ([]WidgetDef)
@@ -4453,6 +4578,7 @@ method (*Services) Call(context.Context, string, string, any, ServiceCallOptions
 method (*Services) CatalogDescription(context.Context) (CatalogDescription, error)
 method (*Services) CatalogPage(context.Context, CatalogPageRequest) (CatalogPage, error)
 method (*Services) CatalogProduct(context.Context, string) (CatalogProductResult, error)
+method (*Services) CommitTax(context.Context, string, TaxCommitRequest) (TaxRecordResult, error)
 method (*Services) CreateShippingLabel(context.Context, string, LabelRequest) (LabelResult, error)
 method (*Services) CustomerGroups(context.Context) (GroupsReadAnswer, error)
 method (*Services) DeliveredSKUs(context.Context) (map[string]bool, error)
@@ -4470,6 +4596,7 @@ method (*Services) PlanShopImport(context.Context, string, ShopImportActRequest)
 method (*Services) ProductOptionsOf(context.Context, string) (OptionsGetAnswer, error)
 method (*Services) PutFulfilmentProduct(context.Context, string, FulfilmentProduct) (FulfilmentProductAnswer, error)
 method (*Services) PutShopImportRecords(context.Context, string, ShopImportBatch) (ShopImportAnswer, error)
+method (*Services) QuoteTax(context.Context, string, TaxQuoteRequest) (TaxQuoteResult, error)
 method (*Services) RemoveCustomerGroup(context.Context, string, string) (GroupWriteAnswer, error)
 method (*Services) RemoveFulfilmentProduct(context.Context, string, string) (FulfilmentWriteAnswer, error)
 method (*Services) RemoveProductAccess(context.Context, string, string) (GroupWriteAnswer, error)
@@ -4477,6 +4604,8 @@ method (*Services) RenewalPayLink(context.Context, SubscriptionPayLinkRequest) (
 method (*Services) ReportFulfilment(context.Context, string, FulfilmentReportRequest) (FulfilmentWriteAnswer, error)
 method (*Services) ResolveAddress(context.Context, string, AddressResolveRequest) (AddressResolveAnswer, error)
 method (*Services) ResolveMarketingContact(context.Context, string) (MarketingResolveAnswer, error)
+method (*Services) ReverseTax(context.Context, string, TaxReverseRequest) (TaxRecordResult, error)
+method (*Services) SalesByRegion(context.Context, RegionSalesRequest) (RegionSalesAnswer, error)
 method (*Services) SetAttribute(context.Context, string, AttributeSetRequest) (AttributeWriteAnswer, error)
 method (*Services) SetCustomerGroup(context.Context, string, GroupRequest) (GroupWriteAnswer, error)
 method (*Services) SetEInvoiceStatus(context.Context, string, EInvoiceStatusRequest) (EInvoiceStatusAnswer, error)
@@ -4499,6 +4628,7 @@ method (*Services) ShopLedgerPeriod(context.Context, ShopLedgerListRequest) (Sho
 method (*Services) ShopLedgerSums(context.Context, ShopLedgerTotalsRequest) (ShopLedgerTotalsAnswer, error)
 method (*Services) ShopOrder(context.Context, string) (ShopOrderResult, error)
 method (*Services) SuggestAddresses(context.Context, string, AddressSuggestRequest) (AddressSuggestAnswer, error)
+method (*Services) TaxProviders(context.Context, string) ([]TaxProviderAnswer, []ServiceMiss, error)
 method (*Services) TrackShipment(context.Context, string, TrackRequest) (TrackResult, error)
 method (*Services) UnassignFulfilmentItem(context.Context, string, string) (FulfilmentWriteAnswer, error)
 method (*Services) UndoAttribute(context.Context, string, string) (AttributeWriteAnswer, error)
@@ -4695,6 +4825,8 @@ method (ProvidedAccountSection) ID() (string)
 method (RatesRequest) Validate() (error)
 method (RatesResult) Validate() (error)
 method (Recommendation) Target() (string)
+method (RegionSalesAnswer) ValidateFor(RegionSalesRequest) (error)
+method (RegionSalesRequest) Validate() (error)
 method (ReportLink) Validate() (error)
 method (ReportStatus) Validate() (error)
 method (RewardCreditRequest) Validate() (error)
@@ -4759,11 +4891,18 @@ method (SubscriptionRenewalAnswer) Validate() (error)
 method (SubscriptionRenewalRequest) Validate() (error)
 method (SubscriptionStopRequest) Validate() (error)
 method (SubscriptionWriteAnswer) Validate() (error)
+method (TaxCommitRequest) Validate() (error)
+method (TaxProviderDescription) Covers(string, string) (bool)
+method (TaxProviderDescription) Validate() (error)
+method (TaxQuoteRequest) Validate() (error)
+method (TaxQuoteResult) ValidateFor(TaxQuoteRequest) (error)
+method (TaxRecordResult) Validate() (error)
 method (TaxReferenceRow) ImportRegime() (TaxImportRegimeValue, bool)
 method (TaxReferenceRow) Notice() (TaxNoticeValue, bool)
 method (TaxReferenceRow) Rate() (TaxRateValue, bool)
 method (TaxReferenceRow) Registration() (TaxRegistrationValue, bool)
 method (TaxReferenceRow) Threshold() (TaxThresholdValue, bool)
+method (TaxReverseRequest) Validate() (error)
 method (TaxTable) Of(string) ([]TaxReferenceRow)
 method (TrackRequest) Validate() (error)
 method (TrackResult) Validate() (error)
@@ -5157,6 +5296,9 @@ type RatesResult
 type Recommendation
 type Reference
 type RefundRefusal
+type RegionSales
+type RegionSalesAnswer
+type RegionSalesRequest
 type RenderAssetsRequest
 type ReportLink
 type ReportMetric
@@ -5287,6 +5429,7 @@ type ShopOrderEvent
 type ShopOrderLine
 type ShopOrderRequest
 type ShopOrderResult
+type ShopTaxProvider
 type ShownChosenAmount
 type ShownOptionChoice
 type ShownOptionGroup
@@ -5340,14 +5483,29 @@ type SubscriptionWriteAnswer
 type SubscriptionsProvider
 type SuppressResult
 type TableExport
+type TaxAddress
+type TaxCommitRequest
 type TaxImportRegimeValue
 type TaxNoticeValue
+type TaxPart
+type TaxPlace
+type TaxProvider
+type TaxProviderAnswer
+type TaxProviderDescription
+type TaxQuoteFee
+type TaxQuoteLine
+type TaxQuoteRequest
+type TaxQuoteResult
 type TaxRateValue
+type TaxRecordResult
 type TaxReferenceNext
 type TaxReferenceRow
 type TaxRegistrationValue
+type TaxReverseRequest
+type TaxReversedItem
 type TaxTable
 type TaxThresholdValue
+type TaxedItem
 type TemplatedEmail
 type Term
 type TermContentIDs
