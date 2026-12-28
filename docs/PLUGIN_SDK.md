@@ -4233,6 +4233,10 @@ door D0. Both experimental, every method agent class `none`.
   is per language, picked by `LabelIn`; `AttributeField.CheckValue` is the one rule for a value (an `AttributeValueError`
   with a code the shop words); `AttributeField.FormField` is it in the `PageForm` vocabulary; `AttributeInputName` names
   its input on the shop's pages.
+- **A field filled in from the buyer's browser** (`AttributeField.Remembered`, v0.98.0; ATTRIBUTES.md §3a): once the visitor
+  agreed on your page, `RememberAttribute` keeps the value in a first-party cookie named by `AttributeCookieName`, for at most
+  `MaxAttributeRemembered`; the shop draws the checkout with what `RememberedAttribute` answers, where the buyer sees it and can
+  clear it; `ForgetAttribute` takes it back.
 - The shop implements `AttributeValuesProvider` (`AttributeValuesMethods`): `values.get` (`AttributeValuesRequest` of an
   `AttributeTarget` → `AttributeValuesAnswer`), `value.set` (`AttributeSetRequest`) and `value.undo` (`UndoInput`), each
   answering an `AttributeWriteAnswer` — the record, or `refused` with a code: a refusal is a result, never an error.
@@ -4291,6 +4295,19 @@ category is `TaxCategoryOf`), a `ShopInvoiceNationalVAT` when its currency is no
 is about, a `ShopInvoiceCorrected` on a correction, and the order's `ShopInvoicePayment`s. Test against
 `nildatest.ShopInvoices` (`NewShopInvoices`).
 
+### An order's sales tax, worked out by a tax service (`tax.provider/v1` and `shop.tax/v1`, experimental)
+
+`docs/TAX_PROVIDER.md` is the whole of it (`taxprovider.go`, `shoptax.go`). The plugin that connects a tax service implements
+`TaxProvider`, for places in `TaxProviderCountries()`; `TaxProviderMethods` answers and `Serve` finds it by itself: `describe`
+(`TaxProviderDescription` of `TaxPlace`s), `quote` (`TaxQuoteRequest` of `TaxQuoteLine`s and `TaxQuoteFee`s to a `TaxAddress` →
+`TaxQuoteResult` of `TaxedItem`s, each of `TaxPart`s, within `TaxQuoteBudget`), `commit` (`TaxCommitRequest`) and `reverse`
+(`TaxReverseRequest` of `TaxReversedItem`s), both answered with a `TaxRecordResult` whose refusal is one of
+`TaxRecordCodes()`. The shop asks with `Services.TaxProviders` (a `TaxProviderAnswer` each), `Services.QuoteTax`,
+`Services.CommitTax` and `Services.ReverseTax`: a provider that does not answer is `TaxUnavailable` or `TaxNotNow`, never a
+zero. The other way, the shop implements `ShopTaxProvider` (`ShopTaxMethods`) and a plugin reads `Services.SalesByRegion`
+(`RegionSalesRequest` → `RegionSalesAnswer` of `RegionSales`): sums by region and month, nothing of a buyer. Test against
+`nildatest.StubTax` (`NewStubTax`) and `nildatest.ShopTax`.
+
 ### The shop's money movements (`shop.ledger/v1`, experimental)
 
 `docs/SHOP_LEDGER.md` is the whole of it (`shopledger.go`). For a plugin that keeps books: every payment, refund, chargeback
@@ -4339,6 +4356,21 @@ that connects a supplier asks with `Services.AssignFulfilmentItem`, `UnassignFul
 `RemoveFulfilmentProduct`, `FulfilmentHandovers`, `FulfilmentHandover`, `ReportFulfilment`, `AddFulfilmentParcel` and
 `VoidFulfilmentParcel`, and decodes the shop's "look now" with `DecodeFulfilmentRequested` (`FulfilmentRequested`). Test
 against `nildatest.FulfilmentShop` (`NewFulfilmentShop`).
+
+### Sales made on a marketplace (`shop.channels/v1`, experimental)
+
+`docs/SHOP_CHANNELS.md` is the whole of it (`shopchannels.go`). The shop implements `ChannelShop`; `ChannelMethods`
+answers `stock.get` (`ChannelStockRequest` → `ChannelStockAnswer` of `ChannelStock`), `stock.hold` (`ChannelHoldRequest` of
+`ChannelQuantity`s → `ChannelHoldAnswer`; its undo `stock.release`), `order.record` (`ChannelOrder` of `ChannelLine`s →
+`ChannelOrderAnswer`), `order.get` (`ChannelOrderGetRequest` → `ChannelOrderGetAnswer`, a `ChannelOrderState` of
+`ChannelOrderLine`s and `ChannelParcel`s), `order.ship` (`ChannelShipment`), `order.cancel` (`ChannelCancellation`),
+`order.refund` (`ChannelRefund` of `ChannelRefundLine`s; `order.ship`, `order.cancel` and a parcel name units as
+`ChannelParcelLine`s), `order.notice` (`ChannelNotice`) and `buyers.forget` (`ChannelForgetRequest` →
+`ChannelForgetAnswer`, `Services.ForgetChannelBuyers`); `order.ship`, `order.cancel`, `order.refund`, `order.notice` and
+`stock.release` answer a `ChannelWriteAnswer`, and a `Refused` is one of `ChannelRefusals()`. `Serve` finds it by itself. A marketplace plugin asks
+with `Services.ChannelStock`, `HoldChannelStock`, `ReleaseChannelStock`, `RecordChannelOrder`, `ChannelOrderState`,
+`ShipChannelOrder`, `CancelChannelOrder`, `RefundChannelOrder` and `NoteChannelOrder`; each makes its write's key itself.
+`ship_to.email` is always empty. Test against `nildatest.ChannelShop` (`NewChannelShop`).
 
 ### Customer groups, member prices and members-only products (`shop.groups/v1`, experimental)
 

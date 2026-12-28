@@ -47,6 +47,15 @@ absent) and until then `agreement.resume` takes the stop back. After it, a new a
 A renewal's lines never ask more of an item than the agreement has (`over_agreement`): a bigger order needs a new
 agreement, made with the buyer present. A delivery no longer offered is `delivery_unavailable`.
 
+**Held, not ended.** Three refusals of `renewal.place` and `renewal.quote` say the agreement stands and this cycle cannot
+be placed for now: `tax_unavailable` (no sales tax rate covers the address, or it lacks what the rate needs),
+`sales_closed` (the shop cannot take a real payment at the moment) and `age_restricted` (an age rule holds it until the
+buyer confirms their age or the owner opens the sale). Nothing was charged. The plugin costs the cycle no dunning
+attempt, sends no failed-payment mail, asks again later and shows the merchant why. A plugin built before these codes
+reads such an answer as an error, so it too charges nothing and asks again. But on a retry of a declined charge it asks
+only until the date its failed-payment mail named, and then gives the subscription up: it can pause or end one that is
+only held. So a site needs the subscriptions plugin that knows these codes before the shop that answers them.
+
 **Cycles and Core.** The shop numbers an agreement's cycles from 1, the order that started it, paid on the buyer's own
 checkout session — the cycles of this contract. Core's (door D5) number the charges after sign-up from 1: each
 renewal's off-session charge carries `PaymentChargeParams.Agreement` = the agreement's id and `Cycle` = the
