@@ -829,8 +829,8 @@ func TestARowActionsRefusalIsTheOwnersReasonAndNotAFailure(t *testing.T) {
 	// The code Core reads as an answer, for the consumer's hooks as for a person's: Unknown and nothing else —
 	// which is why Serve sends every handler error as Unknown and a panic as Internal (serve.go's asAnswer and
 	// recoverCall, held by TestAHandlersErrorReachesCoreAsItsAnswer and TestAPanicInTheAuthorsCodeFailsTheCallNotTheProcess).
-	if !strings.Contains(calls, "answersAgain = hookRule{errorIsAnswer: true}") ||
-		!strings.Contains(calls, "HookPaymentSessionUpdated: answersAgain,") {
+	if !strings.Contains(calls, "toldAgain = hookRule{errorIsAnswer: true, byItself: true}") ||
+		!strings.Contains(calls, "HookPaymentSessionUpdated: toldAgain,") {
 		t.Error("core's call table no longer reads Unknown as the consumer's answer — re-read serve.go's asAnswer and ANY_LANGUAGE's code")
 	}
 	if !regexp.MustCompile(`\bmaxValidationMsgLen\s*=\s*300\b`).MatchString(fields) {
