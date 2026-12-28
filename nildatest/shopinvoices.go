@@ -15,7 +15,7 @@ import (
 
 // ShopInvoices is a fake shop for a plugin that uses shop.invoices/v1 (SHOP_INVOICES.md): it issues documents as the
 // shop would — each the next sequence, its totals worked out from its lines and checked by the SDK — answers the three
-// reads, and keeps the electronic copy's status by the shop's own rule (nilda.EInvoiceMayFollow, one plugin at a time,
+// reads (a deposit's documents only WithDeposits), and keeps the electronic copy's status by the shop's own rule (nilda.EInvoiceMayFollow, one plugin at a time,
 // one write per key). Register it on a Services desk: desk.Provider("ecommerce", shop).
 type ShopInvoices struct {
 	mu     sync.Mutex
@@ -80,6 +80,22 @@ func (s *ShopInvoices) Issue(d nilda.ShopInvoice, email string) (nilda.ShopInvoi
 	s.docs = append(s.docs, d)
 	s.emails[d.InvoiceID] = email
 	return d, nil
+}
+
+// toldTo is the documents as a reader hears them: without a deposit's, and without what an invoice takes off for one, unless it asked
+// WithDeposits.
+func toldTo(docs []nilda.ShopInvoice, deposits bool) []nilda.ShopInvoice {
+	if deposits {
+		return docs
+	}
+	var out []nilda.ShopInvoice
+	for _, d := range docs {
+		if !nilda.ShopDepositKind(d.Kind) {
+			d.Deposits = nil
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 // AskFor is the shop asking for minor of an issued invoice from now on (AskedMinor): 0 once it was paid, or while a hold stands.
@@ -148,7 +164,7 @@ func (s *ShopInvoices) page(docs []nilda.ShopInvoice, limit int, contact bool) (
 func (s *ShopInvoices) ShopInvoice(_ context.Context, req nilda.ShopInvoiceRequest) (nilda.ShopInvoiceAnswer, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, d := range s.docs {
+	for _, d := range toldTo(s.docs, req.WithDeposits) {
 		if d.InvoiceID == req.InvoiceID || (req.Number != "" && strings.EqualFold(d.Number, req.Number)) {
 			found := s.seen(d, req.WithContact)
 			return nilda.ShopInvoiceAnswer{Found: true, Invoice: &found}, nil
@@ -163,7 +179,7 @@ func (s *ShopInvoices) ShopInvoices(_ context.Context, req nilda.ShopInvoicesReq
 	defer s.mu.Unlock()
 	after, _ := strconv.ParseInt(req.After, 10, 64)
 	var docs []nilda.ShopInvoice
-	for _, d := range s.docs {
+	for _, d := range toldTo(s.docs, req.WithDeposits) {
 		if d.Sequence > after && d.IssueDate >= req.IssuedFrom && d.IssueDate <= req.IssuedTo &&
 			(len(req.Kinds) == 0 || slices.Contains(req.Kinds, d.Kind)) && (!req.OnlyBusiness || d.Buyer.Business) {
 			docs = append(docs, d)
@@ -182,7 +198,7 @@ func (s *ShopInvoices) ShopInvoicesTotals(_ context.Context, req nilda.ShopInvoi
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var docs []nilda.ShopInvoice
-	for _, d := range s.docs {
+	for _, d := range toldTo(s.docs, req.WithDeposits) {
 		if d.IssueDate >= req.IssuedFrom && d.IssueDate <= req.IssuedTo {
 			docs = append(docs, d)
 		}
@@ -195,7 +211,7 @@ func (s *ShopInvoices) ShopInvoicesIssued(_ context.Context, req nilda.ShopIssue
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var docs []nilda.ShopInvoice
-	for _, d := range s.docs {
+	for _, d := range toldTo(s.docs, req.WithDeposits) {
 		if d.Sequence > req.AfterSequence {
 			docs = append(docs, d)
 		}
