@@ -1006,6 +1006,10 @@ const RouteKeyHeader
 const RunKindAutomation
 const RunKindBuild
 const RunKindCall
+const ScheduleDaily
+const ScheduleManual
+const ScheduleMonthly
+const ScheduleWeekly
 const SchemaBackOrder
 const SchemaDiscontinued
 const SchemaInStock
@@ -2804,6 +2808,7 @@ field PaymentsAccountReport.Connected bool json:connected
 field PaymentsAccountReport.Note string json:note
 field PaymentsAccountReport.Payouts PaymentsAccountPayouts json:payouts
 field PaymentsAccountReport.ReadAt string json:read_at
+field PaymentsAccountReport.Schedule *PaymentsPayoutSchedule json:schedule
 field PaymentsAccountReport.TestMode *bool json:test_mode
 field PaymentsBalanceLine.AvailableMinor *int64 json:available_minor
 field PaymentsBalanceLine.CardsMinor *int64 json:cards_minor
@@ -2822,6 +2827,9 @@ field PaymentsPayout.Currency string json:currency
 field PaymentsPayout.ExpectedOn string json:expected_on
 field PaymentsPayout.FailureMessage string json:failure_message
 field PaymentsPayout.Status string json:status
+field PaymentsPayoutSchedule.Interval string json:interval
+field PaymentsPayoutSchedule.MonthDays []int json:month_days
+field PaymentsPayoutSchedule.Weekdays []string json:weekdays
 field PaymentsReadiness.Gateways []PaymentGatewayState json:gateways
 field PaymentsReadiness.MethodsOn int json:methods_on
 field PaymentsReadiness.Test bool json:test
@@ -5209,6 +5217,7 @@ type PaymentsAccountReport
 type PaymentsAccountRequest
 type PaymentsBalanceLine
 type PaymentsPayout
+type PaymentsPayoutSchedule
 type PaymentsReadiness
 type PermissionDecl
 type PersonalDataHolder

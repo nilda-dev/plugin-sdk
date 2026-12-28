@@ -1,7 +1,7 @@
 # The merchant's own money at the gateway — `payments.account/v1`
 
 **Experimental.** A payment plugin **provides** it; **only the site's shop calls it** (commerce CM-24). It reads: the
-gateway's balance and its latest payouts to the merchant's bank, asked at the gateway at the moment of the call. No method
+gateway's balance, its latest payouts to the merchant's bank and its payout schedule, asked at the gateway at the moment of the call. No method
 moves money, asks for a payout or changes a payout schedule, and none may be added to this contract.
 
 ## Decision (2026-12-27)
@@ -40,5 +40,6 @@ of item 5. Without them any plugin with `service_consumer` could read the mercha
 | `balance.reserves_reported` | whether `held_minor` comes from the gateway's own report of money held back |
 | `payouts.list[]` | amount, currency, `status`, `created_on`, `expected_on`, `automatic`, `bank_name`, `bank_last4`; `more` when there are older ones. A positive amount goes towards the merchant's bank, a negative one was taken from it |
 | `payouts.since_days` | set when the list reaches back only that far |
+| `schedule` | how often the gateway pays out on its own: `interval` `manual`, `daily`, `weekly` (with `weekdays`) or `monthly` (with `month_days`). Absent when the gateway did not say; nothing is then drawn about it |
 
 `read_at` is when the provider asked the gateway; a gateway's own figures can be older, and `note` says so.

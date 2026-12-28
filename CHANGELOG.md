@@ -29,7 +29,7 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   at most `MaxTermContentIDs` (20,000), and the total. A Core without the route answers 404: page with `TermContent` there.
   `nildatest.Site` serves it.
 - **`payments.account/v1`** (experimental; docs/PAYMENTS_ACCOUNT.md): a payment plugin says what the merchant's account at
-  the gateway holds and what it paid out; the site's shop asks. Read only. `PaymentsAccountProvider`,
+  the gateway holds, what it paid out and, when the gateway says, how often it pays out (`PaymentsPayoutSchedule`); the site's shop asks. Read only. `PaymentsAccountProvider`,
   `Services.PaymentsAccounts`. **A Core must have core#1457 (only the shop may call it, only a payment gateway may
   provide it) before its SDK pin is raised to a tag that carries this contract.**
 - **`CommerceEndpoints.Challenge`** (EXPERIMENTAL; `challenge.go`; docs/COMMERCE.md): a shop may name the bot check its

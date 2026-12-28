@@ -51,6 +51,9 @@ type PaymentsAccountReport struct {
 	ReadAt  string                 `json:"read_at" contract:"pattern=time"`
 	Balance PaymentsAccountBalance `json:"balance"`
 	Payouts PaymentsAccountPayouts `json:"payouts"`
+	// Schedule is how often the gateway pays the merchant's bank on its own. Absent when the gateway did not say, and
+	// then whoever draws the figures says nothing about it.
+	Schedule *PaymentsPayoutSchedule `json:"schedule,omitempty"`
 	// Note is the plugin's own sentence about the figures, such as how old they can be.
 	Note string `json:"note,omitempty" contract:"len=0-300"`
 }
@@ -111,8 +114,28 @@ type PaymentsPayout struct {
 	FailureMessage string `json:"failure_message,omitempty" contract:"len=0-300,pattern=line"`
 }
 
-// Validate holds the two rules no schema says: a part that was not read holds no figure, and a bank's name carries no run
-// of digits long enough to be an account's.
+// How often a gateway pays out on its own (PaymentsPayoutSchedule.Interval).
+const (
+	// ScheduleManual: nothing is paid out until somebody asks the gateway for it.
+	ScheduleManual  = "manual"
+	ScheduleDaily   = "daily"
+	ScheduleWeekly  = "weekly"
+	ScheduleMonthly = "monthly"
+)
+
+// PaymentsPayoutSchedule is the gateway's payout schedule, as the gateway states it. It is read, never set.
+// NOT PROVEN for Stripe: its documentation describes the read for connected accounts only, and nobody has tried it for a
+// merchant's own account. Where the gateway refuses, a plugin says no schedule.
+type PaymentsPayoutSchedule struct {
+	Interval string `json:"interval" contract:"enum=manual|daily|weekly|monthly"`
+	// Weekdays are the days of a weekly schedule, in English and lower case; empty when the gateway did not say.
+	Weekdays []string `json:"weekdays,omitempty" contract:"items=0-7,enum=monday|tuesday|wednesday|thursday|friday|saturday|sunday"`
+	// MonthDays are the days of the month of a monthly schedule; empty when the gateway did not say.
+	MonthDays []int `json:"month_days,omitempty" contract:"items=0-31,min=1,max=31"`
+}
+
+// Validate holds the rules no schema says: a part that was not read holds no figure, a schedule's days are of its own
+// interval, and a bank's name carries no run of digits long enough to be an account's.
 func (r PaymentsAccountReport) Validate() error {
 	if r.ReadAt == "" {
 		return fmt.Errorf("nilda: %s: read_at is empty", ContractPaymentsAccount)
@@ -122,6 +145,11 @@ func (r PaymentsAccountReport) Validate() error {
 	}
 	if r.Payouts.State != AccountRead && (len(r.Payouts.List) > 0 || r.Payouts.More) {
 		return fmt.Errorf("nilda: %s: payouts that are %q carry a list", ContractPaymentsAccount, r.Payouts.State)
+	}
+	if sc := r.Schedule; sc != nil {
+		if (len(sc.Weekdays) > 0 && sc.Interval != ScheduleWeekly) || (len(sc.MonthDays) > 0 && sc.Interval != ScheduleMonthly) {
+			return fmt.Errorf("nilda: %s: a %q schedule carries the days of another interval", ContractPaymentsAccount, sc.Interval)
+		}
 	}
 	for _, p := range r.Payouts.List {
 		digits := 0

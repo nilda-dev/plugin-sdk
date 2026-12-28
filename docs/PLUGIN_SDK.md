@@ -4543,7 +4543,7 @@ shop's offers or quotes it was bought through (`ShopOrderLine.OfferID`, `ShopOrd
 `docs/PAYMENTS_ACCOUNT.md` is the whole of it (`paymentsaccount.go`). A payment plugin implements
 `PaymentsAccountProvider`, and `PaymentsAccountMethods` answers for it, a `PaymentsAccountReport` checked before it
 leaves: its `PaymentsAccountBalance` (one `PaymentsBalanceLine` per currency) and its `PaymentsAccountPayouts` (a list of
-`PaymentsPayout`). The request, `PaymentsAccountRequest`, carries nothing. The site's shop asks every provider with
+`PaymentsPayout`), and, when the gateway says it, a `PaymentsPayoutSchedule`. The request, `PaymentsAccountRequest`, carries nothing. The site's shop asks every provider with
 `Services.PaymentsAccounts`, which answers one `GatewayAccount` per gateway. Read only; an amount not said is absent.
 
 ## 6. What Core guarantees, and what it does not

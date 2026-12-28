@@ -67,6 +67,18 @@ func TestAPaymentsAccountRefusesWhatWouldMislead(t *testing.T) {
 			r.Payouts = PaymentsAccountPayouts{State: AccountRead, List: []PaymentsPayout{{Currency: "EUR", Status: PayoutPaid, BankLast4: "123456"}}}
 		},
 		"a state nobody knows": func(r *PaymentsAccountReport) { r.Payouts.State = "fine" },
+		"a schedule of no known interval": func(r *PaymentsAccountReport) {
+			r.Schedule = &PaymentsPayoutSchedule{Interval: "hourly"}
+		},
+		"weekdays on a daily schedule": func(r *PaymentsAccountReport) {
+			r.Schedule = &PaymentsPayoutSchedule{Interval: ScheduleDaily, Weekdays: []string{"monday"}}
+		},
+		"month days on a weekly schedule": func(r *PaymentsAccountReport) {
+			r.Schedule = &PaymentsPayoutSchedule{Interval: ScheduleWeekly, MonthDays: []int{1}}
+		},
+		"a day no month has": func(r *PaymentsAccountReport) {
+			r.Schedule = &PaymentsPayoutSchedule{Interval: ScheduleMonthly, MonthDays: []int{32}}
+		},
 	}
 	for name, break_ := range cases {
 		r := goodAccountReport()
@@ -74,5 +86,25 @@ func TestAPaymentsAccountRefusesWhatWouldMislead(t *testing.T) {
 		if got, err := accountAnswer(t, r); err == nil {
 			t.Errorf("%s was accepted: %s", name, got)
 		}
+	}
+}
+
+// A schedule the gateway did not say is not on the wire; one it said is, with its days.
+func TestAPaymentsAccountScheduleIsAbsentUnlessSaid(t *testing.T) {
+	got, err := accountAnswer(t, goodAccountReport())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, `"schedule"`) {
+		t.Errorf("a schedule nobody said is on the wire: %s", got)
+	}
+	r := goodAccountReport()
+	r.Schedule = &PaymentsPayoutSchedule{Interval: ScheduleWeekly, Weekdays: []string{"tuesday", "friday"}}
+	got, err = accountAnswer(t, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, `"schedule":{"interval":"weekly","weekdays":["tuesday","friday"]}`) {
+		t.Errorf("the schedule the gateway said is not on the wire: %s", got)
 	}
 }
