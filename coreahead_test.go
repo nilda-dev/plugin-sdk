@@ -41,9 +41,7 @@ var aheadOfCore = map[string]struct {
 
 	// Core landed the bot check a shop may name (v0.98.0: CommerceEndpoints.Challenge) in core #1460.
 
-	// A consumer's session by its key (v0.99.0: Payments.SessionByKey).
-	"route GET /payments/sessions": {"Core's step of the same change", []string{"internal", "payments", "rest.go"},
-		`g.GET("/sessions", h.getSessionByKey)`},
+	// Core landed the read of a consumer's session by its key (v0.99.0: GET /payments/sessions?key=).
 }
 
 // coreLacks reports whether item is SDK surface Core does not serve yet (aheadOfCore).
