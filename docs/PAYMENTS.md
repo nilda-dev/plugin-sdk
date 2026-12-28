@@ -1075,10 +1075,11 @@ strong customer authentication when the method is kept, later charges out of its
    charge whose answer was lost is held `pending`, so say "we are checking", never "nothing was charged".
    **A lost answer is not asked for after the window.** Core asks the gateway again under the same session only until a minute
    after the window ended: had the first ask never arrived, a later one would be the first real charge, made when the payer's
-   agreement was over. From then the charge stays `pending` until the processor reports it by itself or a person decides it. The
-   buyer sees an order whose payment is still being confirmed, and no second button. The merchant finds the payment under
-   Settings → Payments, counted among those that wait for a person, looks it up at the processor, and records it as paid or refused;
-   your order follows with `PaymentUpdated`.
+   agreement was over. From then on `payment.sync` asks the gateway to look the charge up, about every quarter of an hour, which
+   charges nothing: it ends paid, or refused once the processor can no longer have received it, and your order follows with
+   `PaymentUpdated`. Until then the buyer sees an order whose payment is still being confirmed, and no second button; tell them
+   when it ends refused, for they have left the page. With a gateway that does not look up (`SupportSync`) the charge waits for the
+   processor's own report, or for a person under Settings → Payments, who looks it up and records it as paid or refused.
    **Core forgets the method itself a minute after the window**, whatever its charge is doing, and you may forget it sooner. No
    update replaces such a method. A session carries one mandate: a basket that keeps the method for a subscription or a
    pre-order is not asked for this one.
