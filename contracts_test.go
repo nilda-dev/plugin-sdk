@@ -965,16 +965,24 @@ func TestThePaymentsContractTimesEachHookAsCoreDoes(t *testing.T) {
 		"HookPaymentDescribe":       "gatewayCall",
 		"HookPaymentStart":          "gatewayCall",
 		"HookPaymentRefund":         "{budget: PaymentHookBudget, errorIsAnswer: true}",
-		"HookPaymentSync":           "{budget: PaymentHookBudget, errorIsAnswer: true}",
-		"HookPaymentForget":         "{budget: PaymentHookBudget, errorIsAnswer: true}",
+		"HookPaymentSync":           "{budget: PaymentHookBudget, errorIsAnswer: true, byItself: true}",
+		"HookPaymentForget":         "{budget: PaymentHookBudget, errorIsAnswer: true, byItself: true}",
 		"HookPaymentCapture":        "{budget: PaymentHookBudget, errorIsAnswer: true}",
 		"HookPaymentVoid":           "{budget: PaymentHookBudget, errorIsAnswer: true}",
 		"HookPaymentConfirm":        "answersAgain",
-		"HookPaymentSessionUpdated": "answersAgain",
-		"HookPaymentRefundUpdated":  "answersAgain",
-		"HookPaymentDisputeUpdated": "answersAgain",
-		"HookPaymentSavedUpdated":   "answersAgain",
+		"HookPaymentSessionUpdated": "toldAgain",
+		"HookPaymentRefundUpdated":  "toldAgain",
+		"HookPaymentDisputeUpdated": "toldAgain",
+		"HookPaymentSavedUpdated":   "toldAgain",
 		"HookPaymentReprice":        "gatewayCall",
+	}
+	// The two row kinds named above, as Core defines them: an error is the consumer's answer in both; byItself (core#1463)
+	// only keeps a run of failures of what Core asks on its own apart when Core tells the owner, and changes neither the
+	// time nor what counts.
+	for _, kind := range []string{"answersAgain = hookRule{errorIsAnswer: true}", "toldAgain = hookRule{errorIsAnswer: true, byItself: true}"} {
+		if !strings.Contains(calls, kind) {
+			t.Errorf("core's call table no longer has %q — re-read payments/v1's retry_class", kind)
+		}
 	}
 	for name, row := range rows {
 		if name == "HookPaymentReprice" && coreLacks("hook "+HookPaymentReprice) {
