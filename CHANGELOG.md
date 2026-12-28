@@ -7,6 +7,16 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
+## v0.99.0 — unreleased (a row button's effect writes `always_ask` too)
+
+### Changed
+
+- **`RowAction` writes `always_ask` beside its `Effect`**, for every effect but `none`, as `SettingField` and an ability do. Core reads a button's
+  effect from 0.9.14 on and `always_ask` since before that, so the manifest says the same to each; a Core that reads both asks once, as before. A button
+  that declares `none`, or no effect, is written as it was.
+  **What you do:** nothing in code. After raising the pin, write your `plugin.json` again; a test that holds it to your Go
+  declarations is red until then. A manifest written by hand carries both words. No name was added or removed.
+
 ## v0.98.0 — 2026-12-28 (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`; a checkout field a plugin remembered in the buyer's browser; three refusals that hold a subscription's renewal, `shop.subscriptions/v1`; what the merchant's account at a payment gateway holds and paid out, `payments.account/v1`; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`, and says when its answers change, `commerce.endpoints.changed`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice; HMRC's exchange rates, `Reference().HMRCRates`; an invoice for a deposit, `shop.invoices/v1`, to a plugin that asks; a charge whose answer was lost is `pending`; a plugin delivers a product once the shop's owner lets it; a switch or a number read as text is named in the log, and `nildatest.ManifestSettings` tests a plugin with the values Core sends)
 
 **A Core older than this version refuses, whole, a manifest that names one of the four new contracts** (`tax.provider/v1`, `shop.tax/v1`,

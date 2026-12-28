@@ -1099,7 +1099,9 @@ assistant presses asks the person first, whatever a connected app was granted, u
 `Effect: EffectNone` (`"effect": "none"` in plugin.json) — a look-up, a resend of the owner's own copy. Core cannot
 tell a Refund from a Resend, so a button that declares nothing asks; so does every other effect, `EffectOutward`,
 `EffectPublish` and `EffectSpend` included, and `EffectDeletePermanent` is a person's own act. Declare `none` only
-where nobody would want to be asked. A button never declares `EffectCredential`, `EffectSignIn` or
+where nobody would want to be asked. The SDK writes `always_ask` beside every effect but `none` when a `RowAction`
+marshals (v0.99.0), as it does for a setting: Core reads a button's effect from 0.9.14 on and `always_ask` since
+before that. In a `plugin.json` written by hand, write both. A button never declares `EffectCredential`, `EffectSignIn` or
 `EffectSecretOnCard`: each names a value a person types, and a button carries none, so declare it on the settings or
 form field instead. Nor does it declare `EffectPanelCard` or `EffectPanelSecretCard`, Core's own cards for its admin
 panel (v0.94.0), `none` beside `AlwaysAsk`, or an effect Core does not know. Core refuses these
