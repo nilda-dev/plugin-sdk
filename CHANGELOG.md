@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`; a checkout field a plugin remembered in the buyer's browser; three refusals that hold a subscription's renewal, `shop.subscriptions/v1`; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice; HMRC's exchange rates, `Reference().HMRCRates`)
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`; a checkout field a plugin remembered in the buyer's browser; three refusals that hold a subscription's renewal, `shop.subscriptions/v1`; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice; HMRC's exchange rates, `Reference().HMRCRates`; deposit invoices in `shop.invoices/v1`; a switch read as text says so)
 
 ### Added
 
@@ -64,10 +64,23 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 - **`Reference().HMRCRates(ctx, at)`** and `HMRCRateSet`: HMRC's exchange rates for the month an instant falls in, in the UK, for UK VAT on
   a price in another currency. A month that is not held is `ErrHMRCRatesNotHeld`, never another month's rates; an older Core answers the
   same. `nildatest.Reference` has `SetHMRCRates`. Needs the Core release built on it.
-
+- **`shop.invoices/v1` tells of an invoice for a deposit, to a plugin that asks** (EXPERIMENTAL; docs/SHOP_INVOICES.md, section 2). `WithDeposits` on
+  its four reads answers the kinds `InvoiceKindDeposit` and `InvoiceKindDepositCredit` (`ShopDepositKind`) and, on an order's invoice, `Deposits`: the
+  deposit invoices it takes off, each a `ShopInvoiceDeposit` with its VAT per rate. `ShopInvoice.PaymentID` is the payment a deposit's invoice is for;
+  `ShopInvoice.TaxDue` what a document itself makes owed. Two events,
+  `EventDepositInvoiceIssued` and `EventDepositCreditIssued` (`ShopDepositEventTypes`); `ShopInvoiceEventTypes` stays the three it was. **A plugin that does
+  not ask is answered as before**, no new kind and no new field. One that books or declares VAT should ask: in the EU a deposit's is owed when it is paid.
+  `nildatest.ShopInvoices` holds the rule.
+- **`nildatest.ManifestSettings`** (docs/PLUGIN_SDK.md, the settings section): puts into a test Core what Core would hand
+  the plugin at Init, from `plugin.json` and the values an owner saved. It fails the test for a value Core never sends,
+  such as the word `"true"` for a switch. `SetSettings` takes any value, as before.
 
 ### Changed
 
+- **A switch or a number read with `Core.Setting` alone is named in the log when Init is done**, with the reader to use
+  (`SettingBool`, `SettingNumber`), never the value. `Setting` answers `""` for both, as it always did: two payment plugins
+  compared a switch with `"true"` this way, and it stayed off whatever the owner chose. A plugin that also asks the right
+  reader hears nothing.
 - **`MaxManifestAdminPages` is 60; it was 40** (Core D-107, amended 2026-12-27). A Core released before that refuses a
   plugin with more than forty pages whole, at install and at update, and keeps the installed version running. So a plugin
   that goes past forty names the first Core release that takes sixty: in `nilda_compat`, and as the version's required Core

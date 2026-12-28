@@ -184,6 +184,9 @@ func New(pluginKey string, granted ...string) (*nilda.Core, *Host) {
 // does with the API key, the issuer, the account id somebody entered — was the half they could not reach.
 // The keys are the bare field keys your manifest declares ("issuer"), the same shape Core delivers at Init.
 //
+// It takes any value for any key. ManifestSettings holds the values to plugin.json — a switch is true or false, never the
+// word "true" — and adds the declared defaults; prefer it.
+//
 // Call it before the code under test reads a setting; a real plugin is RESTARTED when settings change, so
 // mid-run mutation is not a state production can be in.
 func SetSettings(core *nilda.Core, values map[string]any) { nilda.SetSettingsForTest(core, values) }

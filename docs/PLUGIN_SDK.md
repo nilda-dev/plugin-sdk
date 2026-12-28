@@ -1883,6 +1883,22 @@ your declared `default`, or as `0` / `false`, and `HasSetting` is true for it on
 field with a `default` is likewise never empty. Ask `HasSetting` about the text and secret fields your
 plugin cannot work without.
 
+**`Setting` answers `""` for a checkbox and for a number**, whatever the owner chose: Core sends `true`, never the word
+`"true"`, so `core.Setting("enabled") == "true"` is off for ever. From v0.98.0 the SDK logs a warning
+when `Init` is done for each one read with `Setting` alone: it names the setting and the reader to use, never the value. Test it with the values Core really sends:
+`nildatest.ManifestSettings` (v0.98.0) reads your `plugin.json`, adds the declared defaults, and fails the test for a key
+no settings page declares or a value of the wrong type.
+
+```go
+func TestTheOwnerSwitchesItOn(t *testing.T) {
+	core, _ := nildatest.New("my-gateway")
+	nildatest.ManifestSettings(t, core, "plugin.json", map[string]any{"keep_methods": true})
+	if !core.SettingBool("keep_methods") {
+		t.Fatal("the switch is on, and the plugin reads it as off")
+	}
+}
+```
+
 Show your own rows with a `list` page:
 
 ```json
@@ -4310,6 +4326,11 @@ A `ShopInvoice` has a `ShopInvoiceSeller` (with a `ShopInvoicePayTo` while it is
 category is `TaxCategoryOf`), a `ShopInvoiceNationalVAT` when its currency is not the seller's own, the `ShopInvoiceAmends` it
 is about, a `ShopInvoiceCorrected` on a correction, and the order's `ShopInvoicePayment`s. Test against
 `nildatest.ShopInvoices` (`NewShopInvoices`).
+
+**An invoice for a deposit** (v0.98.0) is answered only to a request `WithDeposits`: the kinds `deposit` and `deposit_credit`
+(`ShopDepositKind`), and on the order's invoice a `ShopInvoiceDeposit` for each it takes off. Their events are
+`ShopDepositEventTypes()`, apart from `ShopInvoiceEventTypes()`. A plugin that books or declares VAT asks, and adds up
+`ShopInvoice.TaxDue()`: without it a deposit's VAT is booked when the goods go, not when the money came.
 
 ### An order's sales tax, worked out by a tax service (`tax.provider/v1` and `shop.tax/v1`, experimental)
 
