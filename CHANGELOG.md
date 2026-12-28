@@ -14,7 +14,7 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 - **`MandatePostPurchase`** (`post_purchase`, EXPERIMENTAL; docs/PAYMENTS.md, "A method kept for later", 6): the payer agrees at
   the checkout that their method is kept for one offer, and one press on the page after the order charges it. The mandate says how
   long it stands (`PaymentMandate.WindowMinutes`, 1 to `MaxMandateWindow`); Core takes one charge, inside the window and the amount,
-  asks no gateway again about a lost answer once the window ended, and forgets the method then. The charge says `PaymentSession.PayerPresent`: it is customer-initiated, never
+  asks for a charge whose answer was lost no more once the window ended, but has it looked up (`payment.sync`), and forgets the method then. The charge says `PaymentSession.PayerPresent`: it is customer-initiated, never
   `OffSession`. A decline or a bank that wants the payer ends it `rejected`; there is no page.
 - **`SupportPresentCharge`** (`present_charge`): a method that can make that charge. Core refuses such a mandate anywhere else, so a
   gateway written before this one is never asked. A gateway that lists it implements `SavedMethodPayer`.
