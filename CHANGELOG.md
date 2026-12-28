@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.99.0 — unreleased (one charge the payer starts after a purchase, and one after goods kept on trial; a row button's effect writes `always_ask` too)
+## v0.99.0 — unreleased (one charge the payer starts after a purchase, and one after goods kept on trial; a row button's effect writes `always_ask` too; 32 contracts in a list)
 
 ### Added
 
@@ -35,6 +35,12 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   that declares `none`, or no effect, is written as it was.
   **What you do:** nothing in code. After raising the pin, write your `plugin.json` again; a test that holds it to your Go
   declarations is red until then. A manifest written by hand carries both words. No name was added or removed.
+- **`MaxManifestContracts` is 32** (was 16), as Core's: the contracts a manifest names in each of `provides`, `requires` and `uses`. A Core
+  without the change (0.9.36 and older) refuses the seventeenth.
+  **What you do:** nothing, unless you name more than 16; then set `nilda_compat` to the first Core release after
+  0.9.36, which takes them.
+- **The documents say who may provide and call three of the shop's contracts**, as Core holds them: only the site's shop provides
+  `shop.channels/v1` and `shop.tax/v1` and calls `tax.provider/v1`; any plugin may provide `tax.provider/v1`.
 
 ## v0.98.0 — 2026-12-28 (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`; a checkout field a plugin remembered in the buyer's browser; three refusals that hold a subscription's renewal, `shop.subscriptions/v1`; what the merchant's account at a payment gateway holds and paid out, `payments.account/v1`; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`, and says when its answers change, `commerce.endpoints.changed`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice; HMRC's exchange rates, `Reference().HMRCRates`; an invoice for a deposit, `shop.invoices/v1`, to a plugin that asks; a charge whose answer was lost is `pending`; a plugin delivers a product once the shop's owner lets it; a switch or a number read as text is named in the log, and `nildatest.ManifestSettings` tests a plugin with the values Core sends)
 
