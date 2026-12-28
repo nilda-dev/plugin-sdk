@@ -7,13 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; a switch read as text says so)
-
-### Added
-
-- **`nildatest.ManifestSettings`** (docs/PLUGIN_SDK.md, the settings section): puts into a test Core what Core would hand
-  the plugin at Init, from `plugin.json` and the values an owner saved. It fails the test for a value Core never sends,
-  such as the word `"true"` for a switch. `SetSettings` takes any value, as before.
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a switch read as text says so)
 
 ### Changed
 
@@ -27,6 +21,20 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   on the marketplace (docs/PLUGIN_SDK.md, the admin_page section).
 - **A plugin may declare 152 tables (was 128) and 32 uses of personal data (was 16)**, as Core: `MaxManifestTables`,
   `MaxManifestProcessing`. A Core older than this release refuses a manifest past the old numbers.
+- **A `Retry-After` longer than a call can wait is no longer waited.** Past ten seconds, or past the context's deadline,
+  `core.API()` returns the `*APIError` at once, where it slept up to ten seconds three times (thirty inside a hook Core
+  stops after five). A wait that fits is waited as before. **A bulk job must now pause for `RetryAfter` and go on**
+  where it relied on the client to sit out a refusal of 11 to 30 seconds.
+- `APIError.RetryAfter` is the server's figure (at most 24 hours); it was cut to ten seconds.
+
+### Added
+
+- **`API.TermContentIDs`** (`GET /terms/{id}/content-ids`, `taxonomy.read`): the ids of every published item under a term,
+  at most `MaxTermContentIDs` (20,000), and the total. A Core without the route answers 404: page with `TermContent` there.
+  `nildatest.Site` serves it.
+- **`nildatest.ManifestSettings`** (docs/PLUGIN_SDK.md, the settings section): puts into a test Core what Core would hand
+  the plugin at Init, from `plugin.json` and the values an owner saved. It fails the test for a value Core never sends,
+  such as the word `"true"` for a switch. `SetSettings` takes any value, as before.
 
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
