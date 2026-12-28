@@ -615,8 +615,8 @@ func (r ChannelForgetRequest) Validate() error {
 	return errors.Join(errs...)
 }
 
-// ChannelForgetAnswer is buyers.forget's answer: how many orders' buyers were removed now, and how many are still to be
-// sent and keep them until then.
+// ChannelForgetAnswer is buyers.forget's answer: how many orders' buyers were removed now (Forgotten), and how many of
+// the orders meant still hold their buyer (Kept): still to be sent, or removed by the shop's next run.
 type ChannelForgetAnswer struct {
 	WriteAnswer
 	Refused   string `json:"refused,omitempty"`

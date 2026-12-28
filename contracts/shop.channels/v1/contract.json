@@ -863,7 +863,7 @@
     {
       "name": "buyers.forget",
       "answered_by": "provider",
-      "description": "EXPERIMENTAL. Remove this channel's buyers (name, street, phone) from every order of it that is sent or cancelled, because the plugin was disconnected or is being removed. Orders still to be sent keep them until then.",
+      "description": "EXPERIMENTAL. Remove this channel's buyers (name, street, phone) from every order of it that is sent or cancelled, because the plugin was disconnected or is being removed. kept counts the orders that still hold their buyer: still to be sent, or removed by the shop's next run.",
       "retry_class": "answer",
       "fallback": "block",
       "idempotent": true,

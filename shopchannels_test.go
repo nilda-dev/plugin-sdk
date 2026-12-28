@@ -63,7 +63,7 @@ var shopChannelsV1 = contractDef{
 			&ContractWrite{Record: ChannelNoticeRecord, Emits: EventChannelOrderNoticed,
 				Final: "what a marketplace said at a moment is a fact: a later notice follows it"}),
 			ChannelNotice{}, ChannelWriteAnswer{}},
-		{channelRow(ChannelBuyersForget, "Remove this channel's buyers (name, street, phone) from every order of it that is sent or cancelled, because the plugin was disconnected or is being removed. Orders still to be sent keep them until then.",
+		{channelRow(ChannelBuyersForget, "Remove this channel's buyers (name, street, phone) from every order of it that is sent or cancelled, because the plugin was disconnected or is being removed. kept counts the orders that still hold their buyer: still to be sent, or removed by the shop's next run.",
 			&ContractWrite{Record: ChannelForgetRecord, Emits: EventChannelBuyersForgotten,
 				Final: "a buyer's data removed cannot be brought back"}),
 			ChannelForgetRequest{}, ChannelForgetAnswer{}},
