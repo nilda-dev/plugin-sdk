@@ -4036,6 +4036,7 @@ field SubscriptionAgreementsRequest.Limit int json:limit
 field SubscriptionAgreementsRequest.Status string json:status
 field SubscriptionCycle.Cycle int json:cycle
 field SubscriptionCycle.FailCode string json:fail_code
+field SubscriptionCycle.LateMoney *SubscriptionLateMoney json:late_money
 field SubscriptionCycle.OrderID string json:order_id
 field SubscriptionCycle.OrderRef string json:order_ref
 field SubscriptionCycle.PeriodEnd *time.Time json:period_end
@@ -4046,6 +4047,10 @@ field SubscriptionCycle.TotalMinor int64 json:total_minor
 field SubscriptionCycles.DiscountCycles int json:discount_cycles
 field SubscriptionCycles.MaxCycles int json:max_cycles
 field SubscriptionCycles.MinCycles int json:min_cycles
+field SubscriptionLateMoney.Currency string json:currency
+field SubscriptionLateMoney.PaidAt time.Time json:paid_at
+field SubscriptionLateMoney.PaidMinor int64 json:paid_minor
+field SubscriptionLateMoney.ReturnedMinor int64 json:returned_minor
 field SubscriptionLine.PlanID string json:plan_id
 field SubscriptionLine.PlanName string json:plan_name
 field SubscriptionLine.PlanUnitMinor int64 json:plan_unit_minor
@@ -5811,6 +5816,7 @@ type SubscriptionAgreementsAnswer
 type SubscriptionAgreementsRequest
 type SubscriptionCycle
 type SubscriptionCycles
+type SubscriptionLateMoney
 type SubscriptionLine
 type SubscriptionLinkAnswer
 type SubscriptionLinksProvider
