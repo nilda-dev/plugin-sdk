@@ -784,6 +784,12 @@ crash still counts), so a database that blinks during a busy delivery pass does 
 
 On the payer's return page, read `Payments.GetSession`: they are often back before the processor's webhook.
 
+**A create that was never answered** may still have charged (a delegated credential is charged on the spot). Before you
+give up on such an order, ask `Payments.SessionByKey` with the key you asked under: it asks for no payment. A session
+found is the order's payment; "not found" (a key Core never saw, or a Core without the read) leaves you where you were;
+any other error is no answer — ask later. Asking `CreateSession` again instead needs the same credential, which you
+should not have kept.
+
 **`ConfirmPayment`** answers from your own state, fast — stock, price. `Proceed: false` rejects the session
 with your `Reason` (shown to the payer); an ERROR means you could not decide: Core answers the gateway 503,
 and a gateway that follows §4 asks again later.
@@ -1123,6 +1129,7 @@ Calls into Core, under `/api/rest/v1`, with the plugin's token; answers inside `
 | `POST /payments/sessions/{id}/void` + `Idempotency-Key` | consumer | — | the session as the gateway left it (v0.58.0) |
 | `POST /payments/sessions/{id}/reprice` + `Idempotency-Key` | consumer | `{"amount_minor","shipping_options"}` | the session at its new amount (v0.58.0, EXPERIMENTAL; from the Core of plan 10.2's X2b) |
 | `GET /payments/sessions/{id}` | either side of it | — | the session |
+| `GET /payments/sessions?key=` | either side of it | — | the caller's own session asked under that `Idempotency-Key`; 404 for a key of nobody's or another's (v0.99.0) |
 | `POST /payments/sessions/{id}/refunds` + `Idempotency-Key` | consumer | `{"amount_minor","reason"}` | 201, the refund |
 | `GET /payments/refunds/{id}` | either side of it | — | the refund |
 | `POST /payments/sessions/{id}/resolve` | gateway | `{"amount_minor","currency","provider_ref","saved","instrument","risk"}` — a risk is `{"level","score","reason"}` | the session |

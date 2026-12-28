@@ -403,6 +403,7 @@ func (p *Payments) savedRoutes(w http.ResponseWriter, r *http.Request, caller st
 				return 0, nil, invalid("the body is not a charge: %v", err)
 			}
 			s, err := p.chargeSaved(ctx, caller, params)
+			p.remember(r, caller, s, err)
 			return http.StatusCreated, s, err
 		})
 	case r.Method == http.MethodGet && len(parts) == 3 && parts[1] == "saved-methods":

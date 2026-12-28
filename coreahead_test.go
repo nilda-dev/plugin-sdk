@@ -40,6 +40,10 @@ var aheadOfCore = map[string]struct {
 	// Core landed the private page a plugin may open to one visitor (v0.96.0: page_access, page.access) in core #1394.
 
 	// Core landed the bot check a shop may name (v0.98.0: CommerceEndpoints.Challenge) in core #1460.
+
+	// A consumer's session by its key (v0.99.0: Payments.SessionByKey).
+	"route GET /payments/sessions": {"Core's step of the same change", []string{"internal", "payments", "rest.go"},
+		`g.GET("/sessions", h.getSessionByKey)`},
 }
 
 // coreLacks reports whether item is SDK surface Core does not serve yet (aheadOfCore).

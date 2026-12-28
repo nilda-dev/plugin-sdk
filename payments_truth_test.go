@@ -464,6 +464,7 @@ func TestThePaymentRoutesAreCores(t *testing.T) {
 				AmountMinor: 1, Currency: "EUR", ReturnURL: "https://site.test/x"})
 		},
 		"GetSession":    func() { _, _ = pay.GetSession(ctx, "sid") },
+		"SessionByKey":  func() { _, _ = pay.SessionByKey(ctx, "k1") },
 		"CreateRefund":  func() { _, _ = pay.CreateRefund(ctx, "k2", "sid", PaymentRefundParams{AmountMinor: 1}) },
 		"GetRefund":     func() { _, _ = pay.GetRefund(ctx, "rid") },
 		"Resolve":       func() { _, _ = pay.Resolve(ctx, "sid", PaymentResolution{AmountMinor: 1, Currency: "EUR"}) },

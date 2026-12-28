@@ -7,7 +7,13 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.99.0 — unreleased (a row button's effect writes `always_ask` too)
+## v0.99.0 — unreleased (a row button's effect writes `always_ask` too; a payment read by the key it was asked under)
+
+### Added
+
+- **`Payments.SessionByKey`** (`GET /payments/sessions?key=`): a consumer reads its own session by the key it asked
+  under, for a create whose answer never came. A key of nobody's, another plugin's, and any key on a Core without the
+  read are a 404. `nildatest.Payments` serves it. No new capability.
 
 ### Changed
 
