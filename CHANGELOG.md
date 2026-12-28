@@ -18,7 +18,8 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   declarations is red until then. A manifest written by hand carries both words. No name was added or removed.
 - **`MaxManifestContracts` is 32** (was 16), as Core's: the contracts a manifest names in each of `provides`, `requires` and `uses`. A Core
   without the change (0.9.36 and older) refuses the seventeenth.
-  **What you do:** nothing, unless you name more than 16; then set `nilda_compat` to a Core that takes them.
+  **What you do:** nothing, unless you name more than 16; then set `nilda_compat` to the first Core release after
+  0.9.36, which takes them.
 - **The documents say who may provide and call three of the shop's contracts**, as Core holds them: only the site's shop provides
   `shop.channels/v1` and `shop.tax/v1` and calls `tax.provider/v1`; any plugin may provide `tax.provider/v1`.
 
