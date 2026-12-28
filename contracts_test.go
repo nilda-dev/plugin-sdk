@@ -235,7 +235,26 @@ const deliverablesAgentReason = "what was delivered is shown to its buyer; the o
 // contractDefs is every contract this module defines.
 var contractDefs = []contractDef{paymentsV1, shippingCarrierV1, shopCatalogV1, shopOrdersV1,
 	shopDeliverablesV1, siteReaderV1, shopAttributesV1, shopAttributeValuesV1, shopEventsV1, shopRewardsV1, shopSubscriptionsV1,
-	shopAccountSectionsV1, shopImportV1, shopOptionsV1, shopMarketingV1, shopFulfilmentV1, shopInvoicesV1, shopLedgerV1, shopGroupsV1}
+	shopAccountSectionsV1, shopImportV1, shopOptionsV1, shopMarketingV1, shopFulfilmentV1, shopInvoicesV1, shopLedgerV1, shopGroupsV1, paymentsAccountV1,
+	taxProviderV1, shopTaxV1, shopChannelsV1}
+
+// paymentsAccountV1 is the merchant's own money at the gateway (PAYMENTS_ACCOUNT.md): read only, every gateway asked at
+// once, a failed one skipped and nothing kept. Experimental until its first gateway ships.
+var paymentsAccountV1 = contractDef{
+	name:   ContractPaymentsAccount,
+	status: ContractExperimental,
+	description: "The merchant's own money at a payment gateway (PAYMENTS_ACCOUNT.md): its balance and its latest payouts to " +
+		"their bank, read at the gateway when asked. A payment plugin provides it and only the site's shop calls it. Read only: " +
+		"no method moves money or changes a payout schedule. A figure the gateway did not say is absent, never zero.",
+	methods: []methodDef{
+		{ContractMethod{Name: PaymentsAccountRead, AnsweredBy: "provider", RetryClass: "failure", Fallback: "skip",
+			Idempotent: true, Agent: "none", BudgetMS: 15000,
+			AgentReason: "the merchant's money is the shop's to show: its own ability reads it for whoever holds the shop's " +
+				"permission, and each gateway's account_balance for who configures that gateway",
+			Description: "EXPERIMENTAL. This gateway's balance, per currency, and its latest payouts to the merchant's bank, asked now. Each part says whether it was read; a part that was not holds no figure."},
+			PaymentsAccountRequest{}, PaymentsAccountReport{}},
+	},
+}
 
 // shopOptionsV1 is door D3's option prices (SHOP_OPTIONS.md): an options plugin writes its groups onto the shop's products,
 // the shop stores, draws, checks and prices them. One shop answers, so a failure blocks; every write is a write command.
@@ -545,7 +564,7 @@ const shopEventsAgentReason = "the owner reads orders, refunds and shipments thr
 var shopInvoicesV1 = contractDef{
 	name:   ContractShopInvoices,
 	status: ContractExperimental,
-	description: "The shop's issued documents — invoices, credit notes, corrected invoices — as they were issued, never " +
+	description: "The shop's issued documents — invoices, credit notes, corrected invoices, and a deposit's where asked — as they were issued, never " +
 		"worked out again: parties, lines with their kind, VAT category and the reason for it, VAT per rate, the document each " +
 		"amends, the order's payments, how long to keep it; one at a time, by the day of issue, or after a sequence; and where a " +
 		"document's electronic copy stands, kept as evidence (SHOP_INVOICES.md). The answers are personal data.",
@@ -947,16 +966,24 @@ func TestThePaymentsContractTimesEachHookAsCoreDoes(t *testing.T) {
 		"HookPaymentDescribe":       "gatewayCall",
 		"HookPaymentStart":          "gatewayCall",
 		"HookPaymentRefund":         "{budget: PaymentHookBudget, errorIsAnswer: true}",
-		"HookPaymentSync":           "{budget: PaymentHookBudget, errorIsAnswer: true}",
-		"HookPaymentForget":         "{budget: PaymentHookBudget, errorIsAnswer: true}",
+		"HookPaymentSync":           "{budget: PaymentHookBudget, errorIsAnswer: true, byItself: true}",
+		"HookPaymentForget":         "{budget: PaymentHookBudget, errorIsAnswer: true, byItself: true}",
 		"HookPaymentCapture":        "{budget: PaymentHookBudget, errorIsAnswer: true}",
 		"HookPaymentVoid":           "{budget: PaymentHookBudget, errorIsAnswer: true}",
 		"HookPaymentConfirm":        "answersAgain",
-		"HookPaymentSessionUpdated": "answersAgain",
-		"HookPaymentRefundUpdated":  "answersAgain",
-		"HookPaymentDisputeUpdated": "answersAgain",
-		"HookPaymentSavedUpdated":   "answersAgain",
+		"HookPaymentSessionUpdated": "toldAgain",
+		"HookPaymentRefundUpdated":  "toldAgain",
+		"HookPaymentDisputeUpdated": "toldAgain",
+		"HookPaymentSavedUpdated":   "toldAgain",
 		"HookPaymentReprice":        "gatewayCall",
+	}
+	// The two row kinds named above, as Core defines them: an error is the consumer's answer in both; byItself (core#1463)
+	// only keeps a run of failures of what Core asks on its own apart when Core tells the owner, and changes neither the
+	// time nor what counts.
+	for _, kind := range []string{"answersAgain = hookRule{errorIsAnswer: true}", "toldAgain = hookRule{errorIsAnswer: true, byItself: true}"} {
+		if !strings.Contains(calls, kind) {
+			t.Errorf("core's call table no longer has %q — re-read payments/v1's retry_class", kind)
+		}
 	}
 	for name, row := range rows {
 		if name == "HookPaymentReprice" && coreLacks("hook "+HookPaymentReprice) {

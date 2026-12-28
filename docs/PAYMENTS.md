@@ -328,6 +328,7 @@ return nilda.PaymentStartResult{Status: nilda.PaymentRedirected, RedirectURL: ch
 - **A processor you cannot reach is a RESULT, not an error**: `Status: rejected, FailureCode:
   provider_unavailable`. An error counts against the plugin, and enough of them switch it off — a processor's
   bad afternoon would become a site with no checkout until somebody switched it back on.
+  Not for a kept method's charge that may have gone out: that is `pending` (§5, "A method kept for later").
 
 ### What else a gateway may do (v0.10.4)
 
@@ -988,7 +989,9 @@ sends it as `PaymentSessionParams.Credential` — `nilda.PaymentCredential{Type:
 on a method whose `CredentialTypes` lists that type. Core hands it to the gateway ONCE, in the start request
 (`PaymentStartRequest.Credential`), and keeps nothing of it: not in the session, not in the audit trail, not in a log.
 The gateway charges it on the spot and answers `resolved`, `pending` or `rejected` — there is no page to send anyone
-to. The same idempotency key gives the same session, never a second charge. A credential's `String` shows only its type.
+to. An answer you did not get (a timeout, a dropped connection, a 5xx) is `pending`, never "nothing was charged": the charge may
+have been made, and Core does not send the credential again, so implement `nilda.PaymentSyncer` and look it up by the session's id.
+The same idempotency key gives the same session, never a second charge. A credential's `String` shows only its type.
 
 ### A method kept for later (v0.30.0)
 
@@ -1069,6 +1072,13 @@ strong customer authentication when the method is kept, later charges out of its
 
 A gateway that keeps methods implements `nilda.SavedMethodPayer`: `StartPaymentWithSaved` for the charge and
 `ForgetSaved` for the release. A token is never logged, echoed or shown: its types print `[token redacted]`.
+
+**A charge of a kept method whose answer you did not get is `pending`, never `provider_unavailable`, also at the first
+ask.** After a timeout, a dropped connection or a processor's 5xx the request may have gone out and the payer may have
+been charged: answer `pending` with no `ProviderRef`, and Core asks you again. Only at the first ask, and only when
+nothing was sent or the processor refused your key, answer `rejected` with `provider_unavailable`: a rejected charge is
+over for Core, and its consumer may charge the payer again. At Core's repeat, where `s.Status` is `pending`, a key refused
+by now, an account disconnected or one that does not know the method says nothing about the first ask: `pending` again.
 
 ## 6. The wire — for a plugin not written in Go
 

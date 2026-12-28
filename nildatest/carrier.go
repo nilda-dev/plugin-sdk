@@ -35,6 +35,10 @@ type StubCarrier struct {
 	// Points are the service points its point services deliver to, nearest first (v0.58.0): a rate in Quotes with
 	// NeedsServicePoint is a point service.
 	Points []nilda.ServicePoint
+	// DDP and TaxNumbers make every service file a parcel DDP, and the sender's tax number (v0.98.0,
+	// nilda.CarrierService.FilesDDP and FilesTaxNumber). Without them a label that asks for either is refused, as a carrier
+	// plugin that says nothing is.
+	DDP, TaxNumbers bool
 
 	mu          sync.Mutex
 	labels      map[string]nilda.LabelResult // by request Key
@@ -94,7 +98,8 @@ func (c *StubCarrier) DescribeCarrier(ctx context.Context) (nilda.CarrierDescrip
 		if r.NeedsServicePoint {
 			supports = append(supports, nilda.CarrierSupportServicePoints)
 		}
-		d.Services = append(d.Services, nilda.CarrierService{Key: r.Service, Label: r.Title, Test: true, Supports: supports})
+		d.Services = append(d.Services, nilda.CarrierService{Key: r.Service, Label: r.Title, Test: true, Supports: supports,
+			FilesDDP: c.DDP, FilesTaxNumber: c.TaxNumbers})
 	}
 	return d, nil
 }

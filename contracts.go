@@ -154,6 +154,7 @@ var contractPatterns = map[string]string{
 	"date_or_none":     `^([0-9]{4}-[0-9]{2}-[0-9]{2})?$`,
 	"importid":         `^[A-Za-z0-9._:-]{1,200}$`,
 	"importid_or_none": `^[A-Za-z0-9._:-]{0,200}$`,
+	"last4_or_none":    `^([0-9A-Za-z]{4})?$`, // the last four of a bank account, as a gateway masks it
 	"line":             `^[^\x00-\x1F\x7F]*$`, // one line: no control character
 	"locale":           `^[A-Za-z0-9-]*$`,
 	"measure":          `^([0-9]{1,9}(\.[0-9]{1,6})?)?$`,

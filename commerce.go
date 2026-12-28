@@ -401,7 +401,7 @@ type CommerceQuery struct {
 	// CommerceLocaleOf reads it from the context too, for Product and ProductForContent, whose signatures have no query.
 	// Core keeps a page per address and language, so an answer that varies by Locale is still safe to cache.
 	Locale string `json:"locale,omitempty"`
-	// Market is the key of the market the visitor chose, one of your CommerceEndpoints.Markets (v0.98.0, EXPERIMENTAL);
+	// Market is the key of the market the visitor chose, one of your CommerceEndpoints.Markets (v0.99.0, EXPERIMENTAL);
 	// "" for the main prices. Price, sort, filter and count in it, and leave out what is not sold there: Core keeps the
 	// pages drawn for a market apart from everybody else's. CommerceMarketOf reads it from the context too.
 	Market string `json:"market,omitempty"`
@@ -529,7 +529,7 @@ type CommerceEndpoints struct {
 	// secret, over your own network grant. A fragment without the marker loads nothing.
 	Challenge string `json:"challenge,omitempty"`
 	// Markets are the markets a visitor may choose, in the order to offer them; none, and the shop has its main prices alone
-	// (v0.98.0, EXPERIMENTAL, commercemarkets.go). While there is one, Core lets no shared cache outside it (a CDN) keep a
+	// (v0.99.0, EXPERIMENTAL, commercemarkets.go). While there is one, Core lets no shared cache outside it (a CDN) keep a
 	// page of the site, because one page address then has several prices. Emit EventCommerceEndpointsChanged when a market is
 	// switched on or off, or its name or currency changes.
 	Markets []CommerceMarket `json:"markets,omitempty"`

@@ -110,13 +110,14 @@ The base URL is Core's `/api/rest/v1` — the versioned contract of SPEC_73/74, 
 authenticates API tokens. The content type is part of the PATH.
 
 **Failures worth branching on.** A 429 or a 5xx is retried for you with exponential backoff, honouring
-`Retry-After` up to ten seconds a wait; a 4xx is not, because repeating it changes nothing.
+`Retry-After`; a 4xx is not, because repeating it changes nothing. A `Retry-After` the call cannot wait out —
+longer than ten seconds, or past your context's deadline — is not waited: you get the error at once.
 
 **Your token is rate-limited like any API token.** Core allows `API_RATE_LIMIT_PER_TOKEN` requests in its
 window — 1,000 an hour unless the operator set otherwise — and answers the next with 429 and a `Retry-After`
-that can be most of the hour. The client will not wait that long inside your code: after its retries it returns
-the 429, and the call has failed. Plan bulk work to fit (one `/batch` call carries 50 operations), and read
-`APIError.RetryAfter` to schedule the rest yourself.
+that can be most of the hour. The client does not wait that long inside your code: it returns the 429 at once,
+with Core's figure in `APIError.RetryAfter`. Plan bulk work to fit (one `/batch` call carries 50 operations), and
+**a job that writes much must pause for that long and go on** — neither fail the run nor skip the record.
 
 ```go
 var apiErr *nilda.APIError
@@ -328,7 +329,7 @@ What that means for you day to day:
   `int`, `bigint` and `numeric` within its range (below); a quoted string must be a value of the column's type (`'42'` on an `int`,
   `'yes'` on a `bool`). A quoted date or time is left to Postgres, which reads too many spellings of one to
   restate — a wrong one still fails when the table is built.
-- **Limits**: at most 128 tables, 64 columns a table, 16 indexes a table and 32 columns an index (Postgres
+- **Limits**: at most 152 tables, 64 columns a table, 16 indexes a table and 32 columns an index (Postgres
   builds no wider). The 16 counts every index Core builds on the table — its unique columns, and the one a
   list page's `order_by` adds, as well as the ones you list. No column may take the name of a column Postgres
   keeps on every table (`tableoid`, `xmin`, `cmin`, `xmax`, `cmax`, `ctid`), and no table the name Postgres
@@ -836,7 +837,7 @@ locale code) is not here — the pattern is the rule, and `nilda plugin check` s
 
 | Constant | Bound | What it bounds |
 |---|---|---|
-| `MaxManifestAdminPages` | 40 | admin_pages |
+| `MaxManifestAdminPages` | 60 | admin_pages |
 | `MaxManifestPageFields` | 48 | a settings page's fields |
 | `MaxManifestReportParams` | 20 | a report or calendar page's fields (its filters) |
 | `MaxManifestListColumns` | 20 | a list page's columns, and its search columns, each |
@@ -886,7 +887,7 @@ locale code) is not here — the pattern is the rule, and `nilda plugin check` s
 | `MaxManifestVisitorToolPaths` | 8 | a visitor tool's paths |
 | `MaxManifestVisitorToolPathLen` | 200 bytes | one of a visitor tool's paths |
 | `MaxManifestSiteFiles` | 8 | site_files |
-| `MaxManifestTables` | 128 | tables |
+| `MaxManifestTables` | 152 | tables |
 | `MaxManifestTableColumns` | 64 | one table's columns |
 | `MaxManifestTableNameLen` | 48 bytes | a table's name and a column's (the name is lowercase ASCII) |
 | `MaxManifestIndexesPerTable` | 16 | one table's indexes, counting its unique columns and the index a list page's order_by adds |
@@ -903,7 +904,7 @@ locale code) is not here — the pattern is the rule, and `nilda plugin check` s
 | `MaxManifestNotifications` | 16 | notifications |
 | `MaxManifestNoticeTitleLen` | 120 characters | a notice's title, before its {field}s are filled |
 | `MaxManifestNoticeBodyLen` | 200 characters | a notice's body, before its {field}s are filled |
-| `MaxManifestProcessing` | 16 | processing |
+| `MaxManifestProcessing` | 32 | processing |
 | `MaxManifestProcessingTextLen` | 400 characters | a processing entry's what, recipient and retention, each |
 | `MaxManifestNetworkHosts` | 32 | network |
 | `MaxManifestFormActionOrigins` | 8 | form_action |
@@ -1817,6 +1818,15 @@ an invoice in a currency other than the seller's national one states its VAT in 
 keeps the last one through an outage; with no Central, or none held, the call is an error — say so on the invoice's
 blockers rather than guess a rate. Needs the Core release built on it; an older Core answers 404.
 
+**HMRC's monthly rates** (from v0.98.0). `core.API().Reference().HMRCRates(ctx, at)` returns an `HMRCRateSet`: the period
+rates HMRC publishes for the month `at` falls in, in the UK's time, which a seller may use to state UK VAT in sterling on a
+price in another currency (VAT Notice 700, 7.6) — each as units of the currency per 1 GBP, a decimal string, with the
+`Month`, its `From` and `To`, and the `Source`, `SourceURL` and `FetchedAt` where Nilda Central read it. `set.Rate("EUR", "GBP")` is how many pounds
+one euro is, an exact `*big.Rat`. A month whose rates are not held is `ErrHMRCRatesNotHeld` (an older Core too): no other
+month's rates and no other source's stand in for them, so a plugin says what it cannot do. Ask with an instant of next
+month to know in time; it is held about a week before it begins. Any other error is an outage. Show `Attribution` with a
+link to `LicenceURL` wherever the rates are shown. In a test, `nildatest`'s `SetHMRCRates` sets one month at a time.
+
 **The seller.** `core.API().Reference().Seller(ctx)` returns a `Seller`: who sells on the site — name, legal form,
 register, VAT ID, contact and address — read from its imprint, the supplier an invoice must name (Directive 2006/112/EC
 Art. 226(5)). Read it when the invoice is made and do not keep a copy, so an invoice and the published imprint never
@@ -1872,6 +1882,22 @@ the owner has typed one), so a number or checkbox field arrives as
 your declared `default`, or as `0` / `false`, and `HasSetting` is true for it on a fresh install. A text
 field with a `default` is likewise never empty. Ask `HasSetting` about the text and secret fields your
 plugin cannot work without.
+
+**`Setting` answers `""` for a checkbox and for a number**, whatever the owner chose: Core sends `true`, never the word
+`"true"`, so `core.Setting("enabled") == "true"` is off for ever. From v0.98.0 the SDK logs a warning
+when `Init` is done for each one read with `Setting` alone: it names the setting and the reader to use, never the value. Test it with the values Core really sends:
+`nildatest.ManifestSettings` (v0.98.0) reads your `plugin.json`, adds the declared defaults, and fails the test for a key
+no settings page declares or a value of the wrong type.
+
+```go
+func TestTheOwnerSwitchesItOn(t *testing.T) {
+	core, _ := nildatest.New("my-gateway")
+	nildatest.ManifestSettings(t, core, "plugin.json", map[string]any{"keep_methods": true})
+	if !core.SettingBool("keep_methods") {
+		t.Fatal("the switch is on, and the plugin reads it as off")
+	}
+}
+```
 
 Show your own rows with a `list` page:
 
@@ -2197,10 +2223,12 @@ as a plain page with neither.
   joiners Persian and Arabic spell with aside); `secret` on anything but a text or long-text field, or with a default.
 - `edits` naming a content type this manifest does not declare, on a page with no form that edits, or one type
   edited by two pages.
-- More than 40 pages, 48 fields on a settings page, 20 filters on a report page, 20 columns or 20 search
+- More than 60 pages, 48 fields on a settings page, 20 filters on a report page, 20 columns or 20 search
   columns on a list page, 8 row actions, 4 filters on a list page, or 100 choices on a field; or a name or label longer than 120
   characters — and so is a placeholder, a choice or a page's icon — or help longer than 500 characters,
   or a row action's `confirm` longer than 300.
+  A Core from before the bound was sixty takes 40 pages and refuses the whole plugin over that: past 40, name the first
+  release that takes sixty in `nilda_compat` and as the version's required Core on the marketplace.
 
 #### In the Nilda app
 
@@ -2818,7 +2846,7 @@ most `nilda.MaxPriceGroupLength` printable ASCII characters, no space; a name ou
 is the public price, never a guess. `nilda.CommerceViewer` is what arrives: the user id, to look the group's terms up,
 and the group.
 
-**In the market a visitor chose (v0.98.0, EXPERIMENTAL).** A shop that sells at other prices in some countries names those
+**In the market a visitor chose (v0.99.0, EXPERIMENTAL).** A shop that sells at other prices in some countries names those
 markets on `nilda.CommerceEndpoints` (`Markets`, `MainCurrency`, `Market`). Core offers them, and draws every page for the one a
 visitor chose: `q.Market` on a query, `nilda.CommerceMarketOf(ctx)` inside `Product` and `ProductForContent`. Nobody is put in
 one they did not choose. `nilda.CommerceMarket` is one (`nilda.ValidCommerceMarketKey` is its key's rule), and
@@ -4000,6 +4028,7 @@ JSON. Each answers Core's `{"data": …}` unwrapped into structs carrying only f
 | `CreateTerm(ctx, taxonomy, nilda.NewTerm{Name, Slug, ParentID, Description, …})` → `nilda.Term` | `POST /taxonomies/{key}/terms` | `taxonomy.write` |
 | `TermContent(ctx, termID, nilda.TermContentQuery{Limit, Offset, IncludeChildren})` → `[]nilda.ContentRef`, total | `GET /terms/{id}/content` | `taxonomy.read` — published items only |
 | `TermContents(ctx, termIDs, nilda.TermContentQuery{…})` → `map[string]nilda.TermContentPage` (`Total`, `Items`) by term id — each term's page, in one call per 100 ids | `GET /terms/content?ids=` | `taxonomy.read` — published items only; an unknown term is absent |
+| `TermContentIDs(ctx, termID, nilda.TermContentIDsQuery{…})` → `nilda.TermContentIDs` (`IDs`, `Total`) — every id in one call, at most `MaxTermContentIDs` | `GET /terms/{id}/content-ids` | `taxonomy.read` — published items only; a Core without the route answers 404 |
 | `Menus(ctx)` → `[]nilda.Menu`; `Menu(ctx, id)` → `nilda.MenuTree` (`Menu`, `Items []nilda.MenuItem`, nested) | `GET /menus`, `GET /menus/{id}` | `menus.read` |
 | `CreateMenu(ctx, name, location)` → `nilda.Menu` | `POST /menus` | `menus.write` |
 | `AddMenuItem(ctx, menuID, nilda.NewMenuItem{Type, Label, URL, ContentID, TermID, ParentID, …})` → `nilda.MenuItem` | `POST /menus/{id}/items` | `menus.write` |
@@ -4202,7 +4231,10 @@ shop. `docs/SHIPPING.md` is the whole of it; `_examples/carrier` is a working on
   `ServicePointsResult` of `ServicePoint`s with `ServicePointHours`, at most `MaxServicePoints`, `DefaultServicePoints`
   when no limit is asked). The shop sets `RatesRequest.ServicePoints` to be offered rates with `NeedsServicePoint`, asks
   `Services.ShippingServicePoints` of that rate's carrier, and sends the choice as `LabelRequest.ServicePoint` (a
-  `ChosenServicePoint`); a label that does not fit its service is `rejected`, `CarrierInvalidServicePoint`.
+  `ChosenServicePoint`); a label that does not fit its service is `rejected`, `CarrierInvalidServicePoint`. Since v0.98.0
+  (EXPERIMENTAL) `Customs` may say `IncotermDDP` and carry a `CustomsTaxNumber`; a service files them only when its
+  `CarrierService.FilesDDP` and `FilesTaxNumber` say so, and a label on terms it does not file is never bought
+  (`docs/SHIPPING.md`, Customs).
 
 ### Reading another platform's site (`site.reader/v1`, experimental)
 
@@ -4240,6 +4272,10 @@ door D0. Both experimental, every method agent class `none`.
   is per language, picked by `LabelIn`; `AttributeField.CheckValue` is the one rule for a value (an `AttributeValueError`
   with a code the shop words); `AttributeField.FormField` is it in the `PageForm` vocabulary; `AttributeInputName` names
   its input on the shop's pages.
+- **A field filled in from the buyer's browser** (`AttributeField.Remembered`, v0.98.0; ATTRIBUTES.md §3a): once the visitor
+  agreed on your page, `RememberAttribute` keeps the value in a first-party cookie named by `AttributeCookieName`, for at most
+  `MaxAttributeRemembered`; the shop draws the checkout with what `RememberedAttribute` answers, where the buyer sees it and can
+  clear it; `ForgetAttribute` takes it back.
 - The shop implements `AttributeValuesProvider` (`AttributeValuesMethods`): `values.get` (`AttributeValuesRequest` of an
   `AttributeTarget` → `AttributeValuesAnswer`), `value.set` (`AttributeSetRequest`) and `value.undo` (`UndoInput`), each
   answering an `AttributeWriteAnswer` — the record, or `refused` with a code: a refusal is a result, never an error.
@@ -4298,6 +4334,24 @@ category is `TaxCategoryOf`), a `ShopInvoiceNationalVAT` when its currency is no
 is about, a `ShopInvoiceCorrected` on a correction, and the order's `ShopInvoicePayment`s. Test against
 `nildatest.ShopInvoices` (`NewShopInvoices`).
 
+**An invoice for a deposit** (v0.98.0) is answered only to a request `WithDeposits`: the kinds `deposit` and `deposit_credit`
+(`ShopDepositKind`), and on the order's invoice a `ShopInvoiceDeposit` for each it takes off. Their events are
+`ShopDepositEventTypes()`, apart from `ShopInvoiceEventTypes()`. A plugin that books or declares VAT asks, and adds up
+`ShopInvoice.TaxDue()`: without it a deposit's VAT is booked when the goods go, not when the money came.
+
+### An order's sales tax, worked out by a tax service (`tax.provider/v1` and `shop.tax/v1`, experimental)
+
+`docs/TAX_PROVIDER.md` is the whole of it (`taxprovider.go`, `shoptax.go`). The plugin that connects a tax service implements
+`TaxProvider`, for places in `TaxProviderCountries()`; `TaxProviderMethods` answers and `Serve` finds it by itself: `describe`
+(`TaxProviderDescription` of `TaxPlace`s), `quote` (`TaxQuoteRequest` of `TaxQuoteLine`s and `TaxQuoteFee`s to a `TaxAddress` →
+`TaxQuoteResult` of `TaxedItem`s, each of `TaxPart`s, within `TaxQuoteBudget`), `commit` (`TaxCommitRequest`) and `reverse`
+(`TaxReverseRequest` of `TaxReversedItem`s), both answered with a `TaxRecordResult` whose refusal is one of
+`TaxRecordCodes()`. The shop asks with `Services.TaxProviders` (a `TaxProviderAnswer` each), `Services.QuoteTax`,
+`Services.CommitTax` and `Services.ReverseTax`: a provider that does not answer is `TaxUnavailable` or `TaxNotNow`, never a
+zero. The other way, the shop implements `ShopTaxProvider` (`ShopTaxMethods`) and a plugin reads `Services.SalesByRegion`
+(`RegionSalesRequest` → `RegionSalesAnswer` of `RegionSales`): sums by region and month, nothing of a buyer. Test against
+`nildatest.StubTax` (`NewStubTax`) and `nildatest.ShopTax`.
+
 ### The shop's money movements (`shop.ledger/v1`, experimental)
 
 `docs/SHOP_LEDGER.md` is the whole of it (`shopledger.go`). For a plugin that keeps books: every payment, refund, chargeback
@@ -4346,6 +4400,21 @@ that connects a supplier asks with `Services.AssignFulfilmentItem`, `UnassignFul
 `RemoveFulfilmentProduct`, `FulfilmentHandovers`, `FulfilmentHandover`, `ReportFulfilment`, `AddFulfilmentParcel` and
 `VoidFulfilmentParcel`, and decodes the shop's "look now" with `DecodeFulfilmentRequested` (`FulfilmentRequested`). Test
 against `nildatest.FulfilmentShop` (`NewFulfilmentShop`).
+
+### Sales made on a marketplace (`shop.channels/v1`, experimental)
+
+`docs/SHOP_CHANNELS.md` is the whole of it (`shopchannels.go`). The shop implements `ChannelShop`; `ChannelMethods`
+answers `stock.get` (`ChannelStockRequest` → `ChannelStockAnswer` of `ChannelStock`), `stock.hold` (`ChannelHoldRequest` of
+`ChannelQuantity`s → `ChannelHoldAnswer`; its undo `stock.release`), `order.record` (`ChannelOrder` of `ChannelLine`s →
+`ChannelOrderAnswer`), `order.get` (`ChannelOrderGetRequest` → `ChannelOrderGetAnswer`, a `ChannelOrderState` of
+`ChannelOrderLine`s and `ChannelParcel`s), `order.ship` (`ChannelShipment`), `order.cancel` (`ChannelCancellation`),
+`order.refund` (`ChannelRefund` of `ChannelRefundLine`s; `order.ship`, `order.cancel` and a parcel name units as
+`ChannelParcelLine`s), `order.notice` (`ChannelNotice`) and `buyers.forget` (`ChannelForgetRequest` →
+`ChannelForgetAnswer`, `Services.ForgetChannelBuyers`); `order.ship`, `order.cancel`, `order.refund`, `order.notice` and
+`stock.release` answer a `ChannelWriteAnswer`, and a `Refused` is one of `ChannelRefusals()`. `Serve` finds it by itself. A marketplace plugin asks
+with `Services.ChannelStock`, `HoldChannelStock`, `ReleaseChannelStock`, `RecordChannelOrder`, `ChannelOrderState`,
+`ShipChannelOrder`, `CancelChannelOrder`, `RefundChannelOrder` and `NoteChannelOrder`; each makes its write's key itself.
+`ship_to.email` is always empty. Test against `nildatest.ChannelShop` (`NewChannelShop`).
 
 ### Customer groups, member prices and members-only products (`shop.groups/v1`, experimental)
 
@@ -4538,6 +4607,14 @@ shop's offers or quotes it was bought through (`ShopOrderLine.OfferID`, `ShopOrd
 
 ---
 
+### The merchant's own money at the gateway (`payments.account/v1`, experimental)
+
+`docs/PAYMENTS_ACCOUNT.md` is the whole of it (`paymentsaccount.go`). A payment plugin implements
+`PaymentsAccountProvider`, and `PaymentsAccountMethods` answers for it, a `PaymentsAccountReport` checked before it
+leaves: its `PaymentsAccountBalance` (one `PaymentsBalanceLine` per currency) and its `PaymentsAccountPayouts` (a list of
+`PaymentsPayout`), and, when the gateway says it, a `PaymentsPayoutSchedule`. The request, `PaymentsAccountRequest`, carries nothing. The site's shop asks every provider with
+`Services.PaymentsAccounts`, which answers one `GatewayAccount` per gateway. Read only; an amount not said is absent.
+
 ## 6. What Core guarantees, and what it does not
 
 **Fault isolation is real.** The plugin is a separate process: a crash, hang, panic or leak cannot take
@@ -4678,7 +4755,7 @@ writes: what your plugin does when Core is having a bad day — one that ignores
 customer's receipt with nothing recorded anywhere.
 
 `nildatest.NewReference()` fakes every `/reference` read: `SetSeller`, `SetPrivacyPolicy`, and (v0.50.0)
-`SetEUVATRates`, `SetExchangeRates`, `SetTaxTable`; a read nothing was set for is a 404, as with no Nilda Central;
+`SetEUVATRates`, `SetExchangeRates`, `SetTaxTable`, and (v0.98.0) `SetHMRCRates`; a read nothing was set for is a 404, as with no Nilda Central;
 `Down(path, status)` makes one fail as an outage would, and `Asked()` says which routes your plugin read.
 
 For the API half, `nildatest.NewWithAPI(key, handler, grants...)` points `core.API()` at a test server you

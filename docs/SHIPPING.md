@@ -123,7 +123,21 @@ your `CreateLabel` being asked (it reads your `DescribeCarrier` — settings, ne
 point. A `ServicePoints` past its 4 seconds answers `unavailable`.
 
 **Customs.** A route that needs a declaration is refused with `customs_missing` until the shop sends `Customs`
-(an HS code and origin country per item). The incoterm is `DAP`: the receiver pays any duties.
+(an HS code and origin country per item). The incoterm is `DAP`, the receiver pays the import charges, also when it is
+left out.
+
+**Who pays the import charges, and the number the tax was charged under** (v0.98.0, EXPERIMENTAL, `shippingcustoms.go`).
+`Customs.Incoterm` may be `DDP` (`nilda.IncotermDDP`): the sender pays the import charges. `Customs.TaxNumber` is the
+sender's number in the scheme under which the destination's tax was charged at the sale: a `Kind` (`ioss`, `voec`, `vat`,
+`gst`), the `Country` that issued it, and the `Number`. A carrier that drops either makes the buyer pay at the door for what
+they paid already, so say of each service what you really send: `CarrierService.FilesDDP` and `FilesTaxNumber`.
+Say it only once your request to the carrier carries it.
+
+- A service that does not say so is never asked: `CarrierMethods` answers its label `rejected`, `unsupported`, without your
+  `CreateLabel`, and leaves its rates out of the answer. A plugin rebuilt with this SDK and otherwise unchanged is safe.
+- A plugin built before v0.98.0, or in another language, may not look at the fields. So `Services.CreateShippingLabel` asks
+  your `describe` first and returns `ErrCarrierCustomsUnfiled`, with no label bought, where the service does not say it.
+  The shop asks `CarrierService.Unfiled` of the services it offers, to say so before anybody orders.
 
 ## 4. Calling carriers — the shop
 
@@ -144,6 +158,6 @@ rate when it has none. Never ask a carrier inside a database transaction.
 
 `nildatest.NewStubCarrier(name, rates...)` is a carrier in memory: rates for its services, a label once per key,
 void, tracking through `Events`, `Latency` and `Down` to make it slow or broken, and `Paperless` to make its return labels
-paperless when asked (a `DROP-…` code and a `return_qr`), and `Points` for its point services (a rate in its quotes with
+paperless when asked (a `DROP-…` code and a `return_qr`), `DDP` and `TaxNumbers` to make its services file those, and `Points` for its point services (a rate in its quotes with
 `NeedsServicePoint`); `LabelsAsked` is every label request it saw. Install it on
 `nildatest.NewServices()` beside the plugin under test (`SERVICES.md` §6).

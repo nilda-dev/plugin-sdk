@@ -331,7 +331,7 @@ keeps the old answer until your plugin starts again. Core asks you in the backgr
 few seconds. A place whose script did not arrive is marked `data-pb-challenge-failed`, so your fragment can offer its other
 way on.
 
-### Markets: `Markets`, `MainCurrency`, `Market` (v0.98.0, experimental)
+### Markets: `Markets`, `MainCurrency`, `Market` (v0.99.0, experimental)
 
 A market is a group of countries with prices, a currency and an assortment of its own. Name the ones a visitor may choose on
 `CommerceEndpoints.Markets` (`CommerceMarket`: a key, a name, a currency), the currency of your main prices on

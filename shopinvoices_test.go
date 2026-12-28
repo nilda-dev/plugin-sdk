@@ -129,7 +129,7 @@ func TestAStatusSaysWhyAndNeverWho(t *testing.T) {
 func TestADocumentEventNamesNobody(t *testing.T) {
 	d := issuedInvoice()
 	d.Buyer = ShopInvoiceBuyer{Name: "SECRET-NAME", Company: "SECRET-COMPANY", VATID: "SECRET-VAT", VATIDUnconfirmed: "SECRET-UNC",
-		PeppolID: "SECRET-PEPPOL", BuyerReference: "SECRET-REF", CustomerUserID: "SECRET-USER", Email: "SECRET-MAIL",
+		PeppolID: "SECRET-PEPPOL", BuyerReference: "SECRET-REF", PurchaseOrder: "SECRET-PO", CustomerUserID: "SECRET-USER", Email: "SECRET-MAIL",
 		TaxExemptReason: "SECRET-WHY", Address: ShopInvoiceAddress{Line1: "SECRET-STREET", City: "SECRET-CITY", Country: "DE"}, Business: true}
 	e := ShopInvoiceEventFor(d, "evt")
 	raw, err := json.Marshal(e)
@@ -194,6 +194,128 @@ func TestAPageIsWhatWasAskedFor(t *testing.T) {
 	}
 	if (ShopInvoiceRequest{}).Validate() == nil || (ShopInvoiceRequest{InvoiceID: "a", Number: "b"}).Validate() == nil {
 		t.Error("invoice.get names one document, once")
+	}
+}
+
+// depositSale is an order's four documents: a deposit of a fifth, a part of it given back, and the invoice that takes the rest of it off.
+func depositSale(t *testing.T) (deposit, back, invoice ShopInvoice) {
+	t.Helper()
+	make := func(kind, number string, net int64) ShopInvoice {
+		l := ShopInvoiceLine{Position: 1, Kind: InvoiceLineGoods, Description: "Lamp", Quantity: 1, UnitNetMinor: net, NetMinor: net, TaxMinor: net / 5, GrossMinor: net + net/5,
+			RateBps: 2000, TaxCategory: TaxCategoryStandard, TaxReason: TaxReasonCharged}
+		d := issuedInvoice()
+		d.Kind, d.Number, d.InvoiceID, d.Lines = kind, number, "id-"+number, []ShopInvoiceLine{l}
+		d.NetMinor, d.TaxMinor, d.TotalMinor, d.TaxTotals = net, net/5, net+net/5, SumInvoiceTax(d.Lines)
+		d.PrepaidMinor = d.TotalMinor
+		return d
+	}
+	deposit, back, invoice = make(InvoiceKindDeposit, "DEP-1", 2000), make(InvoiceKindDepositCredit, "DCN-1", -500), make(InvoiceKindInvoice, "INV-1", 10000)
+	back.Amends = &ShopInvoiceAmends{InvoiceID: deposit.InvoiceID, Number: deposit.Number, IssueDate: deposit.IssueDate}
+	invoice.Deposits = []ShopInvoiceDeposit{{InvoiceID: deposit.InvoiceID, Number: deposit.Number, IssueDate: deposit.IssueDate, CreditNotes: []string{back.Number},
+		NetMinor: 1500, TaxMinor: 300, TotalMinor: 1800, TaxTotals: []ShopInvoiceTax{{TaxCategory: TaxCategoryStandard, TaxReason: TaxReasonCharged, RateBps: 2000, NetMinor: 1500, TaxMinor: 300}}}}
+	return deposit, back, invoice
+}
+
+// EACH PART OF A SALE ON DEPOSIT IS OWED ONCE: what the documents make owed adds up to the sale, whatever the deposit was.
+func TestADepositsVATIsOwedOnce(t *testing.T) {
+	deposit, back, invoice := depositSale(t)
+	var net, tax int64
+	for _, d := range []ShopInvoice{deposit, back, invoice} {
+		if err := d.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		if err := ShopInvoiceEventFor(d, "evt").Validate(); err != nil {
+			t.Error(err)
+		}
+		for _, due := range d.TaxDue() {
+			net, tax = net+due.NetMinor, tax+due.TaxMinor
+		}
+	}
+	if net != invoice.NetMinor || tax != invoice.TaxMinor || invoice.TaxTotals[0].NetMinor != 10000 {
+		t.Errorf("owed %d and %d of a sale of %d and %d", net, tax, invoice.NetMinor, invoice.TaxMinor)
+	}
+	other := invoice
+	other.Deposits = []ShopInvoiceDeposit{invoice.Deposits[0]}
+	other.Deposits[0].TaxTotals = []ShopInvoiceTax{{TaxCategory: TaxCategoryStandard, TaxReason: TaxReasonCharged, RateBps: 1000, NetMinor: 1500, TaxMinor: 300}}
+	if due := other.TaxDue(); len(due) != 2 || due[1].NetMinor != -1500 { // a rate the invoice no longer has
+		t.Errorf("%+v", due)
+	}
+	// Goods called off whose deposit was not given back yet: the invoice of the rest takes off more than it charges, and is told all the same.
+	more := invoice
+	more.Deposits = nil
+	for range 7 {
+		more.Deposits = append(more.Deposits, invoice.Deposits[0])
+	}
+	if err := more.Validate(); err != nil || more.TaxDue()[0].TaxMinor != 2000-7*300 {
+		t.Errorf("takes off more than it charges: %v, %+v", err, more.TaxDue())
+	}
+	deposit.PaymentID = "t1"
+	if err := deposit.Validate(); err != nil {
+		t.Error(err)
+	}
+	for name, breakIt := range map[string]func() ShopInvoice{
+		"a deposit that amends":       func() ShopInvoice { d := deposit; d.Amends = back.Amends; return d },
+		"a deposit of money back":     func() ShopInvoice { d := back; d.Kind, d.Amends = InvoiceKindDeposit, nil; return d },
+		"a credit that names none":    func() ShopInvoice { d := back; d.Amends = nil; return d },
+		"a credit of money that came": func() ShopInvoice { d := deposit; d.Kind, d.Amends = InvoiceKindDepositCredit, back.Amends; return d },
+		"a deposit taken off a deposit": func() ShopInvoice {
+			d := deposit
+			d.Deposits = invoice.Deposits
+			return d
+		},
+		"an invoice for a payment": func() ShopInvoice { d := invoice; d.PaymentID = "t1"; return d },
+		"a deduction that is not its VAT": func() ShopInvoice {
+			d := invoice
+			d.Deposits = []ShopInvoiceDeposit{invoice.Deposits[0]}
+			d.Deposits[0].TaxMinor, d.Deposits[0].TotalMinor = 299, 1799
+			return d
+		},
+	} {
+		if breakIt().Validate() == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+// NOTHING OF A DEPOSIT IS TOLD TO A READER THAT DID NOT ASK: one built before it refuses the whole page.
+func TestADepositIsToldOnlyWhereItIsAskedFor(t *testing.T) {
+	deposit, back, invoice := depositSale(t)
+	for i, d := range []*ShopInvoice{&deposit, &back, &invoice} {
+		d.Sequence = int64(i + 1)
+	}
+	plain := invoice
+	plain.Deposits = nil
+	days := ShopInvoicesRequest{IssuedFrom: "2026-12-01", IssuedTo: "2026-12-31"}
+	for _, asked := range []bool{false, true} {
+		days.WithDeposits = asked
+		for _, d := range []ShopInvoice{deposit, back, invoice, plain} {
+			of := !asked && d.Deposits == nil && d.Kind == InvoiceKindInvoice || asked
+			for read, err := range map[string]error{
+				"invoice.get":   (ShopInvoiceAnswer{Found: true, Invoice: &d}).ValidateFor(ShopInvoiceRequest{InvoiceID: d.InvoiceID, WithDeposits: asked}),
+				"invoices.list": (ShopInvoicesAnswer{Invoices: []ShopInvoice{d}}).ValidateFor(days),
+				"issued.read":   (ShopIssuedAnswer{Invoices: []ShopInvoice{d}}).ValidateFor(ShopIssuedRequest{WithDeposits: asked}),
+			} {
+				if (err == nil) != of {
+					t.Errorf("asked %v, %s of %s: %v", asked, read, d.Number, err)
+				}
+			}
+		}
+		days.Kinds = []string{InvoiceKindDeposit}
+		if err := days.Validate(); (err == nil) != asked {
+			t.Errorf("asked %v, the kind named: %v", asked, err)
+		}
+		days.Kinds = nil
+		sums := ShopInvoicesTotalsAnswer{Totals: SumShopInvoices([]ShopInvoice{deposit})}
+		if err := sums.ValidateFor(ShopInvoicesTotalsRequest{WithDeposits: asked}); (err == nil) != asked {
+			t.Errorf("asked %v, invoices.totals: %v", asked, err)
+		}
+	}
+	for _, e := range ShopInvoiceEventTypes() {
+		for _, k := range []string{InvoiceKindDeposit, InvoiceKindDepositCredit} {
+			if ShopInvoiceEventOf(k) == e || !ShopDepositKind(k) {
+				t.Errorf("%s is announced to who subscribes to an order's documents", k)
+			}
+		}
 	}
 }
 

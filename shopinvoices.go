@@ -31,6 +31,11 @@ import (
 // AMOUNTS ARE AS THE DOCUMENT STATES THEM: a credit note's are negative, a corrected invoice's are the DIFFERENCE it
 // makes, so the sum of an order's documents is what the order was charged in the end.
 //
+// AN INVOICE FOR A DEPOSIT IS TOLD ONLY WHERE IT IS ASKED FOR (WithDeposits). In the EU the VAT on a payment on account is owed when the money
+// comes, so a shop may issue a document then, and its order's invoice takes that off again. A plugin built before v0.98.0 refuses a page with a
+// kind it does not know, and one that never asks is told the invoice whole, without what it takes off: right about what was charged, and
+// silent about when the VAT of a deposit was owed.
+//
 // The events are a feed of their own, NOT part of shop.events/v1's events.read: a plugin built on an earlier SDK checks
 // every event of that read against the five order events it knows, and a sixth would break its catch-up.
 
@@ -49,11 +54,20 @@ const (
 	EventInvoiceIssued    = "ecommerce.invoice.issued"
 	EventCreditNoteIssued = "ecommerce.credit_note.issued"
 	EventInvoiceCorrected = "ecommerce.invoice.corrected"
+	// The two events of a deposit's documents (v0.98.0): for a plugin that asks WithDeposits.
+	EventDepositInvoiceIssued = "ecommerce.deposit_invoice.issued"
+	EventDepositCreditIssued  = "ecommerce.deposit_credit.issued"
 )
 
-// ShopInvoiceEventTypes is every document event.
+// ShopInvoiceEventTypes is every event of an order's own documents. A deposit's are ShopDepositEventTypes: apart, so that a plugin that
+// subscribes to this list hears no kind it was not written for.
 func ShopInvoiceEventTypes() []string {
 	return []string{EventInvoiceIssued, EventCreditNoteIssued, EventInvoiceCorrected}
+}
+
+// ShopDepositEventTypes is every event of a deposit's documents (v0.98.0).
+func ShopDepositEventTypes() []string {
+	return []string{EventDepositInvoiceIssued, EventDepositCreditIssued}
 }
 
 // A document's kind (ShopInvoice.Kind).
@@ -63,10 +77,22 @@ const (
 	// InvoiceKindCorrection is a corrected invoice: what an edit after the invoice changed, naming the invoice. Its lines
 	// and totals are the differences; Corrected holds the invoice as it now stands.
 	InvoiceKindCorrection = "correction"
+	// InvoiceKindDeposit is an invoice for a payment on account (v0.98.0; Directive 2006/112/EC Art. 65, 220(1)(4)): issued when the money
+	// came, for what came, before the goods. The order's invoice takes it off (ShopInvoice.Deposits). Answered only WithDeposits.
+	InvoiceKindDeposit = "deposit"
+	// InvoiceKindDepositCredit is what went back of a deposit before the order's invoice (v0.98.0): negative, naming the deposit invoice.
+	// Answered only WithDeposits.
+	InvoiceKindDepositCredit = "deposit_credit"
 )
 
 var invoiceEventOfKind = map[string]string{InvoiceKindInvoice: EventInvoiceIssued,
-	InvoiceKindCreditNote: EventCreditNoteIssued, InvoiceKindCorrection: EventInvoiceCorrected}
+	InvoiceKindCreditNote: EventCreditNoteIssued, InvoiceKindCorrection: EventInvoiceCorrected,
+	InvoiceKindDeposit: EventDepositInvoiceIssued, InvoiceKindDepositCredit: EventDepositCreditIssued}
+
+// ShopDepositKind says whether a kind of document is a deposit's: answered only WithDeposits (v0.98.0).
+func ShopDepositKind(kind string) bool {
+	return kind == InvoiceKindDeposit || kind == InvoiceKindDepositCredit
+}
 
 // ShopInvoiceEventOf is the event a document of a kind is announced by, "" for no kind of document.
 func ShopInvoiceEventOf(kind string) string { return invoiceEventOfKind[kind] }
@@ -167,9 +193,14 @@ type ShopInvoiceBuyer struct {
 	VATIDMissing bool `json:"vat_id_missing,omitempty"`
 	// Business: the buyer bought as a business, as far as the shop can tell (a VAT number, a company, e-invoice routing,
 	// wholesale terms).
-	Business           bool   `json:"business"`
-	PeppolID           string `json:"peppol_id,omitempty"`
-	BuyerReference     string `json:"buyer_reference,omitempty"`
+	Business bool   `json:"business"`
+	PeppolID string `json:"peppol_id,omitempty"`
+	// BuyerReference is what the buyer asked their invoices to carry (EN 16931's BT-10: a German authority's Leitweg-ID).
+	// With none of its own it repeats PurchaseOrder, for a plugin written before that field.
+	BuyerReference string `json:"buyer_reference,omitempty"`
+	// PurchaseOrder is the buyer's own number for this order (v0.98.0, EXPERIMENTAL; EN 16931's BT-13), "" when they gave
+	// none, or a shop before it kept one.
+	PurchaseOrder      string `json:"purchase_order,omitempty"`
 	TaxExemptReason    string `json:"tax_exempt_reason,omitempty"`
 	TaxExemptReference string `json:"tax_exempt_reference,omitempty"`
 	// CustomerUserID is Core's account id, "" for a guest: a stable key for one customer's account in the books.
@@ -230,6 +261,24 @@ type ShopInvoiceAmends struct {
 	InvoiceID string `json:"invoice_id"`
 	Number    string `json:"number"`
 	IssueDate string `json:"issue_date"`
+}
+
+// ShopInvoiceDeposit is a deposit invoice as the order's invoice takes it off (v0.98.0): what was left of it then, its credit notes off
+// already.
+type ShopInvoiceDeposit struct {
+	InvoiceID string `json:"invoice_id"`
+	Number    string `json:"number"`
+	IssueDate string `json:"issue_date"`
+	// CreditNotes are the numbers of its credit notes (InvoiceKindDepositCredit).
+	CreditNotes []string `json:"credit_notes,omitempty"`
+	NetMinor    int64    `json:"net_minor"`
+	TaxMinor    int64    `json:"tax_minor"`
+	TotalMinor  int64    `json:"total_minor"`
+	// TaxTotals is its VAT per category, reason and rate, as ShopInvoice.TaxTotals.
+	TaxTotals []ShopInvoiceTax `json:"tax_totals"`
+	// NationalTaxMinor is its VAT in the seller's national currency, at the rate of its own day, 0 where the invoice states none
+	// (ShopInvoice.VATNational).
+	NationalTaxMinor int64 `json:"national_tax_minor,omitempty"`
 }
 
 // ShopInvoiceCorrected is an invoice as it stands once its correction is issued.
@@ -351,8 +400,16 @@ type ShopInvoice struct {
 	Amends      *ShopInvoiceAmends    `json:"amends,omitempty"`
 	BasisNumber string                `json:"basis_number,omitempty"`
 	Corrected   *ShopInvoiceCorrected `json:"corrected,omitempty"`
-	// RefundID is the refund (ShopInvoicePayment.ID) a credit note records, "" when it records none.
+	// Deposits are the deposit invoices this invoice takes off (v0.98.0), answered only WithDeposits. Lines, TaxTotals and the totals are the
+	// WHOLE sale's: the VAT this document makes owed is TaxDue, and what is left to pay is said by PrepaidMinor and AskedMinor as ever,
+	// a deposit counted in the first. They may come to more than the document charges, where goods were called off and their deposit was not
+	// given back yet: TaxDue is then below zero, and the credit is owed to the buyer.
+	Deposits []ShopInvoiceDeposit `json:"deposits,omitempty"`
+	// RefundID is the refund (ShopInvoicePayment.ID) a credit note records, a deposit's too, "" when it records none: a payment that is said
+	// since never to have arrived has no refund.
 	RefundID string `json:"refund_id,omitempty"`
+	// PaymentID is the payment (ShopInvoicePayment.ID) a deposit's invoice is for, and its credit note's (v0.98.0); "" on every other document.
+	PaymentID string `json:"payment_id,omitempty"`
 	// PaymentMethod is the order's. PrepaidMinor is what of the total was settled when the document was issued, in the total's own sign:
 	// on an invoice the money that was in and what a gift card or store credit was held for, on a credit note what had been given
 	// back already, a released gift card included. TotalMinor less it is what the document asks for; PaidAtIssue says that is
@@ -403,8 +460,14 @@ func (d ShopInvoice) Validate() error {
 		return errors.New("nilda: an issued document has its id, its number and its order")
 	case d.IssuedAt.IsZero():
 		return fmt.Errorf("nilda: document %s says when it was issued", d.Number)
-	case (d.Kind == InvoiceKindInvoice) != (d.Amends == nil):
+	case (d.Kind == InvoiceKindInvoice || d.Kind == InvoiceKindDeposit) != (d.Amends == nil):
 		return fmt.Errorf("nilda: document %s: a credit note and a correction name the invoice they amend, an invoice none", d.Number)
+	case d.PaymentID != "" && !ShopDepositKind(d.Kind):
+		return fmt.Errorf("nilda: document %s: only a deposit's documents name the payment they are for", d.Number)
+	case len(d.Deposits) > 0 && d.Kind != InvoiceKindInvoice:
+		return fmt.Errorf("nilda: document %s: only an order's invoice takes a deposit off", d.Number)
+	case d.Kind == InvoiceKindDeposit && d.TotalMinor <= 0 || d.Kind == InvoiceKindDepositCredit && d.TotalMinor >= 0:
+		return fmt.Errorf("nilda: document %s: a deposit's invoice is of money that came, its credit note of money that went back", d.Number)
 	case (d.Kind == InvoiceKindCorrection) != (d.Corrected != nil):
 		return fmt.Errorf("nilda: document %s: a correction says how the invoice now stands, and only a correction", d.Number)
 	}
@@ -444,6 +507,11 @@ func (d ShopInvoice) Validate() error {
 			return err
 		}
 	}
+	for _, off := range d.Deposits { // together they may be more than it charges: units called off, and their deposit not given back yet
+		if err := off.validate(d.Number); err != nil {
+			return err
+		}
+	}
 	for _, p := range d.Payments {
 		if p.AmountMinor < 0 || (p.Kind != InvoicePaymentIn && p.Kind != InvoicePaymentRefund) {
 			return fmt.Errorf("nilda: document %s has a payment that is neither money in nor a refund", d.Number)
@@ -451,6 +519,51 @@ func (d ShopInvoice) Validate() error {
 	}
 	if d.EInvoice != nil {
 		return d.EInvoice.Validate()
+	}
+	return nil
+}
+
+func (o ShopInvoiceDeposit) validate(of string) error {
+	if strings.TrimSpace(o.InvoiceID) == "" || strings.TrimSpace(o.Number) == "" || o.TotalMinor <= 0 || o.TotalMinor != o.NetMinor+o.TaxMinor {
+		return fmt.Errorf("nilda: document %s takes off a deposit invoice that is not named, or does not add up: %+v", of, o)
+	}
+	var net, tax int64
+	for _, t := range o.TaxTotals {
+		if categoryOfReason[t.TaxReason] == "" || categoryOfReason[t.TaxReason] != t.TaxCategory {
+			return fmt.Errorf("nilda: document %s's deposit %s: tax reason %q is not one of category %q", of, o.Number, t.TaxReason, t.TaxCategory)
+		}
+		net, tax = net+t.NetMinor, tax+t.TaxMinor
+	}
+	if net != o.NetMinor || tax != o.TaxMinor {
+		return fmt.Errorf("nilda: document %s's deposit %s says net %d and VAT %d, and its tax_totals %d and %d", of, o.Number, o.NetMinor, o.TaxMinor, net, tax)
+	}
+	return invoiceDay(of+"'s deposit's issue_date", o.IssueDate, true)
+}
+
+// TaxDue is what a document itself makes owed, per category, reason and rate (v0.98.0): its TaxTotals, less those of the deposit invoices it
+// takes off; below zero where they come to more. Added up over every document read WithDeposits, each part of a sale is there once, in the period it was owed in.
+func (d ShopInvoice) TaxDue() []ShopInvoiceTax {
+	out := slices.Clone(d.TaxTotals)
+	for _, off := range d.Deposits {
+		for _, t := range off.TaxTotals {
+			i := slices.IndexFunc(out, func(o ShopInvoiceTax) bool {
+				return o.TaxCategory == t.TaxCategory && o.TaxReason == t.TaxReason && o.RateBps == t.RateBps
+			})
+			if i < 0 {
+				out = append(out, ShopInvoiceTax{TaxCategory: t.TaxCategory, TaxReason: t.TaxReason, RateBps: t.RateBps})
+				i = len(out) - 1
+			}
+			out[i].NetMinor -= t.NetMinor
+			out[i].TaxMinor -= t.TaxMinor
+		}
+	}
+	return out
+}
+
+// unaskedDeposit refuses a document that says something of a deposit to a reader that did not ask.
+func (d ShopInvoice) unaskedDeposit(asked bool) error {
+	if !asked && (ShopDepositKind(d.Kind) || len(d.Deposits) > 0) {
+		return fmt.Errorf("nilda: document %s says something of a deposit, which is answered only when with_deposits asks for it", d.Number)
 	}
 	return nil
 }
@@ -575,7 +688,7 @@ func (e ShopInvoiceEvent) Validate() error {
 		return errors.New("nilda: a document event names its document, its order and when it was issued")
 	case e.TotalMinor != e.NetMinor+e.TaxMinor:
 		return fmt.Errorf("nilda: document %s's event does not add up", e.Number)
-	case (e.Kind == InvoiceKindInvoice) != (e.AmendsInvoiceID == ""):
+	case (e.Kind == InvoiceKindInvoice || e.Kind == InvoiceKindDeposit) != (e.AmendsInvoiceID == ""):
 		return fmt.Errorf("nilda: document %s's event: a credit note and a correction name their invoice, an invoice none", e.Number)
 	}
 	for _, c := range []string{e.SellerCountry, e.BuyerCountry} {
@@ -619,6 +732,8 @@ type ShopInvoiceRequest struct {
 	Number    string `json:"number,omitempty"`
 	// WithContact asks for the buyer's email too (Buyer.Email). Ask only when it is needed to reach them.
 	WithContact bool `json:"with_contact,omitempty"`
+	// WithDeposits asks for a deposit's documents, and for what the invoice takes off for them (v0.98.0). A shop before it answers neither.
+	WithDeposits bool `json:"with_deposits,omitempty"`
 }
 
 // Validate refuses a request that names no document, or names it twice.
@@ -649,6 +764,9 @@ func (a ShopInvoiceAnswer) ValidateFor(r ShopInvoiceRequest) error {
 	if a.Invoice.Buyer.Email != "" && !r.WithContact {
 		return errors.New("nilda: invoice.get answers the buyer's email only when it is asked for")
 	}
+	if err := a.Invoice.unaskedDeposit(r.WithDeposits); err != nil {
+		return err
+	}
 	return a.Invoice.Validate()
 }
 
@@ -656,9 +774,12 @@ func (a ShopInvoiceAnswer) ValidateFor(r ShopInvoiceRequest) error {
 type ShopInvoicesRequest struct {
 	IssuedFrom string `json:"issued_from"`
 	IssuedTo   string `json:"issued_to"`
-	// Kinds keeps only these kinds; none is every kind. OnlyBusiness keeps only business buyers'.
+	// Kinds keeps only these kinds; none is every kind. OnlyBusiness keeps only business buyers'. A shop built before v0.98.0 REFUSES a request
+	// that names a deposit's kind: leave Kinds empty and keep the ones you want, to ask any shop.
 	Kinds        []string `json:"kinds,omitempty"`
 	OnlyBusiness bool     `json:"only_business,omitempty"`
+	// WithDeposits asks for the deposits' documents too, and for what the invoices take off for them (v0.98.0).
+	WithDeposits bool `json:"with_deposits,omitempty"`
 	// After is the last page's Next, "" for the first page.
 	After string `json:"after,omitempty"`
 	Limit int    `json:"limit,omitempty"`
@@ -683,6 +804,9 @@ func (r ShopInvoicesRequest) Validate() error {
 		if invoiceEventOfKind[k] == "" {
 			return fmt.Errorf("nilda: %q is not a kind of document", k)
 		}
+		if ShopDepositKind(k) && !r.WithDeposits {
+			return fmt.Errorf("nilda: documents of kind %q are answered only when with_deposits asks for them", k)
+		}
 	}
 	if r.IssuedTo < r.IssuedFrom || r.Limit < 0 || r.Limit > MaxShopInvoicesPage {
 		return fmt.Errorf("nilda: invoices.list asks for days in order and at most %d documents a page", MaxShopInvoicesPage)
@@ -706,6 +830,9 @@ func (a ShopInvoicesAnswer) ValidateFor(r ShopInvoicesRequest) error {
 			(r.OnlyBusiness && !d.Buyer.Business) || d.Buyer.Email != "" {
 			return fmt.Errorf("nilda: invoices.list answered %s, which was not asked for", d.Number)
 		}
+		if err := d.unaskedDeposit(r.WithDeposits); err != nil {
+			return err
+		}
 		if err := d.Validate(); err != nil {
 			return err
 		}
@@ -717,6 +844,8 @@ func (a ShopInvoicesAnswer) ValidateFor(r ShopInvoicesRequest) error {
 type ShopInvoicesTotalsRequest struct {
 	IssuedFrom string `json:"issued_from"`
 	IssuedTo   string `json:"issued_to"`
+	// WithDeposits asks for the rows of the deposits' documents too (v0.98.0).
+	WithDeposits bool `json:"with_deposits,omitempty"`
 }
 
 // Validate refuses a request outside the bounds.
@@ -725,7 +854,8 @@ func (r ShopInvoicesTotalsRequest) Validate() error {
 }
 
 // ShopInvoicesTotal is what the documents of one kind in one currency add up to: a credit note's and a correction's figures are
-// negative or a difference, as on the document, so the kinds of a currency add up to its turnover.
+// negative or a difference, as on the document, so the kinds of a currency add up to its turnover. The deposits' two kinds are not part of
+// that sum: the invoices are counted whole, and what they take off for deposits is on each of them (ShopInvoice.Deposits).
 type ShopInvoicesTotal struct {
 	Kind       string `json:"kind"`
 	Currency   string `json:"currency"`
@@ -742,10 +872,13 @@ type ShopInvoicesTotalsAnswer struct {
 }
 
 // ValidateFor checks an answer against its request.
-func (a ShopInvoicesTotalsAnswer) ValidateFor(ShopInvoicesTotalsRequest) error {
+func (a ShopInvoicesTotalsAnswer) ValidateFor(r ShopInvoicesTotalsRequest) error {
 	seen := map[[2]string]bool{}
 	for _, t := range a.Totals {
 		key := [2]string{t.Kind, t.Currency}
+		if ShopDepositKind(t.Kind) && !r.WithDeposits {
+			return fmt.Errorf("nilda: invoices.totals answered deposits, which only with_deposits asks for")
+		}
 		if invoiceEventOfKind[t.Kind] == "" || !currencyCodeRe.MatchString(t.Currency) || seen[key] || t.Documents < 1 || t.TotalMinor != t.NetMinor+t.TaxMinor {
 			return fmt.Errorf("nilda: invoices.totals answered a row that does not add up, twice, or of no document: %+v", t)
 		}
@@ -782,6 +915,9 @@ type ShopIssuedRequest struct {
 	// WithContact asks for each buyer's email too (Buyer.Email), as invoice.get's does. Ask only when it is needed: to reach
 	// them, or to find one person's documents among those you hold.
 	WithContact bool `json:"with_contact,omitempty"`
+	// WithDeposits asks for the deposits' documents too, and for what the invoices take off for them (v0.98.0). A plugin that starts to ask has
+	// read past the ones issued before: it reads once more from the first, or from the day it wants them (invoices.list).
+	WithDeposits bool `json:"with_deposits,omitempty"`
 }
 
 // Validate refuses a request outside the bounds.
@@ -811,6 +947,9 @@ func (a ShopIssuedAnswer) ValidateFor(r ShopIssuedRequest) error {
 		}
 		if d.Buyer.Email != "" && !r.WithContact {
 			return errors.New("nilda: issued.read answers the buyers' emails only when they are asked for")
+		}
+		if err := d.unaskedDeposit(r.WithDeposits); err != nil {
+			return err
 		}
 		last = d.Sequence
 		if err := d.Validate(); err != nil {

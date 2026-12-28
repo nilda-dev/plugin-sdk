@@ -14,7 +14,7 @@ func soldGoods(kind, number string, net int64) nilda.ShopInvoice {
 		OrderRef: "NLD-1", Currency: "EUR", Seller: nilda.ShopInvoiceSeller{Name: "Shop"},
 		Lines: []nilda.ShopInvoiceLine{{Kind: nilda.InvoiceLineGoods, Description: "Mug", Quantity: 1, UnitNetMinor: net, NetMinor: net,
 			RateBps: 1900, TaxMinor: tax, GrossMinor: net + tax, TaxCategory: nilda.TaxCategoryStandard, TaxReason: nilda.TaxReasonCharged}}}
-	if kind != nilda.InvoiceKindInvoice {
+	if kind != nilda.InvoiceKindInvoice && kind != nilda.InvoiceKindDeposit {
 		d.Amends = &nilda.ShopInvoiceAmends{InvoiceID: "inv-1", Number: "INV-1", IssueDate: "2026-12-20"}
 	}
 	return d
@@ -146,5 +146,40 @@ func TestTheFakeShopIssuesDocuments(t *testing.T) {
 	}
 	if got := shop.Statuses(one.Invoice.InvoiceID); len(got) != 2 {
 		t.Fatalf("statuses %+v", got)
+	}
+}
+
+// The fake shop tells of a deposit's documents, and of what an invoice takes off for one, only where they are asked for.
+func TestTheFakeShopTellsOfDepositsWhereAsked(t *testing.T) {
+	ctx := context.Background()
+	shop := NewShopInvoices()
+	deposit, err := shop.Issue(soldGoods(nilda.InvoiceKindDeposit, "DEP-1", 200), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole := soldGoods(nilda.InvoiceKindInvoice, "INV-1", 1000)
+	whole.Deposits = []nilda.ShopInvoiceDeposit{{InvoiceID: deposit.InvoiceID, Number: deposit.Number, IssueDate: deposit.IssueDate, NetMinor: deposit.NetMinor,
+		TaxMinor: deposit.TaxMinor, TotalMinor: deposit.TotalMinor, TaxTotals: deposit.TaxTotals}}
+	if _, err := shop.Issue(whole, ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, asked := range []bool{false, true} {
+		one, err1 := shop.ShopInvoice(ctx, nilda.ShopInvoiceRequest{Number: "DEP-1", WithDeposits: asked})
+		days, err2 := shop.ShopInvoices(ctx, nilda.ShopInvoicesRequest{IssuedFrom: "2026-12-01", IssuedTo: "2026-12-31", WithDeposits: asked})
+		sums, err3 := shop.ShopInvoicesTotals(ctx, nilda.ShopInvoicesTotalsRequest{IssuedFrom: "2026-12-01", IssuedTo: "2026-12-31", WithDeposits: asked})
+		issued, err4 := shop.ShopInvoicesIssued(ctx, nilda.ShopIssuedRequest{WithDeposits: asked})
+		for _, err := range []error{err1, err2, err3, err4} {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		want := 1
+		if asked {
+			want = 2
+		}
+		last := issued.Invoices[len(issued.Invoices)-1]
+		if one.Found != asked || len(days.Invoices) != want || len(sums.Totals) != want || len(issued.Invoices) != want || (len(last.Deposits) == 1) != asked {
+			t.Errorf("asked %v: found %v, %d, %d, %d, %+v", asked, one.Found, len(days.Invoices), len(sums.Totals), len(issued.Invoices), last.Deposits)
+		}
 	}
 }

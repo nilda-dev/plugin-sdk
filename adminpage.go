@@ -4,8 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 )
 
 // A PLUGIN'S OWN CORNER OF THE ADMIN.
@@ -983,12 +987,66 @@ func DispatchAdminCalendar(ctx context.Context, hook string, payload []byte,
 // Values arrive at Init and do not change while the process runs: Core RESTARTS a plugin when its settings
 // are saved, so a running plugin never holds a key the owner has already replaced. That is why there is no
 // watch API here — there is nothing to watch.
+//
+// It reads TEXT: text, textarea, url, email, phone, select, radio and color fields. Core sends a switch as true or false
+// and a number as a number, never as the word, so Setting answers "" for both whatever the owner chose: comparing it with
+// "true" reads every switch as off. Read a switch with SettingBool and a number with SettingNumber. When Init is done,
+// Serve logs a warning for each switch or number that was read with Setting and never with its own reader.
 func (c *Core) Setting(key string) string {
 	if c == nil {
 		return ""
 	}
-	v, _ := c.settings[key].(string)
-	return v
+	switch v := c.settings[key].(type) {
+	case string:
+		return v
+	case bool, float64, int:
+		c.reads.text(key)
+	}
+	return ""
+}
+
+// settingReads is which switches and numbers a plugin read while its Init ran: with Setting (asText), and with
+// SettingBool or SettingNumber (asItself). Serve gives one to the Core it hands to Init and ends it when Init is done;
+// any other Core, a test's included, has none and notes nothing.
+type settingReads struct {
+	asText, asItself sync.Map // by key
+	done             atomic.Bool
+}
+
+func (r *settingReads) text(key string) {
+	if r != nil && !r.done.Load() {
+		r.asText.Store(key, true)
+	}
+}
+
+func (r *settingReads) itself(key string) {
+	if r != nil && !r.done.Load() {
+		r.asItself.Store(key, true)
+	}
+}
+
+// warnMisreadSettings says which switches and numbers were read with Setting alone, once Init has read the settings. A
+// plugin that asks Setting first and then the right reader — one helper for fields of every type — reads the owner's
+// choice, and hears nothing. The values are not logged.
+func (c *Core) warnMisreadSettings() {
+	if c.reads == nil {
+		return
+	}
+	c.reads.done.Store(true)
+	for _, key := range slices.Sorted(maps.Keys(c.settings)) {
+		if _, text := c.reads.asText.Load(key); !text {
+			continue
+		}
+		if _, right := c.reads.asItself.Load(key); right {
+			continue
+		}
+		is, reader := "a switch", "SettingBool"
+		if _, isSwitch := c.settings[key].(bool); !isSwitch {
+			is, reader = "a number", "SettingNumber"
+		}
+		c.Log().Warn("a setting that is not text was read with Setting, which answers \"\" for it whatever the owner chose",
+			"setting", key, "it_is", is, "read_it_with", reader)
+	}
 }
 
 // SettingBool returns a boolean setting.
@@ -998,6 +1056,7 @@ func (c *Core) SettingBool(key string) bool {
 	}
 	switch v := c.settings[key].(type) {
 	case bool:
+		c.reads.itself(key)
 		return v
 	case string:
 		return v == "true" || v == "1"
@@ -1013,8 +1072,10 @@ func (c *Core) SettingNumber(key string) float64 {
 	}
 	switch v := c.settings[key].(type) {
 	case float64:
+		c.reads.itself(key)
 		return v
 	case int:
+		c.reads.itself(key)
 		return float64(v)
 	}
 	return 0

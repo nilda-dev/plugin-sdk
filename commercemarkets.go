@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 )
 
-// A SHOP THAT SELLS IN MORE THAN ONE MARKET (v0.98.0, EXPERIMENTAL): a market is a group of countries with prices, a
+// A SHOP THAT SELLS IN MORE THAN ONE MARKET (v0.99.0, EXPERIMENTAL): a market is a group of countries with prices, a
 // currency and an assortment of its own. The shop names its markets on CommerceEndpoints.Markets; a visitor chooses one, in
 // Core's market widget or on the shop's own pages, and Core then draws every page for it (CommerceQuery.Market). Nobody is
 // put in a market they did not choose: Regulation (EU) 2018/302 lets no shop send a visitor to another version without

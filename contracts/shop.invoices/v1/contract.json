@@ -1,6 +1,6 @@
 {
   "name": "shop.invoices/v1",
-  "description": "The shop's issued documents — invoices, credit notes, corrected invoices — as they were issued, never worked out again: parties, lines with their kind, VAT category and the reason for it, VAT per rate, the document each amends, the order's payments, how long to keep it; one at a time, by the day of issue, or after a sequence; and where a document's electronic copy stands, kept as evidence (SHOP_INVOICES.md). The answers are personal data.",
+  "description": "The shop's issued documents — invoices, credit notes, corrected invoices, and a deposit's where asked — as they were issued, never worked out again: parties, lines with their kind, VAT category and the reason for it, VAT per rate, the document each amends, the order's payments, how long to keep it; one at a time, by the day of issue, or after a sequence; and where a document's electronic copy stands, kept as evidence (SHOP_INVOICES.md). The answers are personal data.",
   "methods": [
     {
       "name": "invoice.get",
@@ -21,6 +21,9 @@
             "type": "string"
           },
           "with_contact": {
+            "type": "boolean"
+          },
+          "with_deposits": {
             "type": "boolean"
           }
         }
@@ -222,6 +225,9 @@
                     "type": "string"
                   },
                   "buyer_reference": {
+                    "type": "string"
+                  },
+                  "purchase_order": {
                     "type": "string"
                   },
                   "tax_exempt_reason": {
@@ -511,7 +517,93 @@
                   "lines"
                 ]
               },
+              "deposits": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "invoice_id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "issue_date": {
+                      "type": "string"
+                    },
+                    "credit_notes": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "net_minor": {
+                      "type": "integer"
+                    },
+                    "tax_minor": {
+                      "type": "integer"
+                    },
+                    "total_minor": {
+                      "type": "integer"
+                    },
+                    "tax_totals": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tax_category": {
+                            "type": "string"
+                          },
+                          "tax_reason": {
+                            "type": "string"
+                          },
+                          "rate_bps": {
+                            "type": "integer"
+                          },
+                          "net_minor": {
+                            "type": "integer"
+                          },
+                          "tax_minor": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "tax_category",
+                          "tax_reason",
+                          "rate_bps",
+                          "net_minor",
+                          "tax_minor"
+                        ]
+                      }
+                    },
+                    "national_tax_minor": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "invoice_id",
+                    "number",
+                    "issue_date",
+                    "net_minor",
+                    "tax_minor",
+                    "total_minor",
+                    "tax_totals"
+                  ]
+                }
+              },
               "refund_id": {
+                "type": "string"
+              },
+              "payment_id": {
                 "type": "string"
               },
               "payment_method": {
@@ -670,6 +762,9 @@
             }
           },
           "only_business": {
+            "type": "boolean"
+          },
+          "with_deposits": {
             "type": "boolean"
           },
           "after": {
@@ -882,6 +977,9 @@
                     "buyer_reference": {
                       "type": "string"
                     },
+                    "purchase_order": {
+                      "type": "string"
+                    },
                     "tax_exempt_reason": {
                       "type": "string"
                     },
@@ -1169,7 +1267,93 @@
                     "lines"
                   ]
                 },
+                "deposits": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "invoice_id": {
+                        "type": "string"
+                      },
+                      "number": {
+                        "type": "string"
+                      },
+                      "issue_date": {
+                        "type": "string"
+                      },
+                      "credit_notes": {
+                        "type": [
+                          "null",
+                          "array"
+                        ],
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "net_minor": {
+                        "type": "integer"
+                      },
+                      "tax_minor": {
+                        "type": "integer"
+                      },
+                      "total_minor": {
+                        "type": "integer"
+                      },
+                      "tax_totals": {
+                        "type": [
+                          "null",
+                          "array"
+                        ],
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "tax_category": {
+                              "type": "string"
+                            },
+                            "tax_reason": {
+                              "type": "string"
+                            },
+                            "rate_bps": {
+                              "type": "integer"
+                            },
+                            "net_minor": {
+                              "type": "integer"
+                            },
+                            "tax_minor": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "tax_category",
+                            "tax_reason",
+                            "rate_bps",
+                            "net_minor",
+                            "tax_minor"
+                          ]
+                        }
+                      },
+                      "national_tax_minor": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "invoice_id",
+                      "number",
+                      "issue_date",
+                      "net_minor",
+                      "tax_minor",
+                      "total_minor",
+                      "tax_totals"
+                    ]
+                  }
+                },
                 "refund_id": {
+                  "type": "string"
+                },
+                "payment_id": {
                   "type": "string"
                 },
                 "payment_method": {
@@ -1321,6 +1505,9 @@
           },
           "issued_to": {
             "type": "string"
+          },
+          "with_deposits": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1393,6 +1580,9 @@
             "type": "integer"
           },
           "with_contact": {
+            "type": "boolean"
+          },
+          "with_deposits": {
             "type": "boolean"
           }
         },
@@ -1598,6 +1788,9 @@
                     "buyer_reference": {
                       "type": "string"
                     },
+                    "purchase_order": {
+                      "type": "string"
+                    },
                     "tax_exempt_reason": {
                       "type": "string"
                     },
@@ -1885,7 +2078,93 @@
                     "lines"
                   ]
                 },
+                "deposits": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "invoice_id": {
+                        "type": "string"
+                      },
+                      "number": {
+                        "type": "string"
+                      },
+                      "issue_date": {
+                        "type": "string"
+                      },
+                      "credit_notes": {
+                        "type": [
+                          "null",
+                          "array"
+                        ],
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "net_minor": {
+                        "type": "integer"
+                      },
+                      "tax_minor": {
+                        "type": "integer"
+                      },
+                      "total_minor": {
+                        "type": "integer"
+                      },
+                      "tax_totals": {
+                        "type": [
+                          "null",
+                          "array"
+                        ],
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "tax_category": {
+                              "type": "string"
+                            },
+                            "tax_reason": {
+                              "type": "string"
+                            },
+                            "rate_bps": {
+                              "type": "integer"
+                            },
+                            "net_minor": {
+                              "type": "integer"
+                            },
+                            "tax_minor": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "tax_category",
+                            "tax_reason",
+                            "rate_bps",
+                            "net_minor",
+                            "tax_minor"
+                          ]
+                        }
+                      },
+                      "national_tax_minor": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "invoice_id",
+                      "number",
+                      "issue_date",
+                      "net_minor",
+                      "tax_minor",
+                      "total_minor",
+                      "tax_totals"
+                    ]
+                  }
+                },
                 "refund_id": {
+                  "type": "string"
+                },
+                "payment_id": {
                   "type": "string"
                 },
                 "payment_method": {

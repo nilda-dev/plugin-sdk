@@ -739,7 +739,9 @@ type PaymentGateway interface {
 // for its buyer with a token the buyer's wallet granted it (CredentialStripeSPT). List the types on the method
 // (PaymentMethod.CredentialTypes); Core hands the credential over once, here. Answer resolved when the processor took
 // the money, pending when it is still deciding, rejected (declined, expired, invalid_request) when it will not — there
-// is no page to redirect to. Never store, log or echo the token.
+// is no page to redirect to. An answer you did not get is PENDING too, never "nothing was charged": the charge may have been
+// made. Core does not hand the credential over again: a PaymentSyncer is asked what became of the session. Never store, log
+// or echo the token.
 type CredentialPayer interface {
 	StartPaymentWithCredential(ctx context.Context, s PaymentSession, c PaymentCredential) (PaymentStartResult, error)
 }
