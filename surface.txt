@@ -404,6 +404,7 @@ const EventProductAccessSet
 const EventProductOptionsSet
 const EventProductOptionsUndone
 const EventRenewalFailed
+const EventRenewalLateMoney
 const EventRenewalPaid
 const EventRenewalPlaced
 const EventRenewalUndone

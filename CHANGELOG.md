@@ -11,6 +11,9 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 
 ### Added
 
+- **`EventRenewalLateMoney`** (`ecommerce.renewal.late_money`, one of `SubscriptionEvents()`): sent when late money arrives
+  on a cycle and when some of it is given back. Ids only. A plugin that subscribes to `SubscriptionEvents()` gets it on
+  raising its pin and writing its `plugin.json` again.
 - **`SubscriptionCycle.LateMoney`** (`late_money` in `shop.subscriptions/v1`): money that arrived on a cycle's order
   after the order was closed, in which currency, when, and how much of it was refunded since. `status` is unchanged.
   A shop fills it from its own release; until then, and when none arrived, it is absent.
