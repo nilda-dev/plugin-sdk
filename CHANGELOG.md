@@ -28,6 +28,8 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 
 - Forgetting a kept method no longer lets go of it at the processor while another one, not forgotten, holds the same token.
   Every gateway and consumer keeps working as written.
+- **`nildatest.Payments` refuses a second charge of a pre-order through a card that replaced its card**, as Core does since core#1478:
+  the old and the new card share the one charge. A test that charged both fails now, as the site would have refused it.
 
 ## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`; a checkout field a plugin remembered in the buyer's browser; three refusals that hold a subscription's renewal, `shop.subscriptions/v1`; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice; HMRC's exchange rates, `Reference().HMRCRates`; deposit invoices in `shop.invoices/v1`; a switch read as text says so)
 

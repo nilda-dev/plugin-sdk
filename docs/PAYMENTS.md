@@ -1091,7 +1091,7 @@ strong customer authentication when the method is kept, later charges out of its
    not "when the goods ship". The payment at the checkout (nothing, a deposit, other goods) is not that charge. The
    `text` says when the trial ends and what is charged then. Core never forgets such a method by itself, however long the
    trial takes; forget it when the goods came back. A card the payer replaced (an `update`) shares the one charge with the method
-   it replaced, whichever you charge first. A card may expire or be refused meanwhile, so a kept method is no
+   it replaced, whichever you charge first, and so does a pre-order's. A card may expire or be refused meanwhile, so a kept method is no
    guarantee of the money.
 8. **The card updater (v0.69.0, EXPERIMENTAL).** A card network replaces a kept card's expiry or number by itself and
    tells the processor (Stripe's `payment_method.automatically_updated`); the token stays the same. The GATEWAY reports

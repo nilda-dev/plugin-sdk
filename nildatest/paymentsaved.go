@@ -132,10 +132,10 @@ func (p *Payments) chargeSaved(ctx context.Context, consumer string, params nild
 		ExpiresAt: &expires, CreatedAt: now, UpdatedAt: now,
 	}
 	p.mu.Lock()
-	// One trial charge, also for two of its cards at one moment: Core holds the agreement's first method from this check on.
-	if p.trialCharges(kept.SavedPaymentMethod) > 0 {
+	// One charge, also for two cards of one agreement at one moment: Core holds its first method from this check on.
+	if err := p.oneCharge(kept.SavedPaymentMethod); err != nil {
 		p.mu.Unlock()
-		return nilda.PaymentSession{}, invalid("a trial's agreement is one charge, and it was made")
+		return nilda.PaymentSession{}, err
 	}
 	// One post-purchase charge, also for two presses at one moment: Core holds the kept method's row from this check on.
 	if present && p.chargesLocked(kept.ID) > 0 {
@@ -483,7 +483,7 @@ func (p *Payments) insideMandate(kept savedMethod, amount int64) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	var last time.Time
-	charges := 0
+	charges := 0 // kept's own
 	for _, id := range p.order {
 		s := p.sessions[id]
 		if s.ChargedSaved != kept.ID || s.Status == nilda.PaymentRejected || s.Status == nilda.PaymentExpired {
@@ -494,11 +494,8 @@ func (p *Payments) insideMandate(kept savedMethod, amount int64) error {
 			last = s.CreatedAt
 		}
 	}
-	if kept.Mandate.Purpose == nilda.MandatePreOrder && charges > 0 {
-		return invalid("a pre-order's agreement is one charge, and it was made")
-	}
-	if p.trialCharges(kept.SavedPaymentMethod) > 0 {
-		return invalid("a trial's agreement is one charge, and it was made")
+	if err := p.oneCharge(kept.SavedPaymentMethod); err != nil {
+		return err
 	}
 	if m.Purpose == nilda.MandatePostPurchase {
 		if charges > 0 {
@@ -519,19 +516,30 @@ func (p *Payments) insideMandate(kept savedMethod, amount int64) error {
 	return nil
 }
 
-// trialCharges is how many charges stand under kept's agreement when it is a trial's, whichever of its methods made them: a card
-// the payer replaced (an update) shares the one charge, as Core holds it. 0 for every other agreement. Callers hold p.mu.
-func (p *Payments) trialCharges(kept nilda.SavedPaymentMethod) (n int) {
-	root := p.agreementRoot(kept)
-	if root.Mandate.Purpose != nilda.MandateTrial {
-		return 0
+// oneCharge refuses a second charge under a pre-order's or a trial's agreement, whichever of its methods made the first: a card the
+// payer replaced (an update) shares the one charge, as Core holds it. So is an update that names no interval and whose
+// agreement cannot be read: it may be such a one. Callers hold p.mu.
+func (p *Payments) oneCharge(kept nilda.SavedPaymentMethod) error {
+	root, said := p.agreementRoot(kept), ""
+	switch root.Mandate.Purpose {
+	case nilda.MandatePreOrder:
+		said = "a pre-order's agreement is one charge, and it was made"
+	case nilda.MandateTrial:
+		said = "a trial's agreement is one charge, and it was made"
+	case nilda.MandateUpdate:
+		if root.Mandate.Interval == "" {
+			return invalid("this payment method replaced another whose agreement can no longer be read, so it charges nothing")
+		}
+		return nil
+	default:
+		return nil
 	}
 	for id, m := range p.saved {
-		if m.Consumer == root.Consumer && p.agreementRoot(m.SavedPaymentMethod).ID == root.ID {
-			n += p.chargesLocked(id)
+		if m.Consumer == root.Consumer && p.agreementRoot(m.SavedPaymentMethod).ID == root.ID && p.chargesLocked(id) > 0 {
+			return invalid("%s", said)
 		}
 	}
-	return n
+	return nil
 }
 
 // agreementRoot is the method an agreement began with: kept, or what the updates before it replaced.
