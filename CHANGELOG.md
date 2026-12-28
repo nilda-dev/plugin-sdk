@@ -7,7 +7,11 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`; a checkout field a plugin remembered in the buyer's browser; three refusals that hold a subscription's renewal, `shop.subscriptions/v1`; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice; HMRC's exchange rates, `Reference().HMRCRates`; deposit invoices in `shop.invoices/v1`; a switch read as text says so)
+## v0.98.0 — 2026-12-28 (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`; a checkout field a plugin remembered in the buyer's browser; three refusals that hold a subscription's renewal, `shop.subscriptions/v1`; what the merchant's account at a payment gateway holds and paid out, `payments.account/v1`; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`, and says when its answers change, `commerce.endpoints.changed`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice; HMRC's exchange rates, `Reference().HMRCRates`; an invoice for a deposit, `shop.invoices/v1`, to a plugin that asks; a charge whose answer was lost is `pending`; a plugin delivers a product once the shop's owner lets it; a switch or a number read as text is named in the log, and `nildatest.ManifestSettings` tests a plugin with the values Core sends)
+
+**A Core older than this version refuses, whole, a manifest that names one of the four new contracts** (`tax.provider/v1`, `shop.tax/v1`,
+`shop.channels/v1`, `payments.account/v1`), at install and at update. A plugin that names one sets its `nilda_compat` to the first
+Core release built with v0.98.0.
 
 ### Added
 
@@ -22,9 +26,7 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 - **`shop.tax/v1`** (EXPERIMENTAL; `shoptax.go`; docs/TAX_PROVIDER.md §6): `sales.by_region`, the shop's sales by region and month as
   sums, for a plugin that watches where a seller must register. `ShopTaxProvider` and `ShopTaxMethods` for the shop,
   `Services.SalesByRegion` for the plugin, `nildatest.ShopTax` to test against.
-
-  Nothing uses either until the shop's release that does. Core must be built with this version before it installs a plugin whose
-  manifest names one of them.
+  Nothing uses either contract until the shop's release that does.
 - **`shop.channels/v1`** (EXPERIMENTAL; `shopchannels.go`; docs/SHOP_CHANNELS.md; the shop's door D7): a plugin that sells the
   shop's goods on a marketplace asks how many of each item can be sold (`stock.get`), sets units aside for a pending order
   (`stock.hold`), records each paid marketplace order as an order to ship (`order.record`, once per marketplace order, with
@@ -45,8 +47,8 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   that knows the codes before the shop that answers them.
 - **`payments.account/v1`** (experimental; docs/PAYMENTS_ACCOUNT.md): a payment plugin says what the merchant's account at
   the gateway holds, what it paid out and, when the gateway says, how often it pays out (`PaymentsPayoutSchedule`); the site's shop asks. Read only. `PaymentsAccountProvider`,
-  `Services.PaymentsAccounts`. **A Core must have core#1457 (only the shop may call it, only a payment gateway may
-  provide it) before its SDK pin is raised to a tag that carries this contract.**
+  `Services.PaymentsAccounts`. Only the shop may call it and only a payment gateway may
+  provide it, which Core enforces from core#1457 on.
 - **`CommerceEndpoints.Challenge`** (EXPERIMENTAL; `challenge.go`; docs/COMMERCE.md): a shop may name the bot check its
   storefront shows — `ChallengeTurnstile`, `ChallengeHCaptcha` or `ChallengeFriendlyCaptcha`, never an address. A shop that
   names none is as before.
@@ -77,6 +79,17 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 
 ### Changed
 
+- **PAYMENTS: a charge whose answer you did not get is `pending`, never `rejected` with `provider_unavailable`** (docs/PAYMENTS.md): after a
+  timeout, a dropped connection or a processor's 5xx, for a kept method (`StartPaymentWithSaved`) and for a delegated credential
+  (`StartPaymentWithCredential`). The payer may have been charged, and a rejected charge is over for Core: its consumer may charge them
+  again. The rule is said clearly now; no code of the SDK changed. **A payment plugin that answers otherwise must be corrected.**
+- **A plugin that delivers orders waits for the shop owner's yes** (`shop.orders/v1`, docs/ORDERS.md), from the plugin-commerce release after
+  1.55.0. Until the owner lets it deliver a product, `order.get` answers `paid: false` with the status unchanged and an empty `Email`.
+  Keep the order, deliver nothing, write to nobody, and ask again at your next pass: no event announces the yes. Such a plugin is right
+  with either version of the shop.
+- **`shop.options/v1` and a field's check** (docs/SHOP_OPTIONS.md): `options.undo` may be refused `not_for_kind`, where the groups that would
+  return stand on a product that takes none now. `attribute.validate` may be asked again with the same `order_id`, at most four times in one
+  press, with other lines, and the last one counts: a plugin that holds a slot under that id replaces its hold.
 - **A switch or a number read with `Core.Setting` alone is named in the log when Init is done**, with the reader to use
   (`SettingBool`, `SettingNumber`), never the value. `Setting` answers `""` for both, as it always did: two payment plugins
   compared a switch with `"true"` this way, and it stayed off whatever the owner chose. A plugin that also asks the right
@@ -92,6 +105,7 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   stops after five). A wait that fits is waited as before. **A bulk job must now pause for `RetryAfter` and go on**
   where it relied on the client to sit out a refusal of 11 to 30 seconds.
 - `APIError.RetryAfter` is the server's figure (at most 24 hours); it was cut to ten seconds.
+- The comment on `TaxThresholdValue.Counts` names `small_consignments`, where it said `b2c_small_consignments`: compare with the new word.
 
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
