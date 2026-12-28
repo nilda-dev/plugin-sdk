@@ -177,6 +177,9 @@ const CatalogDescribe
 const CatalogPageMax
 const CatalogProductGet
 const CatalogProductsPage
+const ChallengeFriendlyCaptcha
+const ChallengeHCaptcha
+const ChallengeTurnstile
 const ChosenAmountMalformed
 const ChosenAmountMissing
 const ChosenAmountNotOn
@@ -316,6 +319,7 @@ const EmailURL
 const EventAttributeSet
 const EventAttributeUndone
 const EventCommerceCatalogChanged
+const EventCommerceEndpointsChanged
 const EventCommerceSKURenamed
 const EventContentCreated
 const EventContentDeleted
@@ -1659,6 +1663,7 @@ field CommerceEndpoints.Account string json:account
 field CommerceEndpoints.AddToCart string json:add_to_cart
 field CommerceEndpoints.Basket string json:basket
 field CommerceEndpoints.Cart string json:cart
+field CommerceEndpoints.Challenge string json:challenge
 field CommerceEndpoints.Checkout string json:checkout
 field CommerceEndpoints.Express string json:express
 field CommerceEndpoints.ItemOptions string json:item_options
@@ -4042,6 +4047,7 @@ func CallOf(context.Context) (CallInfo)
 func CallerKind(context.Context) (string, bool)
 func CarrierMethods(Carrier) ([]ServiceMethod)
 func CatalogMethods(CatalogProvider) ([]ServiceMethod)
+func Challenges() ([]string)
 func CheckBody(json.RawMessage) (error)
 func CheckFormValue(FormField, any) (any, string)
 func ColumnTypes() ([]string)

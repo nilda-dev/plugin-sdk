@@ -3095,6 +3095,10 @@ checked with `nilda.ValidPaymentMark`, none twice; a describe naming any other i
 `PaymentOption.Marks`, and a shop names the marks of everything its checkout takes on `CommerceEndpoints.PaymentMarks`
 (COMMERCE.md §8), which is all Core's payment-marks strip draws.
 
+**A bot check the storefront shows for a shop (v0.98.0, experimental).** A shop names one on
+`CommerceEndpoints.Challenge` — one of `nilda.Challenges()`: `nilda.ChallengeTurnstile`, `nilda.ChallengeHCaptcha` or
+`nilda.ChallengeFriendlyCaptcha`, never an address (COMMERCE.md, "A bot check").
+
 **v0.10.5 adds** a test-mode hint (PAYMENTS.md §3): a gateway holding its processor's test keys sets
 `PaymentMethod.TestHint` beside `Test` — how a payer pays in test mode, by language — and a consumer shows
 `PaymentOption.TestHint` beside the method, in its own language with `nilda.TestHintFor` (English when the gateway

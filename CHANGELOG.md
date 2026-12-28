@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data)
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`)
 
 ### Changed
 
@@ -24,6 +24,12 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   the gateway holds and what it paid out; the site's shop asks. Read only. `PaymentsAccountProvider`,
   `Services.PaymentsAccounts`. **A Core must have core#1457 (only the shop may call it, only a payment gateway may
   provide it) before its SDK pin is raised to a tag that carries this contract.**
+- **`CommerceEndpoints.Challenge`** (EXPERIMENTAL; `challenge.go`; docs/COMMERCE.md): a shop may name the bot check its
+  storefront shows — `ChallengeTurnstile`, `ChallengeHCaptcha` or `ChallengeFriendlyCaptcha`, never an address. A shop that
+  names none is as before.
+
+- `EventCommerceEndpointsChanged` (`commerce.endpoints.changed`, experimental): a shop emits it when a saved setting
+  changes what `CommerceEndpoints` answers, such as the bot check; Core asks again only on this.
 
 ## v0.97.0 — 2026-12-24 (a payment page its payer left can be ended, `end_session`)
 
