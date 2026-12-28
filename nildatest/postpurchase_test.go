@@ -2,6 +2,7 @@ package nildatest
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -138,6 +139,37 @@ func TestAChargeStillDecidingDoesNotHoldTheMethod(t *testing.T) {
 	}
 	if s, err := w.gwAPI.Resolve(ctx, c.ID, nilda.PaymentResolution{AmountMinor: 1500, Currency: "EUR"}); err != nil || s.Status != nilda.PaymentResolved {
 		t.Fatalf("the processor's own report: %+v, %v", s, err)
+	}
+}
+
+// A press nobody answered is asked again only while its window stands. After it the gateway is asked to look it up, and to charge
+// nothing, whether or not the method is forgotten yet.
+func TestAPressNobodyAnsweredIsLookedUpAfterItsWindow(t *testing.T) {
+	ctx := context.Background()
+	for name, forgotten := range map[string]bool{"the method still kept": false, "the method forgotten": true} {
+		t.Run(name, func(t *testing.T) {
+			w := presentWorld(t)
+			at := time.Now()
+			w.pay.Now = func() time.Time { return at }
+			id := keepUnder(t, w, "k", "cus_1/pm_1", postPurchase())
+			w.gw.SavedStart = nilda.PaymentStartResult{Status: nilda.PaymentPending}
+			c, err := w.shopAPI.ChargeSaved(ctx, "press", offer(id, 1500))
+			if err != nil || c.Status != nilda.PaymentPending {
+				t.Fatalf("%+v, %v", c, err)
+			}
+			if err := w.pay.Sync(ctx, c.ID); err != nil || len(w.gw.SavedCharged) != 2 {
+				t.Fatalf("inside its window: asked %d times, %v; want again", len(w.gw.SavedCharged), err)
+			}
+			at = at.Add(17 * time.Minute)
+			if forgotten {
+				if err := w.pay.EndWindows(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := w.pay.Sync(ctx, c.ID); !errors.Is(err, ErrNotSubscribed) || len(w.gw.SavedCharged) != 2 {
+				t.Fatalf("after its window, a gateway that does not look up: %v, asked %d times", err, len(w.gw.SavedCharged))
+			}
+		})
 	}
 }
 

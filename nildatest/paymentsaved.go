@@ -569,8 +569,7 @@ func (p *Payments) chargesLocked(id string) (n int) {
 }
 
 // EndWindows forgets every post-purchase method whose window has ended by Now, as Core's own job does (a minute after it),
-// also one whose charge is still deciding: Core asks no gateway about it again after the window, and it waits pending for the
-// processor's own report or a person.
+// also one whose charge is still deciding: Core charges nothing again after the window, and has it looked up instead (Sync).
 func (p *Payments) EndWindows(ctx context.Context) error {
 	p.mu.Lock()
 	var due []nilda.SavedPaymentMethod
@@ -609,6 +608,15 @@ func (p *Payments) clock() time.Time {
 		return p.Now()
 	}
 	return time.Now()
+}
+
+// pressOver is whether s is a post-purchase charge that may not be asked again: its window is over, or its method forgotten. Core
+// then has it looked up at the processor, as any payment, and never charged.
+func (p *Payments) pressOver(s nilda.PaymentSession) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	m, ok := p.saved[s.ChargedSaved]
+	return s.PayerPresent && (!ok || m.ForgottenAt != nil || m.ChargeableUntil != nil && !p.clock().Before(m.ChargeableUntil.Add(time.Minute)))
 }
 
 // restartCharge asks a kept method's gateway again about a charge it never answered — the same start for the same

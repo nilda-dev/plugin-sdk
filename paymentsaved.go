@@ -384,10 +384,12 @@ func (p PaymentChargeParams) Validate() error {
 //     PaymentFailAuthenticationRequired when the bank wants the payer present, declined for a card that is refused.
 //     There is no page to redirect to. Never store, log or echo the token. A charge whose answer you did not get may
 //     have been made: answer PENDING with no ProviderRef, never "nothing was charged". Core holds a charge it got no
-//     answer to pending the same way, and asks you again — the same start, the same session — for up to 20 hours, a
-//     post-purchase charge only until a minute after its window: make
+//     answer to pending the same way, and asks you again — the same start, the same session — for up to 20 hours: make
 //     the charge idempotent by the session's id, so the processor answers the repeat with the first charge if there
-//     was one. Once you answer with a ProviderRef, payment.sync looks it up as for any payment.
+//     was one. A post-purchase charge is asked again only until a minute after its window, as a repeat could be the first
+//     real charge; from then on payment.sync asks you to look it up (PaymentSyncer; PayerPresent, no ProviderRef): find it
+//     by the session's id, and Resolve it, or Reject it once the processor can no longer have received it. Once you
+//     answer with a ProviderRef, payment.sync looks it up as for any payment.
 //   - The same StartPaymentWithSaved charges a method kept for a post-purchase offer (SupportPresentCharge,
 //     EXPERIMENTAL): s.PayerPresent is true and s.OffSession "". Tell the processor the CUSTOMER started it (Stripe: no
 //     off_session; PayPal: payment_initiator CUSTOMER). There is still no page: a charge the bank wants the payer for is
