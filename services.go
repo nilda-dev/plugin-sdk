@@ -238,8 +238,8 @@ func Serves[In, Out any](contract, method string, fn func(ctx context.Context, i
 // serviceProviderOf is what answers a plugin's service hooks: its own ServiceMethods, or — for a plugin that
 // implements Carrier, CatalogProvider, OrdersProvider, DeliverablesProvider, AttributeProvider, AttributeValuesProvider,
 // ShopEventsProvider, AdIdentifiersProvider, RewardsProvider, SubscriptionsProvider, AccountSectionsProvider, ShopImportProvider,
-// OptionsProvider, MarketingProvider, FulfilmentProvider, ShopInvoicesProvider, ShopLedgerProvider, GroupsProvider, TaxProvider or
-// ShopTaxProvider and wrote no ServiceMethods — their methods (CarrierMethods, CatalogMethods,
+// OptionsProvider, MarketingProvider, FulfilmentProvider, ShopInvoicesProvider, ShopLedgerProvider, GroupsProvider, TaxProvider,
+// ShopTaxProvider or ChannelShop and wrote no ServiceMethods — their methods (ChannelMethods, CarrierMethods, CatalogMethods,
 // OrdersMethods, DeliverablesMethods, AttributeMethods, AttributeValuesMethods, ShopEventsMethods, RewardsMethods,
 // SubscriptionsMethods, AccountSectionsMethods, ShopImportMethods, OptionsMethods, MarketingMethods, FulfilmentMethods, ShopInvoicesMethods, ShopLedgerMethods, GroupsMethods,
 // TaxProviderMethods, ShopTaxMethods), so a provider that forgot the one line is still answered rather than failing
@@ -308,6 +308,9 @@ func serviceProviderOf(h Handler) ServiceProvider {
 	}
 	if c, is := h.(ShopTaxProvider); is {
 		methods = append(methods, ShopTaxMethods(c)...)
+	}
+	if c, is := h.(ChannelShop); is {
+		methods = append(methods, ChannelMethods(c)...)
 	}
 	if methods == nil {
 		return nil

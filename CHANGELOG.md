@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`)
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; all the ids of a term in one call; a wait that does not fit is not waited; a door of the shop: an order's sales tax worked out by a tax service, `tax.provider/v1`, and what was sold where, `shop.tax/v1`; a door of the shop for sales made on a marketplace, `shop.channels/v1`)
 
 ### Added
 
@@ -25,6 +25,12 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 
   Nothing uses either until the shop's release that does. Core must be built with this version before it installs a plugin whose
   manifest names one of them.
+- **`shop.channels/v1`** (EXPERIMENTAL; `shopchannels.go`; docs/SHOP_CHANNELS.md; the shop's door D7): a plugin that sells the
+  shop's goods on a marketplace asks how many of each item can be sold (`stock.get`), sets units aside for a pending order
+  (`stock.hold`), records each paid marketplace order as an order to ship (`order.record`, once per marketplace order, with
+  no buyer's email), reads its parcels (`order.get`), and records the parcels, cancellations and refunds the marketplace made; `buyers.forget` removes a disconnected channel's buyers, or those of the orders it names.
+  `ChannelShop` and `ChannelMethods` for the shop; `Services.RecordChannelOrder` and its siblings for the plugin;
+  `nildatest.ChannelShop` to test against. Nothing provides it until the shop's release that does.
 
 ### Changed
 
