@@ -545,7 +545,7 @@ const shopEventsAgentReason = "the owner reads orders, refunds and shipments thr
 var shopInvoicesV1 = contractDef{
 	name:   ContractShopInvoices,
 	status: ContractExperimental,
-	description: "The shop's issued documents — invoices, credit notes, corrected invoices — as they were issued, never " +
+	description: "The shop's issued documents — invoices, credit notes, corrected invoices, and a deposit's where asked — as they were issued, never " +
 		"worked out again: parties, lines with their kind, VAT category and the reason for it, VAT per rate, the document each " +
 		"amends, the order's payments, how long to keep it; one at a time, by the day of issue, or after a sequence; and where a " +
 		"document's electronic copy stands, kept as evidence (SHOP_INVOICES.md). The answers are personal data.",

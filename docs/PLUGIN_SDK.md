@@ -4289,6 +4289,11 @@ category is `TaxCategoryOf`), a `ShopInvoiceNationalVAT` when its currency is no
 is about, a `ShopInvoiceCorrected` on a correction, and the order's `ShopInvoicePayment`s. Test against
 `nildatest.ShopInvoices` (`NewShopInvoices`).
 
+**An invoice for a deposit** (v0.98.0) is answered only to a request `WithDeposits`: the kinds `deposit` and `deposit_credit`
+(`ShopDepositKind`), and on the order's invoice a `ShopInvoiceDeposit` for each it takes off. Their events are
+`ShopDepositEventTypes()`, apart from `ShopInvoiceEventTypes()`. A plugin that books or declares VAT asks, and adds up
+`ShopInvoice.TaxDue()`: without it a deposit's VAT is booked when the goods go, not when the money came.
+
 ### The shop's money movements (`shop.ledger/v1`, experimental)
 
 `docs/SHOP_LEDGER.md` is the whole of it (`shopledger.go`). For a plugin that keeps books: every payment, refund, chargeback

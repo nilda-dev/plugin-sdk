@@ -321,6 +321,8 @@ const EventContentUpdated
 const EventCreditNoteIssued
 const EventCustomerGroupRemoved
 const EventCustomerGroupSet
+const EventDepositCreditIssued
+const EventDepositInvoiceIssued
 const EventEInvoiceStatus
 const EventEmailSuppressed
 const EventFormSubmitted
@@ -520,6 +522,8 @@ const IntervalWeek
 const IntervalYear
 const InvoiceKindCorrection
 const InvoiceKindCreditNote
+const InvoiceKindDeposit
+const InvoiceKindDepositCredit
 const InvoiceKindInvoice
 const InvoiceLineFee
 const InvoiceLineGiftCard
@@ -3347,6 +3351,7 @@ field ShopInvoice.BasisNumber string json:basis_number
 field ShopInvoice.Buyer ShopInvoiceBuyer json:buyer
 field ShopInvoice.Corrected *ShopInvoiceCorrected json:corrected
 field ShopInvoice.Currency string json:currency
+field ShopInvoice.Deposits []ShopInvoiceDeposit json:deposits
 field ShopInvoice.DueDate string json:due_date
 field ShopInvoice.EInvoice *EInvoiceStatus json:einvoice
 field ShopInvoice.ExemptionNote string json:exemption_note
@@ -3404,6 +3409,15 @@ field ShopInvoiceCorrected.Lines []ShopInvoiceLine json:lines
 field ShopInvoiceCorrected.NetMinor int64 json:net_minor
 field ShopInvoiceCorrected.TaxMinor int64 json:tax_minor
 field ShopInvoiceCorrected.TotalMinor int64 json:total_minor
+field ShopInvoiceDeposit.CreditNotes []string json:credit_notes
+field ShopInvoiceDeposit.InvoiceID string json:invoice_id
+field ShopInvoiceDeposit.IssueDate string json:issue_date
+field ShopInvoiceDeposit.NationalTaxMinor int64 json:national_tax_minor
+field ShopInvoiceDeposit.NetMinor int64 json:net_minor
+field ShopInvoiceDeposit.Number string json:number
+field ShopInvoiceDeposit.TaxMinor int64 json:tax_minor
+field ShopInvoiceDeposit.TaxTotals []ShopInvoiceTax json:tax_totals
+field ShopInvoiceDeposit.TotalMinor int64 json:total_minor
 field ShopInvoiceEvent.AmendsInvoiceID string json:amends_invoice_id
 field ShopInvoiceEvent.BuyerBusiness bool json:buyer_business
 field ShopInvoiceEvent.BuyerCountry string json:buyer_country
@@ -3461,6 +3475,7 @@ field ShopInvoicePayment.Reference string json:reference
 field ShopInvoiceRequest.InvoiceID string json:invoice_id
 field ShopInvoiceRequest.Number string json:number
 field ShopInvoiceRequest.WithContact bool json:with_contact
+field ShopInvoiceRequest.WithDeposits bool json:with_deposits
 field ShopInvoiceSeller.Address ShopInvoiceAddress json:address
 field ShopInvoiceSeller.Email string json:email
 field ShopInvoiceSeller.LegalForm string json:legal_form
@@ -3483,6 +3498,7 @@ field ShopInvoicesRequest.IssuedTo string json:issued_to
 field ShopInvoicesRequest.Kinds []string json:kinds
 field ShopInvoicesRequest.Limit int json:limit
 field ShopInvoicesRequest.OnlyBusiness bool json:only_business
+field ShopInvoicesRequest.WithDeposits bool json:with_deposits
 field ShopInvoicesTotal.Currency string json:currency
 field ShopInvoicesTotal.Documents int64 json:documents
 field ShopInvoicesTotal.Kind string json:kind
@@ -3492,11 +3508,13 @@ field ShopInvoicesTotal.TotalMinor int64 json:total_minor
 field ShopInvoicesTotalsAnswer.Totals []ShopInvoicesTotal json:totals
 field ShopInvoicesTotalsRequest.IssuedFrom string json:issued_from
 field ShopInvoicesTotalsRequest.IssuedTo string json:issued_to
+field ShopInvoicesTotalsRequest.WithDeposits bool json:with_deposits
 field ShopIssuedAnswer.Invoices []ShopInvoice json:invoices
 field ShopIssuedAnswer.More bool json:more
 field ShopIssuedRequest.AfterSequence int64 json:after_sequence
 field ShopIssuedRequest.Limit int json:limit
 field ShopIssuedRequest.WithContact bool json:with_contact
+field ShopIssuedRequest.WithDeposits bool json:with_deposits
 field ShopLedgerFact.AmountMinor int64 json:amount_minor
 field ShopLedgerFact.CarriedBy string json:carried_by
 field ShopLedgerFact.CorrectionNumber string json:correction_number
@@ -4121,6 +4139,8 @@ func ServiceHook(string, string) (string)
 func SetSettingsForTest(*Core, map[string]any)
 func SettingFieldTypes() ([]string)
 func ShippedLanguages() ([]string)
+func ShopDepositEventTypes() ([]string)
+func ShopDepositKind(string) (bool)
 func ShopEventTypes() ([]string)
 func ShopEventsMethods(ShopEventsProvider) ([]ServiceMethod)
 func ShopImportKinds() ([]string)
@@ -4716,6 +4736,7 @@ method (ShopImportApplyRequest) Validate() (error)
 method (ShopImportBatch) Validate() (error)
 method (ShopImportRecord) Decode(any) (error)
 method (ShopImportSettings) Validate() (error)
+method (ShopInvoice) TaxDue() ([]ShopInvoiceTax)
 method (ShopInvoice) Validate() (error)
 method (ShopInvoiceAnswer) ValidateFor(ShopInvoiceRequest) (error)
 method (ShopInvoiceEvent) Validate() (error)
@@ -5252,6 +5273,7 @@ type ShopInvoiceAmends
 type ShopInvoiceAnswer
 type ShopInvoiceBuyer
 type ShopInvoiceCorrected
+type ShopInvoiceDeposit
 type ShopInvoiceEvent
 type ShopInvoiceLine
 type ShopInvoiceNationalVAT

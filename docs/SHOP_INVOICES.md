@@ -20,6 +20,33 @@ again.
 
 The sum of an order's documents is what the order was charged in the end.
 
+### A deposit's documents (v0.98.0, only `with_deposits`)
+
+In the EU the VAT on a payment on account is owed when the money comes, on what came (Directive 2006/112/EC Art. 65), and some of these
+payments need an invoice of their own (Art. 220(1)(4)). A shop that sells on deposit issues it then:
+
+| `kind` | what it is | its amounts |
+|---|---|---|
+| `deposit` | an invoice for a payment on account, before the goods; `supply_date` is the day the money came (Art. 226(7)) | positive, paid |
+| `deposit_credit` | what went back of it before the order's invoice; `amends` names the deposit invoice | NEGATIVE |
+
+The order's `invoice` states the WHOLE sale, and `deposits` the deposit invoices it takes off, each with its VAT per rate, its credit notes off
+already. So:
+
+- **what the order was charged** is the sum of the three kinds above, as before. A deposit's two are not part of it;
+- **when its VAT is owed**: add `TaxDue()` up over every document, the deposit's included: `tax_totals`, less those of `deposits`. Each part of a
+  sale is there once, in the period of its document.
+
+A plugin that sends electronic invoices sends both: the deposit's document as it is, and the order's invoice with the deposits taken off, in the
+way its format has for it.
+
+**Nothing of this is told to a reader that did not ask.** `invoice.get`, `invoices.list`, `invoices.totals` and `issued.read` each take
+`with_deposits`. Without it no such document is answered (`invoice.get` finds none) and an invoice carries no `deposits`: a plugin written before
+v0.98.0 refuses a page with a kind it does not know. It books what was charged rightly, and the VAT of a deposit when the goods go: too late, where
+deposits are taxed when they are paid. A plugin that starts to ask has read past the ones issued before, and reads them once more.
+
+A shop before v0.98.0 answers as if nobody asked.
+
 A line's `net_minor`, `tax_minor` and `gross_minor` are exact. `unit_net_minor` is rounded: never multiply it to get the
 net. Discounts are already inside each line. A credit note's line has `quantity` 0 when it credits money and no whole unit.
 
@@ -89,10 +116,15 @@ and a card has two rows, and a later refund appears there too.
 is committed. The data is a `ShopInvoiceEvent`; decode it with `DecodeShopInvoiceEvent`. It carries no name, address, VAT
 number or routing: `buyer_business` lets you skip a consumer's document without reading it. Drop a repeat by `event_id`.
 
+A deposit's are `ecommerce.deposit_invoice.issued` and `ecommerce.deposit_credit.issued` (`ShopDepositEventTypes`), for a plugin that asks
+`with_deposits`.
+
 They are NOT part of `shop.events/v1`'s `events.read`: a plugin built on an earlier SDK refuses a page holding an event it
 does not know. Their catch-up is `issued.read`.
 
 ## 5. The reads
+
+Each takes `with_deposits` (section 2).
 
 - `invoice.get` `{"invoice_id"}` or `{"number"}`. `with_contact: true` adds the buyer's email, which no document prints: ask
   only when you must reach them.

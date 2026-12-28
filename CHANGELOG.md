@@ -7,7 +7,16 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data)
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; deposit invoices in `shop.invoices/v1`)
+
+### Added
+
+- **`shop.invoices/v1` tells of an invoice for a deposit, to a plugin that asks** (EXPERIMENTAL; docs/SHOP_INVOICES.md, section 2). `WithDeposits` on
+  its four reads answers the kinds `InvoiceKindDeposit` and `InvoiceKindDepositCredit` (`ShopDepositKind`) and, on an order's invoice, `Deposits`: the
+  deposit invoices it takes off, each a `ShopInvoiceDeposit` with its VAT per rate. `ShopInvoice.TaxDue` is what a document itself makes owed. Two events,
+  `EventDepositInvoiceIssued` and `EventDepositCreditIssued` (`ShopDepositEventTypes`); `ShopInvoiceEventTypes` stays the three it was. **A plugin that does
+  not ask is answered as before**, no new kind and no new field. One that books or declares VAT should ask: in the EU a deposit's is owed when it is paid.
+  `nildatest.ShopInvoices` holds the rule.
 
 ### Changed
 
