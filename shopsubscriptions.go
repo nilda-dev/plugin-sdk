@@ -155,13 +155,27 @@ const (
 	// SubscriptionNoAccount: method.update_link for an agreement made without a buyer account — the link is for the
 	// signed-in buyer, and a guest has nobody to sign in as.
 	SubscriptionNoAccount = "no_account"
+	// SubscriptionTaxUnavailable: a renewal whose sales tax the shop cannot work out — no rate covers the agreement's
+	// address, or it lacks the part a rate needs. The owner answers it; see the three codes below.
+	SubscriptionTaxUnavailable = "tax_unavailable"
+	// SubscriptionSalesClosed: a renewal of a shop that cannot take a real payment now (its licence), whatever the buyer
+	// does.
+	SubscriptionSalesClosed = "sales_closed"
+	// SubscriptionAgeRestricted: a renewal an age rule holds — the agreement stands, and goes on once the buyer has
+	// confirmed their age or the owner opens the sale.
+	//
+	// The three codes above HOLD the cycle, they end nothing: nothing was charged, it costs no dunning attempt, the buyer
+	// is sent no failed-payment mail, the plugin asks again later and the merchant is shown why. A consumer built before
+	// them reads the answer as an error (Validate), so it too charges nothing and asks again.
+	SubscriptionAgeRestricted = "age_restricted"
 )
 
 var subscriptionRefusals = []string{SubscriptionNoRenewal, SubscriptionRenewalClosed, SubscriptionNoAccount, SubscriptionAccountRefused, SubscriptionCharging, SubscriptionOverAgreement, SubscriptionDeliveryUnavailable, SubscriptionUnknownSKU, SubscriptionInvalidPlan, SubscriptionUnknownAgreement,
 	SubscriptionNotYours, SubscriptionAgreementStopped, SubscriptionAgreementPending, SubscriptionCyclePaid,
 	SubscriptionCycleOutOfOrder, SubscriptionTooEarly, SubscriptionItemUnavailable, SubscriptionOutOfStock,
 	SubscriptionOverMandate, SubscriptionMethodForgotten, SubscriptionRenewalIsPaid, SubscriptionNotStopped, SubscriptionPastMaxCycles,
-	SubscriptionUnknownWrite, SubscriptionUndoneAlready}
+	SubscriptionUnknownWrite, SubscriptionUndoneAlready,
+	SubscriptionTaxUnavailable, SubscriptionSalesClosed, SubscriptionAgeRestricted}
 
 // SubscriptionRefusals returns every code a subscriptions write may be refused with, sorted.
 func SubscriptionRefusals() []string {

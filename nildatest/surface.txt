@@ -28,6 +28,11 @@ field AttributeRefusal.Unanswered []string
 field AttributeSnapshot.Label string
 field AttributeSnapshot.OnOrder bool
 field AttributeSnapshot.Type string
+field ChannelShopOrder.Forgotten bool
+field ChannelShopOrder.Notices []nilda.ChannelNotice
+field ChannelShopOrder.Plugin string
+field ChannelShopOrder.Sent nilda.ChannelOrder
+field ChannelShopOrder.State nilda.ChannelOrderState
 field Delivery.Consumer string
 field Delivery.Dispute nilda.PaymentDispute
 field Delivery.Err error
@@ -103,6 +108,8 @@ field ShopEvent.Type string
 field ShopInvoices.PageBytes int
 field ShopLedger.Numbering bool
 field ShopLedger.Page int
+field ShopTax.Sales []nilda.RegionSales
+field ShopTax.TimeZone string
 field SitePage.Body json.RawMessage
 field SitePage.Excerpt string
 field SitePage.HeadMeta *nilda.HeadMeta
@@ -142,6 +149,19 @@ field StubGateway.Started []nilda.PaymentSession
 field StubGateway.VoidErr error
 field StubGateway.VoidResult nilda.PaymentVoidResult
 field StubGateway.Voided []nilda.PaymentVoidRequest
+field StubTax.BadAddress string
+field StubTax.DeliveryFee map[string]int64
+field StubTax.Down bool
+field StubTax.Latency time.Duration
+field StubTax.LoseAnswers int
+field StubTax.Name string
+field StubTax.NotReady string
+field StubTaxRecord.AmountMinor int64
+field StubTaxRecord.ID string
+field StubTaxRecord.Key string
+field StubTaxRecord.Of string
+field StubTaxRecord.Reference string
+field StubTaxRecord.TaxMinor int64
 field SuppressionEvent.At time.Time
 field SuppressionEvent.Cursor string
 field SuppressionEvent.Lifted bool
@@ -186,6 +206,7 @@ func ManifestVisitorTools(testing.TB, string, []nilda.VisitorTool)
 func MobilePreview(testing.TB, string, string)
 func New(string, ...string) (*nilda.Core, *Host)
 func NewAttributeShop(*Services) (*AttributeShop)
+func NewChannelShop(string) (*ChannelShop)
 func NewFulfilmentShop(string, ...string) (*FulfilmentShop)
 func NewImports() (*Imports)
 func NewLicence() (*Licence)
@@ -201,6 +222,7 @@ func NewShopMarketing() (*ShopMarketing)
 func NewSite() (*Site)
 func NewStorefront(nilda.Commerce) (*Storefront)
 func NewStubCarrier(string, ...nilda.CarrierRate) (*StubCarrier)
+func NewStubTax(map[string]string) (*StubTax)
 func NewSuppressions() (*Suppressions)
 func NewTrash() (*Trash)
 func NewWithAPI(string, http.Handler, ...string) (*nilda.Core, *Host, *httptest.Server)
@@ -222,6 +244,26 @@ method (*AttributeShop) SetProductValue(context.Context, string, string, string,
 method (*AttributeShop) SetToday(time.Time)
 method (*AttributeShop) SuggestAddresses(context.Context, string, string, nilda.AddressSuggestRequest) (nilda.AddressSuggestAnswer, error)
 method (*AttributeShop) UndoAttribute(context.Context, nilda.UndoInput) (nilda.AttributeWriteAnswer, error)
+method (*ChannelShop) AddItem(string, int64)
+method (*ChannelShop) AddUncountedItem(string)
+method (*ChannelShop) AddUnsupportedItem(string)
+method (*ChannelShop) Available(string) (int64)
+method (*ChannelShop) CancelChannelOrder(context.Context, nilda.ChannelCancellation) (nilda.ChannelWriteAnswer, error)
+method (*ChannelShop) ChannelOrderByID(context.Context, nilda.ChannelOrderGetRequest) (nilda.ChannelOrderGetAnswer, error)
+method (*ChannelShop) ChannelStockOf(context.Context, nilda.ChannelStockRequest) (nilda.ChannelStockAnswer, error)
+method (*ChannelShop) Expire(time.Time)
+method (*ChannelShop) ForgetChannelBuyers(context.Context, nilda.ChannelForgetRequest) (nilda.ChannelForgetAnswer, error)
+method (*ChannelShop) HoldChannelStock(context.Context, nilda.ChannelHoldRequest) (nilda.ChannelHoldAnswer, error)
+method (*ChannelShop) NoteChannelOrder(context.Context, nilda.ChannelNotice) (nilda.ChannelWriteAnswer, error)
+method (*ChannelShop) Order(string) (ChannelShopOrder, bool)
+method (*ChannelShop) Orders() ([]ChannelShopOrder)
+method (*ChannelShop) RecordChannelOrder(context.Context, nilda.ChannelOrder) (nilda.ChannelOrderAnswer, error)
+method (*ChannelShop) RefundChannelOrder(context.Context, nilda.ChannelRefund) (nilda.ChannelWriteAnswer, error)
+method (*ChannelShop) ReleaseChannelStock(context.Context, nilda.UndoInput) (nilda.ChannelWriteAnswer, error)
+method (*ChannelShop) ServiceMethods() ([]nilda.ServiceMethod)
+method (*ChannelShop) SetStock(string, int64)
+method (*ChannelShop) Ship(string, string, string) (string, error)
+method (*ChannelShop) ShipChannelOrder(context.Context, nilda.ChannelShipment) (nilda.ChannelWriteAnswer, error)
 method (*FulfilmentShop) AddFulfilmentParcel(context.Context, nilda.FulfilmentParcel) (nilda.FulfilmentWriteAnswer, error)
 method (*FulfilmentShop) AssignFulfilmentItem(context.Context, nilda.FulfilmentAssignRequest) (nilda.FulfilmentWriteAnswer, error)
 method (*FulfilmentShop) CancelOrder(string)
@@ -366,6 +408,8 @@ method (*ShopMarketing) ResolveMarketingContact(context.Context, nilda.Marketing
 method (*ShopMarketing) ServiceMethods() ([]nilda.ServiceMethod)
 method (*ShopMarketing) Withdraw(string, string, time.Time)
 method (*ShopMarketing) WithdrawMarketingConsent(context.Context, nilda.MarketingWithdrawRequest) (nilda.MarketingWithdrawAnswer, error)
+method (*ShopTax) SalesByRegion(context.Context, nilda.RegionSalesRequest) (nilda.RegionSalesAnswer, error)
+method (*ShopTax) ServiceMethods() ([]nilda.ServiceMethod)
 method (*Site) AddMenu(string, string) (string)
 method (*Site) AddMenuItem(string, nilda.NewMenuItem) (string, error)
 method (*Site) AddPage(SitePage) (string)
@@ -409,6 +453,15 @@ method (*StubGateway) StartPayment(context.Context, nilda.PaymentSession) (nilda
 method (*StubGateway) StartPaymentWithCredential(context.Context, nilda.PaymentSession, nilda.PaymentCredential) (nilda.PaymentStartResult, error)
 method (*StubGateway) StartPaymentWithSaved(context.Context, nilda.PaymentSession, string) (nilda.PaymentStartResult, error)
 method (*StubGateway) VoidPayment(context.Context, nilda.PaymentVoidRequest) (nilda.PaymentVoidResult, error)
+method (*StubTax) Asked() ([]nilda.TaxQuoteRequest)
+method (*StubTax) CommitTax(context.Context, nilda.TaxCommitRequest) (nilda.TaxRecordResult, error)
+method (*StubTax) DescribeTax(context.Context) (nilda.TaxProviderDescription, error)
+method (*StubTax) Held() (int64, int64)
+method (*StubTax) QuoteTax(context.Context, nilda.TaxQuoteRequest) (nilda.TaxQuoteResult, error)
+method (*StubTax) Records() ([]StubTaxRecord)
+method (*StubTax) ReverseTax(context.Context, nilda.TaxReverseRequest) (nilda.TaxRecordResult, error)
+method (*StubTax) ServiceMethods() ([]nilda.ServiceMethod)
+method (*StubTax) SetRate(string, string)
 method (*Suppressions) Core(string, ...string) (*nilda.Core, *Host, *httptest.Server)
 method (*Suppressions) Events() ([]SuppressionEvent)
 method (*Suppressions) LiftedBy(string) (string)
@@ -429,6 +482,8 @@ type AttributeOrderError
 type AttributeRefusal
 type AttributeShop
 type AttributeSnapshot
+type ChannelShop
+type ChannelShopOrder
 type Delivery
 type Email
 type Event
@@ -456,11 +511,14 @@ type ShopEvents
 type ShopInvoices
 type ShopLedger
 type ShopMarketing
+type ShopTax
 type Site
 type SitePage
 type Storefront
 type StubCarrier
 type StubGateway
+type StubTax
+type StubTaxRecord
 type SuppressionEvent
 type Suppressions
 type Trash
