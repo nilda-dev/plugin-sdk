@@ -1874,6 +1874,22 @@ your declared `default`, or as `0` / `false`, and `HasSetting` is true for it on
 field with a `default` is likewise never empty. Ask `HasSetting` about the text and secret fields your
 plugin cannot work without.
 
+**`Setting` answers `""` for a checkbox and for a number**, whatever the owner chose: Core sends `true`, never the word
+`"true"`, so `core.Setting("enabled") == "true"` is off for ever. From v0.98.0 the SDK logs a warning
+when `Init` is done for each one read with `Setting` alone: it names the setting and the reader to use, never the value. Test it with the values Core really sends:
+`nildatest.ManifestSettings` (v0.98.0) reads your `plugin.json`, adds the declared defaults, and fails the test for a key
+no settings page declares or a value of the wrong type.
+
+```go
+func TestTheOwnerSwitchesItOn(t *testing.T) {
+	core, _ := nildatest.New("my-gateway")
+	nildatest.ManifestSettings(t, core, "plugin.json", map[string]any{"keep_methods": true})
+	if !core.SettingBool("keep_methods") {
+		t.Fatal("the switch is on, and the plugin reads it as off")
+	}
+}
+```
+
 Show your own rows with a `list` page:
 
 ```json
