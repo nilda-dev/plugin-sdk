@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice)
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; a shop may name the bot check its storefront shows, `CommerceEndpoints.Challenge`; who pays a parcel's import charges and the tax number it was sold under; a buyer's purchase order on an invoice; all the ids of a term in one call; a wait that does not fit is not waited)
 
 ### Changed
 
@@ -17,9 +17,17 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   on the marketplace (docs/PLUGIN_SDK.md, the admin_page section).
 - **A plugin may declare 152 tables (was 128) and 32 uses of personal data (was 16)**, as Core: `MaxManifestTables`,
   `MaxManifestProcessing`. A Core older than this release refuses a manifest past the old numbers.
+- **A `Retry-After` longer than a call can wait is no longer waited.** Past ten seconds, or past the context's deadline,
+  `core.API()` returns the `*APIError` at once, where it slept up to ten seconds three times (thirty inside a hook Core
+  stops after five). A wait that fits is waited as before. **A bulk job must now pause for `RetryAfter` and go on**
+  where it relied on the client to sit out a refusal of 11 to 30 seconds.
+- `APIError.RetryAfter` is the server's figure (at most 24 hours); it was cut to ten seconds.
 
 ### Added
 
+- **`API.TermContentIDs`** (`GET /terms/{id}/content-ids`, `taxonomy.read`): the ids of every published item under a term,
+  at most `MaxTermContentIDs` (20,000), and the total. A Core without the route answers 404: page with `TermContent` there.
+  `nildatest.Site` serves it.
 - **`payments.account/v1`** (experimental; docs/PAYMENTS_ACCOUNT.md): a payment plugin says what the merchant's account at
   the gateway holds and what it paid out; the site's shop asks. Read only. `PaymentsAccountProvider`,
   `Services.PaymentsAccounts`. **A Core must have core#1457 (only the shop may call it, only a payment gateway may

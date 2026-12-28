@@ -811,6 +811,7 @@ const MaxSubscriptionCycles
 const MaxSubscriptionLines
 const MaxSubscriptionSKUs
 const MaxSuppressionsRead
+const MaxTermContentIDs
 const MaxTermsPerCall
 const MaxTrashID
 const MaxTrashKind
@@ -3916,6 +3917,10 @@ field Term.Name string json:name
 field Term.ParentID string json:parent_id
 field Term.Slug string json:slug
 field Term.TaxonomyID string json:taxonomy_id
+field TermContentIDs.IDs []string json:ids
+field TermContentIDs.Total int64 json:total
+field TermContentIDsQuery.IncludeChildren bool
+field TermContentIDsQuery.Type string
 field TermContentPage.Items []ContentRef json:items
 field TermContentPage.TermID string json:term_id
 field TermContentPage.Total int64 json:total
@@ -4411,6 +4416,7 @@ method (*API) SiteAuditRun(context.Context, string) (SiteAuditRun, error)
 method (*API) StartSiteAudit(context.Context) (SiteAuditRun, error)
 method (*API) TaxonomyTerms(context.Context, string, Paging) ([]Term, error)
 method (*API) TermContent(context.Context, string, TermContentQuery) ([]ContentRef, int64, error)
+method (*API) TermContentIDs(context.Context, string, TermContentIDsQuery) (TermContentIDs, error)
 method (*API) TermContents(context.Context, []string, TermContentQuery) (map[string]TermContentPage, error)
 method (*API) UploadMedia(context.Context, string, io.Reader, string, any) (error)
 method (*API) UploadPrivateMedia(context.Context, string, io.Reader, any) (error)
@@ -5427,6 +5433,8 @@ type TaxTable
 type TaxThresholdValue
 type TemplatedEmail
 type Term
+type TermContentIDs
+type TermContentIDsQuery
 type TermContentPage
 type TermContentQuery
 type TrackEvent

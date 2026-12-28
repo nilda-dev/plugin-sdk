@@ -348,6 +348,43 @@ func (a *API) TermContents(ctx context.Context, termIDs []string, q TermContentQ
 	return out, nil
 }
 
+// MaxTermContentIDs is how many ids Core answers in one TermContentIDs (Core's taxonomy.MaxTermContentIDs).
+const MaxTermContentIDs = 20_000
+
+// TermContentIDsQuery narrows TermContentIDs: Type to one content type ("" is every type), IncludeChildren also what is
+// filed under the term's descendants.
+type TermContentIDsQuery struct {
+	Type            string
+	IncludeChildren bool
+}
+
+// TermContentIDs is what TermContentIDs answers: the ids, at most MaxTermContentIDs of them, and how many there are in all.
+type TermContentIDs struct {
+	IDs   []string `json:"ids"`
+	Total int64    `json:"total"`
+}
+
+// TermContentIDs lists the ids of the PUBLISHED items filed under a term, all of them in one call — GET
+// /terms/{id}/content-ids, `taxonomy.read` — the same items, in the same order, as TermContent pages. Use it where you
+// filter your own records by membership (a shop's category page). A Core without the route (added in 2026-12) answers
+// 404 (APIError.NotFound), as it does for a term it does not have: page with TermContent there.
+func (a *API) TermContentIDs(ctx context.Context, termID string, q TermContentIDsQuery) (TermContentIDs, error) {
+	query := url.Values{}
+	if q.Type != "" {
+		query.Set("type", q.Type)
+	}
+	if q.IncludeChildren {
+		query.Set("include_children", "true")
+	}
+	var out struct {
+		Data TermContentIDs `json:"data"`
+	}
+	if err := a.Get(ctx, "/terms/"+url.PathEscape(termID)+"/content-ids", query, &out); err != nil {
+		return TermContentIDs{}, err
+	}
+	return out.Data, nil
+}
+
 // ContentTerms reads every term a content item carries, by taxonomy key — GET /content/{type}/{id}/terms,
 // `taxonomy.read`. A taxonomy the item has no term of is absent. The key is the one Core STORES, a slug: a taxonomy your
 // manifest declares as "acme_shop_brand" is "acme-shop-brand" here.
