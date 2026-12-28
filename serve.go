@@ -283,6 +283,7 @@ func (s *pluginServer) Init(ctx context.Context, req *contract.InitRequest) (res
 		DatastoreDSN:    req.DatastoreDsn,
 		logger:          newLogger(os.Stderr, req.PluginKey),
 		settings:        decodeSettings(req.GetSettingsJson(), req.PluginKey),
+		reads:           &settingReads{},
 		PreviousVersion: req.GetPreviousVersion(),
 		KVNamespace:     req.KvNamespace,
 		RoutePrefix:     req.GetRoutePrefix(),

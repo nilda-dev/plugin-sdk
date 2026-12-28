@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 // A PLUGIN'S OWN CORNER OF THE ADMIN.
@@ -999,30 +1000,44 @@ func (c *Core) Setting(key string) string {
 	case string:
 		return v
 	case bool, float64, int:
-		readAsText.Store(settingRead{c, key}, true)
+		c.reads.text(key)
 	}
 	return ""
 }
 
-// readAsText holds the switches and numbers read with Setting, and readAsItself those read with SettingBool or
-// SettingNumber. They are beside Core and not in it: Core is passed by value where it prints itself (redactprint.go),
-// and a plugin's process has one Core.
-var readAsText, readAsItself sync.Map
+// settingReads is which switches and numbers a plugin read while its Init ran: with Setting (asText), and with
+// SettingBool or SettingNumber (asItself). Serve gives one to the Core it hands to Init and ends it when Init is done;
+// any other Core, a test's included, has none and notes nothing.
+type settingReads struct {
+	asText, asItself sync.Map // by key
+	done             atomic.Bool
+}
 
-type settingRead struct {
-	core *Core
-	key  string
+func (r *settingReads) text(key string) {
+	if r != nil && !r.done.Load() {
+		r.asText.Store(key, true)
+	}
+}
+
+func (r *settingReads) itself(key string) {
+	if r != nil && !r.done.Load() {
+		r.asItself.Store(key, true)
+	}
 }
 
 // warnMisreadSettings says which switches and numbers were read with Setting alone, once Init has read the settings. A
 // plugin that asks Setting first and then the right reader — one helper for fields of every type — reads the owner's
 // choice, and hears nothing. The values are not logged.
 func (c *Core) warnMisreadSettings() {
+	if c.reads == nil {
+		return
+	}
+	c.reads.done.Store(true)
 	for _, key := range slices.Sorted(maps.Keys(c.settings)) {
-		if _, text := readAsText.Load(settingRead{c, key}); !text {
+		if _, text := c.reads.asText.Load(key); !text {
 			continue
 		}
-		if _, right := readAsItself.Load(settingRead{c, key}); right {
+		if _, right := c.reads.asItself.Load(key); right {
 			continue
 		}
 		is, reader := "a switch", "SettingBool"
@@ -1041,7 +1056,7 @@ func (c *Core) SettingBool(key string) bool {
 	}
 	switch v := c.settings[key].(type) {
 	case bool:
-		readAsItself.Store(settingRead{c, key}, true)
+		c.reads.itself(key)
 		return v
 	case string:
 		return v == "true" || v == "1"
@@ -1057,10 +1072,10 @@ func (c *Core) SettingNumber(key string) float64 {
 	}
 	switch v := c.settings[key].(type) {
 	case float64:
-		readAsItself.Store(settingRead{c, key}, true)
+		c.reads.itself(key)
 		return v
 	case int:
-		readAsItself.Store(settingRead{c, key}, true)
+		c.reads.itself(key)
 		return float64(v)
 	}
 	return 0

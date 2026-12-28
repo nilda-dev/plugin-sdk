@@ -49,6 +49,9 @@ type Core struct {
 	// Read them with Setting/SettingBool/SettingNumber/HasSetting — never by reaching in here, so a nil
 	// Core stays safe.
 	settings map[string]any
+	// reads notes how the settings are read while Init runs (warnMisreadSettings); nil on a Core Serve did not make. A
+	// pointer: Core is passed by value where it prints itself (redactprint.go).
+	reads *settingReads
 
 	// api is how the plugin READS AND WRITES real data — Core's own /api/rest/v1, with a scoped token
 	// (api.go). nil when no granted capability implies API access. See HasAPI/API.

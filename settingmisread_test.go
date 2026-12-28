@@ -11,7 +11,7 @@ import (
 // A switch read as text was off for ever in two payment plugins (2026-12-28): Setting answers "" for true, and nothing said so.
 func TestASettingReadAsTextAloneIsNamedOnceInitIsDone(t *testing.T) {
 	var buf bytes.Buffer
-	c := &Core{logger: newLogger(&buf, "gw")}
+	c := &Core{logger: newLogger(&buf, "gw"), reads: &settingReads{}}
 	SetSettingsForTest(c, map[string]any{"keep_methods": true, "off": false, "minutes": float64(4711), "mode": "live",
 		"helper_switch": true, "helper_number": float64(4711), "unread": true})
 	for range 3 {
@@ -55,10 +55,13 @@ func TestServeNamesTheMisreadSettingsAfterInit(t *testing.T) {
 	if !strings.Contains(string(src), "res, err := s.handler.Init(ctx, core)\n\tcore.warnMisreadSettings()\n") {
 		t.Error("Serve no longer names the settings misread at Init")
 	}
+	if !strings.Contains(string(src), "reads:           &settingReads{},") {
+		t.Error("Serve no longer notes how the settings are read, so it names none")
+	}
 }
 
 func TestSettingsMayBeReadFromManyCallsAtOnce(t *testing.T) {
-	c := &Core{}
+	c := &Core{reads: &settingReads{}}
 	SetSettingsForTest(c, map[string]any{"keep_methods": true})
 	var wg sync.WaitGroup
 	for range 16 {
@@ -68,5 +71,24 @@ func TestSettingsMayBeReadFromManyCallsAtOnce(t *testing.T) {
 	var none *Core
 	if none.Setting("keep_methods") != "" || none.SettingBool("keep_methods") {
 		t.Error("a nil Core stays safe")
+	}
+}
+
+// Only Serve's Core notes its reads, and only while Init runs: a test's Core is freed like any other value, and a read
+// costs a running plugin next to nothing.
+func TestOnlyInitsReadsAreNoted(t *testing.T) {
+	plain := &Core{}
+	SetSettingsForTest(plain, map[string]any{"keep_methods": true})
+	if n := testing.AllocsPerRun(100, func() { _, _ = plain.Setting("keep_methods"), plain.SettingBool("keep_methods") }); n != 0 {
+		t.Errorf("a read of a test's Core allocates %v times", n)
+	}
+	plain.warnMisreadSettings() // no notes: nothing to say, and no panic
+	var buf bytes.Buffer
+	c := &Core{logger: newLogger(&buf, "gw"), reads: &settingReads{}}
+	SetSettingsForTest(c, map[string]any{"keep_methods": true})
+	c.warnMisreadSettings()
+	_ = c.Setting("keep_methods")
+	if _, noted := c.reads.asText.Load("keep_methods"); noted || buf.Len() != 0 {
+		t.Errorf("a read after Init was noted (%v) or named: %s", noted, buf.String())
 	}
 }
