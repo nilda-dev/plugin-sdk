@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // A PLUGIN'S OWN CORNER OF THE ADMIN.
@@ -983,12 +984,42 @@ func DispatchAdminCalendar(ctx context.Context, hook string, payload []byte,
 // Values arrive at Init and do not change while the process runs: Core RESTARTS a plugin when its settings
 // are saved, so a running plugin never holds a key the owner has already replaced. That is why there is no
 // watch API here — there is nothing to watch.
+//
+// It reads TEXT: text, textarea, url, email, phone, select, radio and color fields. Core sends a switch as true or false
+// and a number as a number, never as the word, so Setting answers "" for both whatever the owner chose: comparing it with
+// "true" reads every switch as off. Read a switch with SettingBool and a number with SettingNumber. Setting logs a
+// warning, once for each key, that names the setting and the reader to use, and never the value.
 func (c *Core) Setting(key string) string {
 	if c == nil {
 		return ""
 	}
-	v, _ := c.settings[key].(string)
-	return v
+	switch v := c.settings[key].(type) {
+	case string:
+		return v
+	case bool:
+		c.warnMisread(key, "a switch", "SettingBool")
+	case float64, int:
+		c.warnMisread(key, "a number", "SettingNumber")
+	}
+	return ""
+}
+
+// misread holds the settings Setting has warned about, so each is said once. It is beside Core and not in it: Core is
+// passed by value where it prints itself (redactprint.go), and a plugin's process has one Core.
+var misread sync.Map
+
+type misreadSetting struct {
+	core *Core
+	key  string
+}
+
+// warnMisread says once for each key that Setting was asked for a value that is not text. The value is not logged.
+func (c *Core) warnMisread(key, is, reader string) {
+	if _, said := misread.LoadOrStore(misreadSetting{c, key}, true); said {
+		return
+	}
+	c.Log().Warn("a setting that is not text was read with Setting, which answers \"\" for it whatever the owner chose",
+		"setting", key, "it_is", is, "read_it_with", reader)
 }
 
 // SettingBool returns a boolean setting.

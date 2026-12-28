@@ -7,10 +7,19 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data)
+## v0.98.0 — unreleased (sixty admin pages; 152 tables; 32 uses of personal data; a switch read as text says so)
+
+### Added
+
+- **`nildatest.ManifestSettings`** (docs/PLUGIN_SDK.md, the settings section): puts into a test Core what Core would hand
+  the plugin at Init, from `plugin.json` and the values an owner saved. It fails the test for a value Core never sends,
+  such as the word `"true"` for a switch. `SetSettings` takes any value, as before.
 
 ### Changed
 
+- **`Core.Setting` logs a warning when the setting is a switch or a number**, once for each key, naming the setting and the
+  reader to use (`SettingBool`, `SettingNumber`), never the value. It answers `""` for both, as it always did: two payment
+  plugins compared a switch with `"true"` this way, and it stayed off whatever the owner chose.
 - **`MaxManifestAdminPages` is 60; it was 40** (Core D-107, amended 2026-12-27). A Core released before that refuses a
   plugin with more than forty pages whole, at install and at update, and keeps the installed version running. So a plugin
   that goes past forty names the first Core release that takes sixty: in `nilda_compat`, and as the version's required Core
