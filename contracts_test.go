@@ -235,8 +235,26 @@ const deliverablesAgentReason = "what was delivered is shown to its buyer; the o
 // contractDefs is every contract this module defines.
 var contractDefs = []contractDef{paymentsV1, shippingCarrierV1, shopCatalogV1, shopOrdersV1,
 	shopDeliverablesV1, siteReaderV1, shopAttributesV1, shopAttributeValuesV1, shopEventsV1, shopRewardsV1, shopSubscriptionsV1,
-	shopAccountSectionsV1, shopImportV1, shopOptionsV1, shopMarketingV1, shopFulfilmentV1, shopInvoicesV1, shopLedgerV1, shopGroupsV1,
+	shopAccountSectionsV1, shopImportV1, shopOptionsV1, shopMarketingV1, shopFulfilmentV1, shopInvoicesV1, shopLedgerV1, shopGroupsV1, paymentsAccountV1,
 	taxProviderV1, shopTaxV1, shopChannelsV1}
+
+// paymentsAccountV1 is the merchant's own money at the gateway (PAYMENTS_ACCOUNT.md): read only, every gateway asked at
+// once, a failed one skipped and nothing kept. Experimental until its first gateway ships.
+var paymentsAccountV1 = contractDef{
+	name:   ContractPaymentsAccount,
+	status: ContractExperimental,
+	description: "The merchant's own money at a payment gateway (PAYMENTS_ACCOUNT.md): its balance and its latest payouts to " +
+		"their bank, read at the gateway when asked. A payment plugin provides it and only the site's shop calls it. Read only: " +
+		"no method moves money or changes a payout schedule. A figure the gateway did not say is absent, never zero.",
+	methods: []methodDef{
+		{ContractMethod{Name: PaymentsAccountRead, AnsweredBy: "provider", RetryClass: "failure", Fallback: "skip",
+			Idempotent: true, Agent: "none", BudgetMS: 15000,
+			AgentReason: "the merchant's money is the shop's to show: its own ability reads it for whoever holds the shop's " +
+				"permission, and each gateway's account_balance for who configures that gateway",
+			Description: "EXPERIMENTAL. This gateway's balance, per currency, and its latest payouts to the merchant's bank, asked now. Each part says whether it was read; a part that was not holds no figure."},
+			PaymentsAccountRequest{}, PaymentsAccountReport{}},
+	},
+}
 
 // shopOptionsV1 is door D3's option prices (SHOP_OPTIONS.md): an options plugin writes its groups onto the shop's products,
 // the shop stores, draws, checks and prices them. One shop answers, so a failure blocks; every write is a write command.

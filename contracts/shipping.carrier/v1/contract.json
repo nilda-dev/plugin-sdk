@@ -74,6 +74,12 @@
                   "additionalProperties": {
                     "type": "string"
                   }
+                },
+                "files_ddp": {
+                  "type": "boolean"
+                },
+                "files_tax_number": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -268,6 +274,27 @@
                     "unit_value_minor"
                   ]
                 }
+              },
+              "tax_number": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "country": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "number"
+                ]
               }
             },
             "required": [
@@ -561,6 +588,27 @@
                     "unit_value_minor"
                   ]
                 }
+              },
+              "tax_number": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "country": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "number"
+                ]
               }
             },
             "required": [

@@ -167,9 +167,14 @@ type ShopInvoiceBuyer struct {
 	VATIDMissing bool `json:"vat_id_missing,omitempty"`
 	// Business: the buyer bought as a business, as far as the shop can tell (a VAT number, a company, e-invoice routing,
 	// wholesale terms).
-	Business           bool   `json:"business"`
-	PeppolID           string `json:"peppol_id,omitempty"`
-	BuyerReference     string `json:"buyer_reference,omitempty"`
+	Business bool   `json:"business"`
+	PeppolID string `json:"peppol_id,omitempty"`
+	// BuyerReference is what the buyer asked their invoices to carry (EN 16931's BT-10: a German authority's Leitweg-ID).
+	// With none of its own it repeats PurchaseOrder, for a plugin written before that field.
+	BuyerReference string `json:"buyer_reference,omitempty"`
+	// PurchaseOrder is the buyer's own number for this order (v0.98.0, EXPERIMENTAL; EN 16931's BT-13), "" when they gave
+	// none, or a shop before it kept one.
+	PurchaseOrder      string `json:"purchase_order,omitempty"`
 	TaxExemptReason    string `json:"tax_exempt_reason,omitempty"`
 	TaxExemptReference string `json:"tax_exempt_reference,omitempty"`
 	// CustomerUserID is Core's account id, "" for a guest: a stable key for one customer's account in the books.

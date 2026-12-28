@@ -133,6 +133,12 @@ type CarrierService struct {
 	Test bool `json:"test,omitempty"`
 	// TestHint says what test mode means for this carrier, by language ("en" to fall back on; TestHintFor).
 	TestHint map[string]string `json:"test_hint,omitempty"`
+	// FilesDDP: the service declares a parcel IncotermDDP to customs and bills its import charges to the sender's account
+	// (v0.98.0, EXPERIMENTAL; shippingcustoms.go). Without it a label asked for DDP is refused, never sold as DAP.
+	FilesDDP bool `json:"files_ddp,omitempty"`
+	// FilesTaxNumber: the service hands Customs.TaxNumber to customs with the declaration (v0.98.0, EXPERIMENTAL). Without
+	// it a label asked with one is refused: a parcel without the number is taxed a second time at the door.
+	FilesTaxNumber bool `json:"files_tax_number,omitempty"`
 }
 
 // CarrierDescription is describe's answer.
@@ -177,13 +183,17 @@ type CustomsItem struct {
 	WeightGrams    int64  `json:"weight_grams,omitempty"`
 }
 
-// Customs is a shipment's customs declaration. Incoterm is "DAP" — the receiver pays duties — until the shop handles
-// duties itself.
+// Customs is a shipment's customs declaration.
 type Customs struct {
-	Currency     string        `json:"currency"`
-	ContentsType string        `json:"contents_type,omitempty"` // merchandise, gift, documents, sample, return
-	Incoterm     string        `json:"incoterm,omitempty"`
-	Items        []CustomsItem `json:"items"`
+	Currency     string `json:"currency"`
+	ContentsType string `json:"contents_type,omitempty"` // merchandise, gift, documents, sample, return
+	// Incoterm is who pays the import charges: IncotermDAP, the receiver, also when it is left out; or IncotermDDP, the
+	// sender (v0.98.0, EXPERIMENTAL), for a service that says FilesDDP alone.
+	Incoterm string        `json:"incoterm,omitempty"`
+	Items    []CustomsItem `json:"items"`
+	// TaxNumber is the sender's registration under which the destination's tax was charged at the sale, so that customs does
+	// not ask for it again (v0.98.0, EXPERIMENTAL); nil for none. For a service that says FilesTaxNumber alone.
+	TaxNumber *CustomsTaxNumber `json:"tax_number,omitempty"`
 }
 
 // RatesRequest is rates' request: what a basket would cost to send.
@@ -464,8 +474,13 @@ func (c Customs) Validate() error {
 	if err := validCurrency("a customs declaration's currency", c.Currency); err != nil {
 		return err
 	}
-	if c.Incoterm != "" && c.Incoterm != "DAP" {
-		return fmt.Errorf("nilda: the incoterm is DAP — the receiver pays duties — got %q", c.Incoterm)
+	if c.Incoterm != "" && c.Incoterm != IncotermDAP && c.Incoterm != IncotermDDP {
+		return fmt.Errorf("nilda: the incoterm is DAP (the receiver pays the import charges) or DDP (the sender does), got %q", c.Incoterm)
+	}
+	if c.TaxNumber != nil {
+		if err := c.TaxNumber.Validate(); err != nil {
+			return err
+		}
 	}
 	if len(c.Items) == 0 || len(c.Items) > maxCustomsItems {
 		return fmt.Errorf("nilda: a customs declaration has 1 to %d items, got %d", maxCustomsItems, len(c.Items))
@@ -814,6 +829,9 @@ func CarrierMethods(c Carrier) []ServiceMethod {
 			if err := pointRatesFor(c, req, res); err != nil {
 				return RatesResult{}, err
 			}
+			if res, err = customsRatesFor(ctx, c, req, res); err != nil {
+				return RatesResult{}, err
+			}
 			return checked(res, nil)
 		}),
 		Serves(ContractShippingCarrier, CarrierLabelCreate, func(ctx context.Context, req LabelRequest) (LabelResult, error) {
@@ -821,6 +839,12 @@ func CarrierMethods(c Carrier) []ServiceMethod {
 				return LabelResult{}, err
 			}
 			if refused, err := labelPointRule(ctx, c, req); err != nil || refused != nil {
+				if refused != nil {
+					return *refused, nil
+				}
+				return LabelResult{}, err
+			}
+			if refused, err := labelCustomsRule(ctx, c, req); err != nil || refused != nil {
 				if refused != nil {
 					return *refused, nil
 				}
@@ -918,8 +942,15 @@ func (s *Services) ShippingRates(ctx context.Context, req RatesRequest, opts Ser
 
 // CreateShippingLabel asks one carrier to buy a label. req.Key is sent as the idempotency key too, so a call whose
 // answer was lost is safe to repeat: Core replays it for 24 hours, and the carrier finds the label by the same key.
+//
+// A label whose customs declaration asks what a carrier may not know (IncotermDDP, a TaxNumber) is bought only of a service
+// that says it files it: the carrier is asked to describe itself first, and one that does not say so, a plugin built before
+// v0.98.0 among them, is ErrCarrierCustomsUnfiled with no label bought.
 func (s *Services) CreateShippingLabel(ctx context.Context, provider string, req LabelRequest) (LabelResult, error) {
 	if err := req.Validate(); err != nil {
+		return LabelResult{}, err
+	}
+	if err := s.carrierFiles(ctx, provider, req); err != nil {
 		return LabelResult{}, err
 	}
 	var out LabelResult

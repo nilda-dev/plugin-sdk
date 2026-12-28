@@ -2,14 +2,20 @@ const AccessBuy
 const AccessHidden
 const AccountDisconnectHook
 const AccountFinishHook
+const AccountKeyRejected
 const AccountNavAttr
+const AccountNotConnected
+const AccountPermissionMissing
 const AccountProfileSlot
+const AccountRead
+const AccountRefused
 const AccountSectionOutsideRoutes
 const AccountSectionParam
 const AccountSectionView
 const AccountSectionsDescribe
 const AccountStartHook
 const AccountStatusHook
+const AccountUnavailable
 const AdBrowserKept
 const AdEmailGoogle
 const AdEmailSHA256
@@ -171,6 +177,9 @@ const CatalogDescribe
 const CatalogPageMax
 const CatalogProductGet
 const CatalogProductsPage
+const ChallengeFriendlyCaptcha
+const ChallengeHCaptcha
+const ChallengeTurnstile
 const ChannelAlreadyRecorded
 const ChannelBuyersForget
 const ChannelCancelRecord
@@ -247,6 +256,7 @@ const ConsentGranted
 const ConsentNotTold
 const ConsentUnknown
 const ContractExperimental
+const ContractPaymentsAccount
 const ContractShippingCarrier
 const ContractShopAccountSections
 const ContractShopAttributeValues
@@ -271,6 +281,10 @@ const ContractStable
 const ContractTaxProvider
 const CredentialStripeConfirmationToken
 const CredentialStripeSPT
+const CustomsNumberGST
+const CustomsNumberIOSS
+const CustomsNumberVAT
+const CustomsNumberVOEC
 const DatastoreMaxConns
 const DefaultFulfilmentHandovers
 const DefaultHTTPWriteTimeout
@@ -351,6 +365,7 @@ const EventChannelOrderShipped
 const EventChannelStockHeld
 const EventChannelStockReleased
 const EventCommerceCatalogChanged
+const EventCommerceEndpointsChanged
 const EventCommerceSKURenamed
 const EventContentCreated
 const EventContentDeleted
@@ -551,6 +566,8 @@ const HookSearchTruncate
 const HookWidgetCheck
 const HookWidgetDescribe
 const HookWidgetRender
+const IncotermDAP
+const IncotermDDP
 const InstrumentBankTransfer
 const InstrumentCard
 const InstrumentOther
@@ -955,6 +972,14 @@ const PaymentReasonTryAgainLater
 const PaymentRedirected
 const PaymentRejected
 const PaymentResolved
+const PaymentsAccountRead
+const PayoutCanceled
+const PayoutFailed
+const PayoutInTransit
+const PayoutPaid
+const PayoutPending
+const PayoutReversed
+const PayoutUnknown
 const PeriodLast30
 const PeriodLastMonth
 const PeriodLastWeek
@@ -1033,6 +1058,10 @@ const RouteKeyHeader
 const RunKindAutomation
 const RunKindBuild
 const RunKindCall
+const ScheduleDaily
+const ScheduleManual
+const ScheduleMonthly
+const ScheduleWeekly
 const SchemaBackOrder
 const SchemaDiscontinued
 const SchemaInStock
@@ -1632,6 +1661,8 @@ field CarrierRatesAnswer.Result RatesResult
 field CarrierService.Countries []string json:countries
 field CarrierService.Currencies []string json:currencies
 field CarrierService.Description string json:description
+field CarrierService.FilesDDP bool json:files_ddp
+field CarrierService.FilesTaxNumber bool json:files_tax_number
 field CarrierService.Key string json:key
 field CarrierService.Label string json:label
 field CarrierService.RequiresPhone bool json:requires_phone
@@ -1827,6 +1858,7 @@ field CommerceEndpoints.Account string json:account
 field CommerceEndpoints.AddToCart string json:add_to_cart
 field CommerceEndpoints.Basket string json:basket
 field CommerceEndpoints.Cart string json:cart
+field CommerceEndpoints.Challenge string json:challenge
 field CommerceEndpoints.Checkout string json:checkout
 field CommerceEndpoints.Express string json:express
 field CommerceEndpoints.ItemOptions string json:item_options
@@ -1992,12 +2024,16 @@ field Customs.ContentsType string json:contents_type
 field Customs.Currency string json:currency
 field Customs.Incoterm string json:incoterm
 field Customs.Items []CustomsItem json:items
+field Customs.TaxNumber *CustomsTaxNumber json:tax_number
 field CustomsItem.Description string json:description
 field CustomsItem.HSCode string json:hs_code
 field CustomsItem.OriginCountry string json:origin_country
 field CustomsItem.Quantity int64 json:quantity
 field CustomsItem.UnitValueMinor int64 json:unit_value_minor
 field CustomsItem.WeightGrams int64 json:weight_grams
+field CustomsTaxNumber.Country string json:country
+field CustomsTaxNumber.Kind string json:kind
+field CustomsTaxNumber.Number string json:number
 field DeliverablesDescription.SKUs []string json:skus
 field DeliverablesRequest.Locale string json:locale
 field DeliverablesRequest.OrderID string json:order_id
@@ -2248,6 +2284,8 @@ field FulfilmentVariant.SKU string json:sku
 field FulfilmentVariant.Values []string json:values
 field FulfilmentWriteAnswer.Refused string json:refused
 field GRPCPlugin.Impl contract.PluginServiceServer
+field GatewayAccount.Provider string
+field GatewayAccount.Report PaymentsAccountReport
 field GroupHeld.GroupID string json:group_id
 field GroupHeld.Members int64 json:members
 field GroupHeld.Name string json:name
@@ -2272,6 +2310,15 @@ field GroupsReadAnswer.Access []ProductAccessHeld json:access
 field GroupsReadAnswer.Currency string json:currency
 field GroupsReadAnswer.Groups []GroupHeld json:groups
 field GroupsReadAnswer.Opened []string json:opened
+field HMRCRateSet.Attribution string json:attribution
+field HMRCRateSet.FetchedAt time.Time json:fetched_at
+field HMRCRateSet.From string json:from
+field HMRCRateSet.LicenceURL string json:licence_url
+field HMRCRateSet.Month string json:month
+field HMRCRateSet.Rates map[string]string json:rates
+field HMRCRateSet.Source string json:source
+field HMRCRateSet.SourceURL string json:source_url
+field HMRCRateSet.To string json:to
 field HTMLBodyLeft.Parts []string
 field HTMLBodyLeft.Pictures int
 field HTMLImage.Alt string
@@ -2938,6 +2985,42 @@ field PaymentVoidRequest.Session PaymentSession json:session
 field PaymentVoidResult.AmountMinor int64 json:amount_minor
 field PaymentVoidResult.ProviderRef string json:provider_ref
 field PaymentVoidResult.Status string json:status
+field PaymentsAccountBalance.Balances []PaymentsBalanceLine json:balances
+field PaymentsAccountBalance.ReservesReported bool json:reserves_reported
+field PaymentsAccountBalance.State string json:state
+field PaymentsAccountBalance.Why string json:why
+field PaymentsAccountPayouts.List []PaymentsPayout json:list
+field PaymentsAccountPayouts.More bool json:more
+field PaymentsAccountPayouts.SinceDays int json:since_days
+field PaymentsAccountPayouts.State string json:state
+field PaymentsAccountPayouts.Why string json:why
+field PaymentsAccountReport.Balance PaymentsAccountBalance json:balance
+field PaymentsAccountReport.Connected bool json:connected
+field PaymentsAccountReport.Note string json:note
+field PaymentsAccountReport.Payouts PaymentsAccountPayouts json:payouts
+field PaymentsAccountReport.ReadAt string json:read_at
+field PaymentsAccountReport.Schedule *PaymentsPayoutSchedule json:schedule
+field PaymentsAccountReport.TestMode *bool json:test_mode
+field PaymentsBalanceLine.AvailableMinor *int64 json:available_minor
+field PaymentsBalanceLine.CardsMinor *int64 json:cards_minor
+field PaymentsBalanceLine.Currency string json:currency
+field PaymentsBalanceLine.HeldMinor *int64 json:held_minor
+field PaymentsBalanceLine.PendingMinor *int64 json:pending_minor
+field PaymentsBalanceLine.SetAsideMinor *int64 json:set_aside_minor
+field PaymentsBalanceLine.SetAsidePendingMinor *int64 json:set_aside_pending_minor
+field PaymentsBalanceLine.TotalMinor *int64 json:total_minor
+field PaymentsPayout.AmountMinor *int64 json:amount_minor
+field PaymentsPayout.Automatic *bool json:automatic
+field PaymentsPayout.BankLast4 string json:bank_last4
+field PaymentsPayout.BankName string json:bank_name
+field PaymentsPayout.CreatedOn string json:created_on
+field PaymentsPayout.Currency string json:currency
+field PaymentsPayout.ExpectedOn string json:expected_on
+field PaymentsPayout.FailureMessage string json:failure_message
+field PaymentsPayout.Status string json:status
+field PaymentsPayoutSchedule.Interval string json:interval
+field PaymentsPayoutSchedule.MonthDays []int json:month_days
+field PaymentsPayoutSchedule.Weekdays []string json:weekdays
 field PaymentsReadiness.Gateways []PaymentGatewayState json:gateways
 field PaymentsReadiness.MethodsOn int json:methods_on
 field PaymentsReadiness.Test bool json:test
@@ -3595,6 +3678,7 @@ field ShopInvoiceBuyer.DeliveryCountry string json:delivery_country
 field ShopInvoiceBuyer.Email string json:email
 field ShopInvoiceBuyer.Name string json:name
 field ShopInvoiceBuyer.PeppolID string json:peppol_id
+field ShopInvoiceBuyer.PurchaseOrder string json:purchase_order
 field ShopInvoiceBuyer.TaxExemptReason string json:tax_exempt_reason
 field ShopInvoiceBuyer.TaxExemptReference string json:tax_exempt_reference
 field ShopInvoiceBuyer.VATID string json:vat_id
@@ -4268,6 +4352,7 @@ func CallOf(context.Context) (CallInfo)
 func CallerKind(context.Context) (string, bool)
 func CarrierMethods(Carrier) ([]ServiceMethod)
 func CatalogMethods(CatalogProvider) ([]ServiceMethod)
+func Challenges() ([]string)
 func ChannelMethods(ChannelShop) ([]ServiceMethod)
 func ChannelRefusals() ([]string)
 func CheckBody(json.RawMessage) (error)
@@ -4375,6 +4460,7 @@ func ParseMinor(string, string) (int64, error)
 func PaymentCanMove(string, string) (bool)
 func PaymentFailureReasons() ([]string)
 func PaymentMarks() ([]string)
+func PaymentsAccountMethods(PaymentsAccountProvider) ([]ServiceMethod)
 func ProtocolForSDK(string) (int, bool)
 func ReadImportCall([]byte) (ImportCall, error)
 func RefundCanMove(string, string) (bool)
@@ -4545,6 +4631,7 @@ imethod PaymentGateway.RefundPayment(context.Context, PaymentRefund, PaymentSess
 imethod PaymentGateway.StartPayment(context.Context, PaymentSession) (PaymentStartResult, error)
 imethod PaymentRepricer.RepricePayment(context.Context, PaymentRepriceRequest) (PaymentRepriceResult, error)
 imethod PaymentSyncer.SyncPayment(context.Context, PaymentSession) (error)
+imethod PaymentsAccountProvider.ReadPaymentsAccount(context.Context) (PaymentsAccountReport, error)
 imethod PersonalDataHolder.ErasePersonalData(context.Context, PrivacyRequest) (PrivacyErasure, error)
 imethod PersonalDataHolder.ExportPersonalData(context.Context, PrivacyRequest) (PrivacyExport, error)
 imethod RewardsProvider.IssueCredit(context.Context, RewardCreditRequest) (RewardWriteAnswer, error)
@@ -4730,6 +4817,7 @@ method (*Payments) SupersedeDispute(context.Context, string, string) (PaymentDis
 method (*Payments) Void(context.Context, string, string) (PaymentSession, error)
 method (*Reference) EUVATRates(context.Context, time.Time) (EUVATRateSet, error)
 method (*Reference) ExchangeRates(context.Context, time.Time) (ExchangeRateSet, error)
+method (*Reference) HMRCRates(context.Context, time.Time) (HMRCRateSet, error)
 method (*Reference) PrivacyPolicy(context.Context) (PrivacyPolicy, error)
 method (*Reference) Seller(context.Context) (Seller, error)
 method (*Reference) TaxTable(context.Context, time.Time) (TaxTable, error)
@@ -4766,6 +4854,7 @@ method (*Services) MarketingOrderContact(context.Context, string) (MarketingOrde
 method (*Services) MethodUpdateLink(context.Context, SubscriptionMethodLinkRequest) (SubscriptionLinkAnswer, error)
 method (*Services) NoteChannelOrder(context.Context, ChannelNotice) (ChannelWriteAnswer, error)
 method (*Services) OrderDeliverables(context.Context, DeliverablesRequest) ([]DeliveredItem, int, error)
+method (*Services) PaymentsAccounts(context.Context) ([]GatewayAccount, []ServiceMiss, error)
 method (*Services) PlaceRenewal(context.Context, string, SubscriptionRenewalRequest) (SubscriptionRenewalAnswer, error)
 method (*Services) PlanShopImport(context.Context, string, ShopImportActRequest) (ShopImportPlan, error)
 method (*Services) ProductOptionsOf(context.Context, string) (OptionsGetAnswer, error)
@@ -4861,6 +4950,7 @@ method (BasketAnswer) Validate() (error)
 method (BasketChoices) Empty() (bool)
 method (BasketChoices) Validate() (error)
 method (CarrierDescription) Validate() (error)
+method (CarrierService) Unfiled(*Customs) (string)
 method (CatalogDescription) Validate() (error)
 method (CatalogPage) Validate() (error)
 method (CatalogPageRequest) Validate() (error)
@@ -4904,6 +4994,7 @@ method (Core) GoString() (string)
 method (Core) MarshalJSON() ([]byte, error)
 method (Core) String() (string)
 method (Customs) Validate() (error)
+method (CustomsTaxNumber) Validate() (error)
 method (DeliverablesDescription) Validate() (error)
 method (DeliverablesRequest) Validate() (error)
 method (DeliverablesResult) Validate() (error)
@@ -4942,6 +5033,7 @@ method (GroupMemberRequest) Validate() (error)
 method (GroupRequest) Validate() (error)
 method (GroupWriteAnswer) Validate() (error)
 method (GroupsReadAnswer) Validate() (error)
+method (HMRCRateSet) Rate(string, string) (*big.Rat, bool)
 method (HTMLBodyLeft) Any() (bool)
 method (ImportCall) Validate() (error)
 method (ItemOptionsAnswer) Validate() (error)
@@ -5006,6 +5098,7 @@ method (PaymentSaved) Validate() (error)
 method (PaymentSavedToken) GoString() (string)
 method (PaymentSavedToken) String() (string)
 method (PaymentSessionParams) Validate() (error)
+method (PaymentsAccountReport) Validate() (error)
 method (PickedOptions) Choices() (map[string]json.RawMessage)
 method (PickedOptions) Key() (string)
 method (PrivacyErasure) Validate() (error)
@@ -5268,6 +5361,7 @@ type CredentialPayer
 type Crumb
 type Customs
 type CustomsItem
+type CustomsTaxNumber
 type DeliverablesDescription
 type DeliverablesProvider
 type DeliverablesRequest
@@ -5329,6 +5423,7 @@ type FulfilmentTask
 type FulfilmentVariant
 type FulfilmentWriteAnswer
 type GRPCPlugin
+type GatewayAccount
 type GroupHeld
 type GroupMemberEndRequest
 type GroupMemberRequest
@@ -5338,6 +5433,7 @@ type GroupWriteAnswer
 type GroupsProvider
 type GroupsReadAnswer
 type GroupsReadRequest
+type HMRCRateSet
 type HTMLBodyLeft
 type HTMLImage
 type HTTPOptions
@@ -5483,6 +5579,14 @@ type PaymentSyncer
 type PaymentVoidRequest
 type PaymentVoidResult
 type Payments
+type PaymentsAccountBalance
+type PaymentsAccountPayouts
+type PaymentsAccountProvider
+type PaymentsAccountReport
+type PaymentsAccountRequest
+type PaymentsBalanceLine
+type PaymentsPayout
+type PaymentsPayoutSchedule
 type PaymentsReadiness
 type PermissionDecl
 type PersonalDataHolder
@@ -5762,7 +5866,9 @@ type Words
 type WriteAnswer
 var AccountVocabulary
 var ErrAddressSuggestLimited
+var ErrCarrierCustomsUnfiled
 var ErrCycleNotHeld
+var ErrHMRCRatesNotHeld
 var ErrImportAnswer
 var ErrMediaStalled
 var ErrNotABody
