@@ -11,6 +11,9 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 
 ### Added
 
+- **`SubscriptionCycle.LateMoney`** (`late_money` in `shop.subscriptions/v1`): money that arrived on a cycle's order
+  after the order was closed, in which currency, when, and how much of it was refunded since. `status` is unchanged.
+  A shop fills it from its own release; until then, and when none arrived, it is absent.
 - **`Payments.SessionByKey`** (`GET /payments/sessions?key=`): a consumer reads its own session by the key it asked
   under, for a create whose answer never came. A key of nobody's, another plugin's, and any key on a Core without the
   read are a 404. `nildatest.Payments` serves it. No new capability.
