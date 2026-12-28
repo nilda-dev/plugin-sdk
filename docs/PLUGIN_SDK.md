@@ -908,7 +908,7 @@ locale code) is not here — the pattern is the rule, and `nilda plugin check` s
 | `MaxManifestProcessingTextLen` | 400 characters | a processing entry's what, recipient and retention, each |
 | `MaxManifestNetworkHosts` | 32 | network |
 | `MaxManifestFormActionOrigins` | 8 | form_action |
-| `MaxManifestContracts` | 16 | provides, requires and uses, each |
+| `MaxManifestContracts` | 32 | provides, requires and uses, each |
 | `MaxManifestRecommends` | 8 | recommends |
 | `MaxManifestRecommendationWhyLen` | 200 characters | a recommendation's why |
 | `MaxManifestPlanLimits` | 16 | limits |
