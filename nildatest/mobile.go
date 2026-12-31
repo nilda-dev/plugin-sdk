@@ -276,6 +276,10 @@ func resolvePage(m previewManifest, pg nilda.AdminPage, tr func(string, int) str
 		pf := phoneField{label: tr(f.Label, shownLabel), typ: f.Type, help: plain(tr(f.Help, 0), shownProse, true),
 			secret: f.Secret}
 		for _, c := range f.Choices {
+			if label := f.ChoiceLabels[c]; label != "" { // the words a person reads, in their language
+				pf.choices = append(pf.choices, plain(tr(label, shownLabel), shownLabel, false))
+				continue
+			}
 			pf.choices = append(pf.choices, plain(c, shownLabel, false))
 		}
 		return pf

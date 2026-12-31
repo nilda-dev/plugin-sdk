@@ -69,6 +69,19 @@ type BulkAction struct {
 // AdminActionHook; the grant is `admin_page`.
 const AdminBulkActionHook = "admin.bulk_action"
 
+// MarshalJSON writes the action as plugin.json declares it, refusing choice_labels Core would refuse (v0.100.0,
+// choicelabels.go). A form's and a settings page's fields are held by PageForm.Validate and SettingField; a form's
+// load answers its extra card's fields unchecked here, and Core leaves out a label it will not show.
+func (a BulkAction) MarshalJSON() ([]byte, error) {
+	for _, f := range a.Fields {
+		if err := checkChoiceLabels("bulk action field", f.Key, f.Choices, f.ChoiceLabels); err != nil {
+			return nil, err
+		}
+	}
+	type plain BulkAction // without this method
+	return encodeWire(plain(a))
+}
+
 // AdminBulkAction is one batch of a run.
 //
 // Run is "" on a run's first batch; whatever you answer as AdminBulkActionResult.Run comes back on every later

@@ -2202,6 +2202,7 @@ field FormConflict.Values map[string]any json:values
 field FormConflict.Version string json:version
 field FormError.Field string json:field
 field FormError.Message string json:message
+field FormField.ChoiceLabels map[string]string json:choice_labels
 field FormField.Choices []string json:choices
 field FormField.Currency string json:currency
 field FormField.Default any json:default
@@ -3352,6 +3353,7 @@ field ServiceResult.Method string json:method
 field ServiceResult.Missed []ServiceMiss json:missed
 field ServiceResult.RequestID string json:request_id
 field SettingField.AlwaysAsk bool json:always_ask
+field SettingField.ChoiceLabels map[string]string json:choice_labels
 field SettingField.Choices []string json:choices
 field SettingField.Default any json:default
 field SettingField.Effect Effect json:effect
@@ -5001,6 +5003,7 @@ method (BasketAnswer) HoldsOnly(LookQuoteRequest) (bool)
 method (BasketAnswer) Validate() (error)
 method (BasketChoices) Empty() (bool)
 method (BasketChoices) Validate() (error)
+method (BulkAction) MarshalJSON() ([]byte, error)
 method (CarrierDescription) Validate() (error)
 method (CarrierService) Unfiled(*Customs) (string)
 method (CatalogDescription) Validate() (error)
