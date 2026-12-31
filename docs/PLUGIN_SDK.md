@@ -1436,7 +1436,8 @@ one, so a typo costs an owner one permission click rather than an unguarded acti
 above `read` — `analyze` included, since an audit costs a model call — is what that plan sells the assistant doing, and
 is refused there before your plugin is reached. A self-hosted install brings its own AI key and client, so there every
 class runs (Core's D-96). So `read` versus `analyze` decides whether your ability runs on a hosted site without the plan:
-declare `read` only when that is the truth.
+declare `read` only when that is the truth. A person's own press of Undo is not the assistant: it runs the inverse you
+declared for a change, there too.
 
 **Who may run it is Core's decision, not yours.** The class says how risky the action is; it does not say
 which *person* may ask for it. Core runs an ability only for someone who holds `plugin.manage`, or
