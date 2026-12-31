@@ -46,11 +46,9 @@ var aheadOfCore = map[string]struct {
 
 	// Core landed the bot check a shop may name (v0.98.0: CommerceEndpoints.Challenge) in core #1460.
 
-	// The two agreements a kept method may stand under (MandatePostPurchase, MandateTrial): core #1456. Until then a Core that
-	// keeps its own list of agreements (core #1478) refuses both, whatever SDK it is built with.
-	"session payer_present": {"core #1456", []string{"internal", "payments", "types.go"}, `json:"payer_present`},
-	"mandate post_purchase": {"core #1456", []string{"internal", "payments", "ownrules.go"}, "mandatePostPurchase"},
-	"mandate trial":         {"core #1456", []string{"internal", "payments", "ownrules.go"}, "mandateTrial"},
+	// Core landed the two agreements a kept method may stand under (MandatePostPurchase, MandateTrial) and the session's
+	// payer_present in core #1456.
+
 	// Core landed the read of a consumer's session by its key (v0.99.0: GET /payments/sessions?key=) in core #1500.
 }
 
