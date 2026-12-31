@@ -909,8 +909,8 @@ func TestTheAssistantSavesSettingsThroughTheSectionsOwnSave(t *testing.T) {
 	// redaction that keeps every secret field out of what the AI-changes ledger stores asks settingsPage itself (since
 	// Core #446), so it redacts a call settingsTarget refuses too. Each asker is held by its own function, so a new one, or
 	// one of these gone, is seen.
-	if n := strings.Count(src, "s.settingsTarget(ctx, v, in)"); n != 3 {
-		t.Errorf("core asks settingsTarget %d times, want the preview, the apply and the effect check", n)
+	if n := strings.Count(src, "s.settingsTarget(ctx, v, in)"); n != 4 {
+		t.Errorf("core asks settingsTarget %d times, want the preview, the apply, the effect check and what is kept of a call", n)
 	}
 	if n := strings.Count(src, "s.settingsPage(ctx, v, in)"); n != 2 {
 		t.Errorf("core asks settingsPage %d times, want settingsTarget and the redaction", n)
@@ -919,6 +919,7 @@ func TestTheAssistantSavesSettingsThroughTheSectionsOwnSave(t *testing.T) {
 		"func (s *Service) previewSettingsSet(": "s.settingsTarget(ctx, v, in)",
 		"func (s *Service) toolSettingsSet(":    "s.settingsTarget(ctx, v, in)",
 		"func (s *Service) settingsSetEffect(":  "s.settingsTarget(ctx, v, in)",
+		"func (s *Service) keepSettingsSet(":    "s.settingsTarget(ctx, v, in)",
 		"func (s *Service) settingsTarget(":     "s.settingsPage(ctx, v, in)",
 		"func (s *Service) redactSettingsSet(":  "s.settingsPage(ctx, v, in)",
 	} {
@@ -935,8 +936,14 @@ func TestTheAssistantSavesSettingsThroughTheSectionsOwnSave(t *testing.T) {
 			t.Errorf("core's %s no longer asks %s — re-read the guide's \"Who saves them\"", decl, asks)
 		}
 	}
-	for _, want := range []string{"EffectOf:     s.settingsSetEffect,", "RedactArgs:   s.redactSettingsSet,",
-		"for _, f := range page.Fields { if f.Secret { delete(in.Values, f.Key) } }"} {
+	for _, want := range []string{"EffectOf:     s.settingsSetEffect,", "RedactArgs:   s.redactSettingsSet,", "KeepArgs:     s.keepSettingsSet,",
+		// A secret is kept out of what the AI-changes ledger stores…
+		"if !slices.ContainsFunc(page.Fields, func(f SettingFieldSpec) bool { return f.Key == k && !f.Secret }) { module.Hide(values, k) }",
+		// …out of what the person is shown before their yes, and out of what the assistant reads back.
+		"if f.Secret { continue // settingsTarget refused a secret given a value",
+		`if f.Secret { row["secret"], row["set"] = true, f.Set`,
+		// …and a call that gives one is refused, the person typing it on the card instead.
+		"if field := secretGiven(page.Fields, in.Values); field != \"\" {"} {
 		if !strings.Contains(src, want) && !strings.Contains(flat, want) {
 			t.Errorf("core's plugin_settings_set no longer has %q — re-read the guide's \"a secret is never read back or repeated\"", want)
 		}

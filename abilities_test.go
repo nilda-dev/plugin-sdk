@@ -184,36 +184,48 @@ func TestTheGuideSaysAHostedSiteWithoutThePlanRunsOnlyReadAbilities(t *testing.T
 		// And a canvas edit (canvasedit.go, D-113: the builder's AI bar is free): a Core verb that declares
 		// module.Tool.CanvasEdit, called from the page builder on the panel's transport. Only the module-tool wrapper
 		// marks it — held below — so a plugin's ability never carries the mark.
-		"if spec.Class.mutates() && !license.AIExecuteOpen() && !isPersonsUndo(ctx) && !isCanvasEdit(ctx) {",
+		// The line itself is planStops, asked by the gate and by a level card before a person is sent one (Core 4ef880c7e).
+		"if planStops(ctx, spec.Class) { r := aiExecuteRefusal(toolName, spec.Class, inApp) return &r, true }",
+		"func planStops(ctx context.Context, class Class) bool { return class.mutates() && !license.AIExecuteOpen() && !isPersonsUndo(ctx) && !isCanvasEdit(ctx) }",
 	} {
 		if !strings.Contains(guard, want) {
 			t.Errorf("core's guardrails.go no longer has %q — re-read the guide's hosted-site sentence", want)
 		}
 	}
-	// The mark's one setter is RunUndo's session (undoSession, since Core #440 — its declaration and that one call are the
-	// only two mentions), and it runs the stored inverse — a Core tool's name, from creationUndo or the tool's undoSpec — through invokeForCore, which is InvokeForChat with the answer left unfenced for Core's own read.
-	// WHEN CORE READS Ability.Undo (B4b) a plugin's inverse runs under this mark too: B4b decides whether it may cross the
-	// line on a hosted site without the plan, and the guide's hosted-site sentence says what it decided.
+	// The mark is a person's: set by undoSession (RunUndo's inverse, UndoHolds' check, UndoCost's reading) and by undoing
+	// (a person's revert of a build, creationbin.go), and by both only where no agent's policy is in force. A revert is
+	// reached from the Ledger's own route or through site_build_revert, which the line above stops like any change.
+	// Since Core's B4b a plugin's declared inverse is run this way too: a person's press of Undo runs it on a hosted site
+	// without the plan, and the guide says so.
+	// invokeForCore runs the inverse through InvokeForChat, so enter() and its policy gate decide it like any tool call.
 	changes := flat(coreSource(t, "internal", "agent", "aichanges.go"))
-	// undoSession's own callers are pinned too (B4a review F5): its declaration and exactly two calls — RunUndo, which runs
-	// the inverse, and UndoHolds, which asks its check — so a third door into the mark cannot appear unread.
-	if n := strings.Count(changes, "withPersonsUndo("); n != 2 ||
-		strings.Count(changes, "undoSession(") != 3 ||
+	if strings.Count(changes, "withPersonsUndo(") != 2 ||
+		strings.Count(changes, "undoSession(") != 4 ||
 		!strings.Contains(changes, "func (s *Service) undoSession(ctx context.Context, record bool) (context.Context, bool) {") ||
+		!strings.Contains(changes, "if pol, agents := policyFrom(ctx); agents {") ||
+		!strings.Contains(changes, "ctx = withPersonsUndo(withPanelSession(ctx, user, string(ClassAccess)))") ||
 		!strings.Contains(changes, "ctx, ok := s.undoSession(ctx, opt.Record)") ||
-		!strings.Contains(changes, "ctx, signedIn := s.undoSession(ctx, false) if call.Check != nil { return signedIn && s.undoStillHolds(ctx, call.Check) }") ||
+		// UndoHolds only asks: a stored check, the creation's state or the value the change left.
+		!strings.Contains(changes, "ctx, signedIn := s.undoSession(ctx, false) switch { case call.Check == nil: case !signedIn: return false case call.Check.Creation != nil: gone, refusal, err := s.creationStillHolds(ctx, call.Check.Creation, opt) return err == nil && (gone || refusal == nil) default: return opt.Older || s.undoStillHolds(ctx, call.Check) }") ||
 		// …or asks the tool's own comparison, a read of one of Core's own tools: its StillAsLeft (2026-12-22) or, under later
 		// changes, its UndoNow (2026-12-24). Both only read (module.Tool says so of each), and neither runs the inverse.
 		!strings.Contains(changes, "t, v, may := s.askableInverse(ctx, call.Tool) if !may { return true }") ||
-		!strings.Contains(changes, "holds, err = t.StillAsLeft(module.WithLedgerUndo(ctx), v, onlyStagedWas(call.Args, fields))") ||
+		!strings.Contains(changes, "holds, err = t.StillAsLeft(module.WithLedgerUndo(ctx), v, onlyStagedWas(call.Args, opt.Fields))") ||
 		!strings.Contains(changes, "now, err = t.UndoNow(module.WithLedgerUndo(ctx), v, call.Args) holds = len(now) == 0") ||
-		!strings.Contains(changes, "ctx = withPersonsUndo(withPanelSession(ctx, user, string(ClassAccess)))") ||
-		!strings.Contains(changes, "doc, err := s.invokeForCore(ctx, call.Tool, call.Args)") ||
-		// invokeForCore is still the ordinary door: InvokeForChat, so enter() and its policy gate decide the inverse like
-		// any tool call; the mark it adds only stops a plugin's answer being fenced for a model, it opens no line.
+		// UndoCost only reads what the inverse would cost, before the yes.
+		!strings.Contains(changes, "ctx, _ = s.undoSession(ctx, false) return s.undoCost(ctx, call) }") ||
+		!strings.Contains(changes, "doc, err := s.invokeForCore(run, call.Tool, call.Args)") ||
 		!strings.Contains(flat(coreSource(t, "internal", "agent", "plannedsource.go")),
 			"return decodePlannedResult(s.InvokeForChat(withCoreReading(ctx), tool, args))") {
-		t.Error("core's way past the AI-execution line is no longer a person's Undo alone (RunUndo) — re-read the guide's hosted-site sentence")
+		t.Error("core's way past the AI-execution line is no longer a person's Undo alone — re-read the guide's hosted-site sentence")
+	}
+	bin := flat(coreSource(t, "internal", "agent", "creationbin.go"))
+	if strings.Count(bin, "withPersonsUndo(") != 1 || strings.Count(bin, "undoSession(") != 1 ||
+		!strings.Contains(bin, "func undoing(ctx context.Context) context.Context { if _, agents := policyFrom(ctx); !agents { ctx = withPersonsUndo(ctx) } return module.WithLedgerUndo(ctx) }") ||
+		// RemoveCreation takes a kind and an id, never a tool's name: what runs is the kind's own delete.
+		!strings.Contains(bin, "func (p PlannedSource) RemoveCreation(ctx context.Context, kind, ref string) (string, error) {") ||
+		!strings.Contains(bin, "door, err := revertDoor(kind)") {
+		t.Error("core's revert of a build opens more than a person's Undo — re-read the guide's hosted-site sentence")
 	}
 	// Core's undoover.go opens the same session twice more (UndoOver, UndoStanding): both only read and preview what an undo would
 	// find, and run no inverse. Counted over the whole package, so a door in any other file cannot appear unread.
@@ -246,8 +258,8 @@ func TestTheGuideSaysAHostedSiteWithoutThePlanRunsOnlyReadAbilities(t *testing.T
 			undoMarks += strings.Count(src, "withPersonsUndo(")
 		}
 	}
-	if undoDoors != 5 || undoMarks != 2 {
-		t.Errorf("core's agent package mentions undoSession( %d times and withPersonsUndo( %d times, want 5 and 2 — "+
+	if undoDoors != 7 || undoMarks != 3 {
+		t.Errorf("core's agent package mentions undoSession( %d times and withPersonsUndo( %d times, want 7 and 3 — "+
 			"re-read the guide's hosted-site sentence", undoDoors, undoMarks)
 	}
 	if marks != 2 {
