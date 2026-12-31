@@ -53,6 +53,8 @@ const (
 	WidgetProductFilter = "product_filter"
 	// WidgetPaymentMethods is the strip of the payment marks the checkout's methods name (PaymentMethod.Marks; plan 1C).
 	WidgetPaymentMethods = "payment_methods"
+	// WidgetMarketPicker is "Country and Currency": the markets the shop names (CommerceEndpoints.Markets) and where a visitor picks one.
+	WidgetMarketPicker = "market_picker"
 	// WidgetExpressCheckout is the wallet buttons (v0.58.0, EXPERIMENTAL; docs/COMMERCE.md §6): config "placement"
 	// ("" a product's page, "cart", "checkout"), "product_id", "error_text".
 	WidgetExpressCheckout = "express_checkout"

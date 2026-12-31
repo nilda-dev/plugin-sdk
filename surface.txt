@@ -1344,6 +1344,7 @@ const WidgetCart
 const WidgetCartCount
 const WidgetCheckout
 const WidgetExpressCheckout
+const WidgetMarketPicker
 const WidgetPaymentMethods
 const WidgetPostContent
 const WidgetProductField
