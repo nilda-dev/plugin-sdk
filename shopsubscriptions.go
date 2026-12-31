@@ -582,17 +582,22 @@ type SubscriptionQuoteAnswer struct {
 	ShippingMinor int64  `json:"shipping_minor"`
 	DiscountMinor int64  `json:"discount_minor"`
 	// BuyerAgreed is the total the buyer last agreed to for one renewal, when the shop asked them since the sign-up (v0.100.0,
-	// EXPERIMENTAL); nil when it did not, or from a shop before this.
+	// EXPERIMENTAL); nil when it did not, on a quote that is refused, once it is used up, or from a shop before this.
 	BuyerAgreed *SubscriptionBuyerAgreed `json:"buyer_agreed,omitempty"`
 }
 
-// SubscriptionBuyerAgreed is a total the signed-in buyer saw and agreed to for one renewal of the agreement, as when they
-// moved it to an address where it costs more. TotalMinor is in the quote's currency and counted as its AmountMinor is, tax and
-// delivery in it.
+// SubscriptionBuyerAgreed is a total the buyer saw and agreed to for one renewal of the agreement, as when they moved it to an
+// address where it costs more: the buyer's own yes, never one given by staff acting as them. TotalMinor is in the quote's
+// currency and counted as its AmountMinor is, tax and delivery in it.
 //
 // IT ONLY EVER LIFTS A NOTICE. A plugin that tells the buyer of a dearer renewal and waits need do neither for one whose
-// AmountMinor is not above TotalMinor; above it, the plugin's own rule stands. IT IS USED UP: a shop sends it only until a
-// renewal whose order was placed after At is paid, so an old yes never covers a later rise.
+// AmountMinor is not above TotalMinor; above it, the plugin's own rule stands. A plugin that lifts its notice by it places that
+// cycle with MaxTotalMinor set, at most TotalMinor: a price that moved in between is refused over_maximum, not charged.
+//
+// IT IS FOR ONE RENEWAL, of the agreement as the buyer saw it at At. A shop sends it until a renewal placed after At stands
+// (placed, and not cancelled unpaid), and no longer once the address, the items, their quantity or the delivery changed after At
+// without a new yes; an address put right that moves no price, as a name or a street, is no such change. A quote of fewer items than
+// the buyer saw carries none. A plugin may leave out one whose At is long ago.
 type SubscriptionBuyerAgreed struct {
 	TotalMinor int64     `json:"total_minor"`
 	At         time.Time `json:"at"`
@@ -606,8 +611,8 @@ func (a SubscriptionQuoteAnswer) Validate() error {
 	if a.AmountMinor < 0 || a.TaxMinor < 0 || a.ShippingMinor < 0 || a.DiscountMinor < 0 {
 		return errors.New("nilda: a renewal's quote cannot be negative")
 	}
-	if b := a.BuyerAgreed; b != nil && (b.TotalMinor < 0 || b.At.IsZero()) {
-		return errors.New("nilda: what a buyer agreed to is a total, not negative, and when they did")
+	if b := a.BuyerAgreed; b != nil && (b.TotalMinor < 0 || b.At.IsZero() || a.Refused != "") {
+		return errors.New("nilda: what a buyer agreed to is a total, not negative, and when they did, on a quote that is not refused")
 	}
 	return nil
 }

@@ -97,10 +97,18 @@ it — or a refusal. Asking writes nothing and charges nothing.
   plugin-sdk relays no such method, and a shop from before it serves none: the call fails, and the plugin shows no link.
 
 **What the buyer agreed to since the sign-up** is `renewal.quote`'s `buyer_agreed {total_minor, at}` (v0.100.0, optional): the
-total the signed-in buyer saw and agreed to for one renewal, in the quote's currency and counted as `amount_minor` is, tax and
-delivery in it. It only ever lifts a notice: a plugin that tells the buyer of a dearer renewal and waits need do neither while
-`amount_minor` is not above it; above it, the plugin's own rule stands. It is used up by the first renewal paid whose order
-was placed after `at`, so an old yes never covers a later rise. A plugin that does not know it waits, which is safe.
+total the buyer saw and agreed to for one renewal, in the quote's currency and counted as `amount_minor` is, tax and delivery in
+it. It is the buyer's own yes, never one given by staff acting as them, and comes only on a quote that is not refused.
+
+- **It only ever lifts a notice.** A plugin that tells the buyer of a dearer renewal and waits need do neither while
+  `amount_minor` is not above it; above it, the plugin's own rule stands.
+- **A plugin that lifts its notice by it places that cycle with `max_total_minor` set, at most `total_minor`**: a price that
+  moved in between is refused `over_maximum`, not charged.
+- **It is for one renewal, of the agreement as the buyer saw it at `at`.** A shop sends it until a renewal placed after `at` stands
+  (placed, and not cancelled unpaid), and no longer once the address, the items, their quantity or the delivery changed after `at`
+  without a new yes. An address put right that moves no price, as a name or a street, is no such change. A quote of fewer items than the
+  buyer saw carries none.
+- A plugin may leave out one that is long ago, as after a pause of a year. One that does not know it waits, which is safe.
 
 The card network updating the kept card by itself (Core's card updater, `PAYMENTS.md`) is
 `ecommerce.subscription.method_updated` with `source: "network"`; the agreement's `method` carries the new label and

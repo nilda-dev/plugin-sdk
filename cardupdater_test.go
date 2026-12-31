@@ -270,4 +270,9 @@ func TestTheAddressLinkIsServedOnlyByAShopThatAnswersIt(t *testing.T) {
 			t.Errorf("%+v: %v", c.agreed, err)
 		}
 	}
+	// A refused quote's amount may be 0, which is above no total.
+	quote.Refused, quote.BuyerAgreed = SubscriptionTaxUnavailable, &SubscriptionBuyerAgreed{TotalMinor: 100, At: time.Now()}
+	if quote.Validate() == nil {
+		t.Error("a refused quote says what the buyer agreed to")
+	}
 }
