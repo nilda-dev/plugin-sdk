@@ -226,3 +226,48 @@ func TestALinkThatHasStoppedWorkingIsNoLink(t *testing.T) {
 		t.Fatal("a link past its expiry was accepted")
 	}
 }
+
+type addressShop struct{ shopForSubscriptions }
+
+func (addressShop) AddressUpdateLink(context.Context, SubscriptionAddressLinkRequest) (SubscriptionLinkAnswer, error) {
+	return SubscriptionLinkAnswer{Refused: SubscriptionNoAccount}, nil
+}
+
+// address.update_link is served only by a shop that answers it, whether or not it answers the other two; its request and its
+// answer are checked. What a buyer agreed to is a total and a moment.
+func TestTheAddressLinkIsServedOnlyByAShopThatAnswersIt(t *testing.T) {
+	find := func(p SubscriptionsProvider) (found *ServiceMethod) {
+		for _, m := range SubscriptionsMethods(p) {
+			if m.Method == SubscriptionAddressLink {
+				found = &m
+			}
+		}
+		return found
+	}
+	if find(shopForSubscriptions{}) != nil || find(linkShop{}) != nil {
+		t.Fatal("a shop without the address page serves its link")
+	}
+	m := find(addressShop{})
+	if m == nil {
+		t.Fatal("a shop with the address page does not serve its link")
+	}
+	if _, err := m.Handle(context.Background(), json.RawMessage(`{"agreement_id":""}`)); err == nil {
+		t.Error("a request for no agreement reached the shop")
+	}
+	if out, err := m.Handle(context.Background(), json.RawMessage(`{"agreement_id":"a"}`)); err != nil || !strings.Contains(string(mustJSON(t, out)), SubscriptionNoAccount) {
+		t.Errorf("the refusal: %s, %v", mustJSON(t, out), err)
+	}
+	quote := SubscriptionQuoteAnswer{AmountMinor: 100, Currency: "EUR"}
+	if raw := string(mustJSON(t, quote)); strings.Contains(raw, "buyer_agreed") {
+		t.Errorf("a quote nobody agreed to says %s", raw)
+	}
+	for _, c := range []struct {
+		agreed SubscriptionBuyerAgreed
+		ok     bool
+	}{{SubscriptionBuyerAgreed{TotalMinor: 100, At: time.Now()}, true}, {SubscriptionBuyerAgreed{TotalMinor: 100}, false}, {SubscriptionBuyerAgreed{TotalMinor: -1, At: time.Now()}, false}} {
+		quote.BuyerAgreed = &c.agreed
+		if err := quote.Validate(); (err == nil) != c.ok {
+			t.Errorf("%+v: %v", c.agreed, err)
+		}
+	}
+}

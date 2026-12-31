@@ -123,6 +123,8 @@ func TestEveryExportedProviderInterfaceIsInTheTable(t *testing.T) {
 		"ShopTaxProvider":           "Serve answers it through ShopTaxMethods; Core subscribes it from provides — TAX_PROVIDER.md",
 		"OptionsProvider":           "Serve answers it through OptionsMethods; Core subscribes it from provides — SHOP_OPTIONS.md",
 		"CredentialPayer":           "rides on PaymentGateway: payment.start, which its row subscribes, carries the credential",
+
+		"SubscriptionAddressProvider": "an optional part of SubscriptionsProvider: SubscriptionsMethods answers it when the shop implements it — SHOP_SUBSCRIPTIONS.md",
 	}
 	wired := map[string]bool{}
 	for _, p := range providerHooks {

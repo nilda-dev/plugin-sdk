@@ -526,6 +526,10 @@ var shopSubscriptionsV1 = contractDef{
 			Idempotent: true, Agent: "none", AgentReason: subscriptionsAgentReason,
 			Description: "EXPERIMENTAL (v0.69.0, a shop implementing SubscriptionLinksProvider). A signed, expiring link where the signed-in buyer of an agreement gives another payment method — kept by Core on the processor's own page under an update mandate — and the agreement renews on it (ecommerce.subscription.method_updated, source buyer). Refused agreement_stopped or no_account (a guest's agreement has nobody to sign in as)."},
 			SubscriptionMethodLinkRequest{}, SubscriptionLinkAnswer{}},
+		{ContractMethod{Name: SubscriptionAddressLink, AnsweredBy: "provider", RetryClass: "failure", Fallback: "block",
+			Idempotent: true, Agent: "none", AgentReason: subscriptionsAgentReason,
+			Description: "EXPERIMENTAL (v0.100.0, a shop implementing SubscriptionAddressProvider). A signed, expiring link where the signed-in buyer of an agreement changes the address it is sent or billed to, from its next renewal on, on the shop's own page: they see what a renewal comes to there and a dearer one holds only once they agree (renewal.quote's buyer_agreed says to what). Refused agreement_stopped, agreement_pending or no_account (a guest's agreement has nobody to sign in as). The address itself never reaches the caller."},
+			SubscriptionAddressLinkRequest{}, SubscriptionLinkAnswer{}},
 	},
 }
 

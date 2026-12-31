@@ -90,6 +90,17 @@ it — or a refusal. Asking writes nothing and charges nothing.
   new method (`ecommerce.subscription.method_updated`, `source: "buyer"`), the link stops working, and the old method
   is forgotten once nothing is charging it. Refused `agreement_stopped` and `no_account` (a guest's agreement has
   nobody to sign in as).
+- `address.update_link {agreement_id}` (v0.100.0, a shop implementing `SubscriptionAddressProvider`) — a page of the shop's
+  where the SIGNED-IN buyer changes the address the agreement is sent or billed to, from the next renewal with no order
+  yet. They see the delivery, the tax and the total there first; a dearer renewal holds only once they agree. The plugin
+  is never told the address. Refused `agreement_stopped`, `agreement_pending` and `no_account`. A Core built with an older
+  plugin-sdk relays no such method, and a shop from before it serves none: the call fails, and the plugin shows no link.
+
+**What the buyer agreed to since the sign-up** is `renewal.quote`'s `buyer_agreed {total_minor, at}` (v0.100.0, optional): the
+total the signed-in buyer saw and agreed to for one renewal, in the quote's currency and counted as `amount_minor` is, tax and
+delivery in it. It only ever lifts a notice: a plugin that tells the buyer of a dearer renewal and waits need do neither while
+`amount_minor` is not above it; above it, the plugin's own rule stands. It is used up by the first renewal paid whose order
+was placed after `at`, so an old yes never covers a later rise. A plugin that does not know it waits, which is safe.
 
 The card network updating the kept card by itself (Core's card updater, `PAYMENTS.md`) is
 `ecommerce.subscription.method_updated` with `source: "network"`; the agreement's `method` carries the new label and

@@ -16,6 +16,12 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
   carries the total and currency the order would have had.
 - **`SubscriptionRenewalAnswer.MaxTotalMinor`** says the bound back. A shop from before this ignores the bound and answers
   none: that is how a plugin knows.
+- **`address.update_link`** in `shop.subscriptions/v1` (`SubscriptionAddressProvider`, `SubscriptionAddressLinkRequest`,
+  `Services.AddressUpdateLink`; optional, EXPERIMENTAL): a link where the signed-in buyer changes the address a running
+  agreement is sent or billed to. Core relays it once it is built with this version.
+- **`SubscriptionQuoteAnswer.BuyerAgreed`** (`buyer_agreed {total_minor, at}` of `renewal.quote`, optional, EXPERIMENTAL): the
+  total the buyer agreed to for one renewal since the sign-up, until a renewal placed after it is paid. It only lifts a
+  plugin's price notice; without it nothing changes.
 - **`FormField.ChoiceLabels`** and **`SettingField.ChoiceLabels`** (`choice_labels`, optional, EXPERIMENTAL): what a
   person reads for a select, radio or tags value, in English, by the value; translated through `translations` like a
   label. The value is what is saved and sent. A label of no choice, an empty one, one past the bound of a choice, or two

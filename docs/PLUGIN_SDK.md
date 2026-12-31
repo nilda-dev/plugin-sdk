@@ -4485,7 +4485,10 @@ says when to read it again. Refusals are `SubscriptionRefusals()`; events `Subsc
 A subscriptions plugin places a cycle with `Services.PlaceRenewal`. A shop that also implements `SubscriptionLinksProvider` (v0.69.0)
 answers the buyer's two links — `renewal.pay_link` (`SubscriptionPayLinkRequest`) and `method.update_link`
 (`SubscriptionMethodLinkRequest`), each a `SubscriptionLinkAnswer` — which a subscriptions plugin asks with
-`Services.RenewalPayLink` and `Services.MethodUpdateLink`.
+`Services.RenewalPayLink` and `Services.MethodUpdateLink`. One that implements `SubscriptionAddressProvider` (v0.100.0) answers
+`address.update_link` (`SubscriptionAddressLinkRequest`), where the buyer changes a running agreement's address; a plugin asks with
+`Services.AddressUpdateLink`. What the buyer agreed a renewal may come to is `SubscriptionQuoteAnswer.BuyerAgreed`
+(`SubscriptionBuyerAgreed`).
 
 ### Another plugin's section on the buyer's account page (`shop.account.sections/v1`, experimental)
 
