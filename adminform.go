@@ -104,7 +104,8 @@ const AskChangedFields = "changed_fields"
 // characters, and refuses either when it holds a control, invisible or direction-changing character — what the owner reads before money
 // moves must be what its bytes say. Core refuses an Ask that is not AskChangedFields, and one on a form without
 // AlwaysAsk. And it refuses an Effect on a field that takes no value — a stat, a message, a repeater itself, at the
-// top or in a repeater's row (v0.92.0) — in Core's words. It checks those four and nothing else, so a form that sets
+// top or in a repeater's row (v0.92.0) — in Core's words. And it refuses choice_labels Core would refuse (v0.100.0,
+// choicelabels.go), at the top or in a repeater's row. It checks those five and nothing else, so a form that sets
 // none of them always passes; a plugin.json read back into a PageForm is held by calling it in a test.
 // MarshalJSON calls it, so a plugin.json written from Go cannot carry a value Core refuses at install.
 func (f PageForm) Validate() error {
@@ -132,8 +133,14 @@ func (f PageForm) Validate() error {
 		if err := errValuelessEffect(fl); err != nil {
 			return err
 		}
+		if err := checkChoiceLabels("form field", fl.Key, fl.Choices, fl.ChoiceLabels); err != nil {
+			return err
+		}
 		for _, sub := range fl.Fields {
 			if err := errValuelessEffect(sub); err != nil {
+				return fmt.Errorf("repeater %q: %w", fl.Key, err)
+			}
+			if err := checkChoiceLabels("form field", sub.Key, sub.Choices, sub.ChoiceLabels); err != nil {
 				return fmt.Errorf("repeater %q: %w", fl.Key, err)
 			}
 		}
@@ -235,6 +242,9 @@ type FormField struct {
 	Default any `json:"default,omitempty"`
 	// Choices are the options of a select, radio or tags field.
 	Choices []string `json:"choices,omitempty"`
+	// ChoiceLabels (v0.100.0, EXPERIMENTAL) is what a person reads for a choice, by its value, in English:
+	// {"not_willing": "Not willing"}. The value is what is saved and sent. See choicelabels.go.
+	ChoiceLabels map[string]string `json:"choice_labels,omitempty"`
 	// Unit is shown after a number — "kg", "%".
 	Unit string `json:"unit,omitempty"`
 	// Min and Max bound a number or a money amount (minor units for money); MaxLength bounds text.
