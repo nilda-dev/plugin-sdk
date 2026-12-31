@@ -7,6 +7,14 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
+## v0.100.0 — unreleased (a renewal is never placed dearer than the plugin allows)
+
+### Added
+
+- **`SubscriptionRenewalRequest.MaxTotalMinor`** (`max_total_minor` of `renewal.place`, optional) and the refusal
+  **`over_maximum`**: a price that changed between the quote and the placing is not charged unannounced. The refusal
+  carries the total and currency the order would have had. A shop from before this ignores the bound.
+
 ## v0.99.0 — 2026-12-29 (one charge the payer starts after a purchase, and one after goods kept on trial; a row button's effect writes `always_ask` too; 32 contracts in a list; a shop that sells in several markets; a payment read by the key it was asked under)
 
 ### Added

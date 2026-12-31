@@ -765,6 +765,9 @@
               "null",
               "string"
             ]
+          },
+          "max_total_minor": {
+            "type": "integer"
           }
         },
         "required": [

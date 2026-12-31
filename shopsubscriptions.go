@@ -172,6 +172,9 @@ const (
 	// is sent no failed-payment mail, the plugin asks again later and the merchant is shown why. A consumer built before
 	// them reads the answer as an error (Validate), so it too charges nothing and asks again.
 	SubscriptionAgeRestricted = "age_restricted"
+	// SubscriptionOverMaximum (v0.100.0): the cycle's order would come to more than the request's max_total_minor. Nothing
+	// was placed or charged; ask again with a higher maximum once the buyer has been told the price.
+	SubscriptionOverMaximum = "over_maximum"
 )
 
 var subscriptionRefusals = []string{SubscriptionNoRenewal, SubscriptionRenewalClosed, SubscriptionNoAccount, SubscriptionAccountRefused, SubscriptionCharging, SubscriptionOverAgreement, SubscriptionDeliveryUnavailable, SubscriptionUnknownSKU, SubscriptionInvalidPlan, SubscriptionUnknownAgreement,
@@ -179,7 +182,7 @@ var subscriptionRefusals = []string{SubscriptionNoRenewal, SubscriptionRenewalCl
 	SubscriptionCycleOutOfOrder, SubscriptionTooEarly, SubscriptionItemUnavailable, SubscriptionOutOfStock,
 	SubscriptionOverMandate, SubscriptionMethodForgotten, SubscriptionRenewalIsPaid, SubscriptionNotStopped, SubscriptionPastMaxCycles,
 	SubscriptionUnknownWrite, SubscriptionUndoneAlready,
-	SubscriptionTaxUnavailable, SubscriptionSalesClosed, SubscriptionAgeRestricted}
+	SubscriptionTaxUnavailable, SubscriptionSalesClosed, SubscriptionAgeRestricted, SubscriptionOverMaximum}
 
 // SubscriptionRefusals returns every code a subscriptions write may be refused with, sorted.
 func SubscriptionRefusals() []string {
@@ -480,6 +483,11 @@ type SubscriptionRenewalRequest struct {
 	// PeriodStart and PeriodEnd are the period this cycle pays for, as the plugin counts it; written on the order.
 	PeriodStart *time.Time `json:"period_start,omitempty"`
 	PeriodEnd   *time.Time `json:"period_end,omitempty"`
+	// MaxTotalMinor (v0.100.0) is the most this cycle's order may come to, in the agreement's minor units: what renewal.quote
+	// said, for a plugin that must not charge a price it has not announced. A dearer order is not placed and nothing is
+	// charged: over_maximum, the answer carrying the total and currency it would have had. 0 sets no bound. A SHOP FROM
+	// BEFORE v0.100.0 IGNORES IT: compare the answer's total_minor too.
+	MaxTotalMinor int64 `json:"max_total_minor,omitempty"`
 }
 
 // Validate refuses a request no shop could place.
@@ -489,6 +497,9 @@ func (r SubscriptionRenewalRequest) Validate() error {
 	}
 	if r.Cycle < 2 {
 		return errors.New("nilda: a renewal is cycle 2 or later — the order that started the agreement is cycle 1")
+	}
+	if r.MaxTotalMinor < 0 {
+		return errors.New("nilda: a renewal's maximum total cannot be negative")
 	}
 	if len(r.Lines) > MaxSubscriptionLines {
 		return fmt.Errorf("nilda: a renewal carries at most %d lines", MaxSubscriptionLines)
