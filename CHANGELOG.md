@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.100.0 — unreleased (a renewal is never placed dearer than the plugin allows; a choice has the words a person reads; the market picker's key)
+## v0.100.0 — 2026-12-31 (a renewal is never placed dearer than the plugin allows; the address of a running subscription and what its buyer agreed to; a choice has the words a person reads; the market picker's key)
 
 ### Added
 
