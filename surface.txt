@@ -1223,6 +1223,7 @@ const SubscriptionNotYours
 const SubscriptionOutOfStock
 const SubscriptionOverAgreement
 const SubscriptionOverMandate
+const SubscriptionOverMaximum
 const SubscriptionPastMaxCycles
 const SubscriptionPercentOff
 const SubscriptionPlanRecord
@@ -4111,6 +4112,7 @@ field SubscriptionQuoteRequest.Lines []SubscriptionRenewalLine json:lines
 field SubscriptionQuoteRequest.PeriodStart *time.Time json:period_start
 field SubscriptionRenewalAnswer.Currency string json:currency
 field SubscriptionRenewalAnswer.FailCode string json:fail_code
+field SubscriptionRenewalAnswer.MaxTotalMinor int64 json:max_total_minor
 field SubscriptionRenewalAnswer.OrderID string json:order_id
 field SubscriptionRenewalAnswer.OrderRef string json:order_ref
 field SubscriptionRenewalAnswer.Payment string json:payment
@@ -4121,6 +4123,7 @@ field SubscriptionRenewalLine.SKU string json:sku
 field SubscriptionRenewalRequest.AgreementID string json:agreement_id
 field SubscriptionRenewalRequest.Cycle int json:cycle
 field SubscriptionRenewalRequest.Lines []SubscriptionRenewalLine json:lines
+field SubscriptionRenewalRequest.MaxTotalMinor int64 json:max_total_minor
 field SubscriptionRenewalRequest.PeriodEnd *time.Time json:period_end
 field SubscriptionRenewalRequest.PeriodStart *time.Time json:period_start
 field SubscriptionStopRequest.AgreementID string json:agreement_id

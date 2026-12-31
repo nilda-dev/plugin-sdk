@@ -39,6 +39,11 @@ Send the `period_start` you will place it with (v0.95.0): a price can change fro
 `renewal.undo` cancels an unpaid cycle's order — refused `charging` while its charge is with the processor, undecided; a paid one is refunded only by the owner, through the shop's
 `refund_lines`. Events: `ecommerce.renewal.placed`, `.paid`, `.failed` (with `fail_code`), `.undone`.
 
+**A bound on the price** (v0.100.0). `max_total_minor` is the most the cycle's order may come to — usually what
+`renewal.quote` said when the buyer was told. A dearer order is not placed: `over_maximum`, with the `total_minor` and
+`currency` it would have had. The answer says the bound back in its own `max_total_minor`; a shop from before
+v0.100.0 ignores the request's and answers none, so check for it (and compare the total).
+
 ## Stopping
 
 `agreement.stop {agreement_id, reason, ends_at}` stops renewals at once and cancels a cycle's order still unpaid; the method is forgotten at `ends_at` (now when
