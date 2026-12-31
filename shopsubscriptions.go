@@ -47,6 +47,9 @@ const (
 	// the cycle's order on the shop's own pay page, and a link where the signed-in buyer gives another method.
 	SubscriptionRenewalPayLink = "renewal.pay_link"
 	SubscriptionMethodLink     = "method.update_link"
+	// SubscriptionAddressLink (v0.100.0, EXPERIMENTAL; SubscriptionAddressProvider): a link where the signed-in buyer changes
+	// the address the agreement is sent or billed to.
+	SubscriptionAddressLink = "address.update_link"
 )
 
 // The records the write commands make, and the events the shop emits (ecommerce.*, the shop's namespace).
@@ -578,6 +581,26 @@ type SubscriptionQuoteAnswer struct {
 	TaxMinor      int64  `json:"tax_minor"`
 	ShippingMinor int64  `json:"shipping_minor"`
 	DiscountMinor int64  `json:"discount_minor"`
+	// BuyerAgreed is the total the buyer last agreed to for one renewal, when the shop asked them since the sign-up (v0.100.0,
+	// EXPERIMENTAL); nil when it did not, on a quote that is refused, once it is used up, or from a shop before this.
+	BuyerAgreed *SubscriptionBuyerAgreed `json:"buyer_agreed,omitempty"`
+}
+
+// SubscriptionBuyerAgreed is a total the buyer saw and agreed to for one renewal of the agreement, as when they moved it to an
+// address where it costs more: the buyer's own yes, never one given by staff acting as them. TotalMinor is in the quote's
+// currency and counted as its AmountMinor is, tax and delivery in it.
+//
+// IT ONLY EVER LIFTS A NOTICE. A plugin that tells the buyer of a dearer renewal and waits need do neither for one whose
+// AmountMinor is not above TotalMinor; above it, the plugin's own rule stands. A plugin that lifts its notice by it places that
+// cycle with MaxTotalMinor set, at most TotalMinor: a price that moved in between is refused over_maximum, not charged.
+//
+// IT IS FOR ONE RENEWAL, of the agreement as the buyer saw it at At. A shop sends it until a renewal placed after At stands
+// (placed, and not cancelled unpaid), and no longer once the address, the items, their quantity or the delivery changed after At
+// without a new yes; an address put right that moves no price, as a name or a street, is no such change. A quote of fewer items than
+// the buyer saw carries none. A plugin may leave out one whose At is long ago.
+type SubscriptionBuyerAgreed struct {
+	TotalMinor int64     `json:"total_minor"`
+	At         time.Time `json:"at"`
 }
 
 // Validate refuses a quote with a negative amount or an unknown refusal.
@@ -587,6 +610,9 @@ func (a SubscriptionQuoteAnswer) Validate() error {
 	}
 	if a.AmountMinor < 0 || a.TaxMinor < 0 || a.ShippingMinor < 0 || a.DiscountMinor < 0 {
 		return errors.New("nilda: a renewal's quote cannot be negative")
+	}
+	if b := a.BuyerAgreed; b != nil && (b.TotalMinor < 0 || b.At.IsZero() || a.Refused != "") {
+		return errors.New("nilda: what a buyer agreed to is a total, not negative, and when they did, on a quote that is not refused")
 	}
 	return nil
 }
@@ -652,11 +678,22 @@ func (r SubscriptionMethodLinkRequest) Validate() error {
 	return attributeText("agreement_id", r.AgreementID, maxSubscriptionID, true)
 }
 
+// SubscriptionAddressLinkRequest is address.update_link: a link where the signed-in buyer changes where the agreement is sent
+// or billed to, from its next renewal on.
+type SubscriptionAddressLinkRequest struct {
+	AgreementID string `json:"agreement_id"`
+}
+
+// Validate refuses a request no shop could answer.
+func (r SubscriptionAddressLinkRequest) Validate() error {
+	return attributeText("agreement_id", r.AgreementID, maxSubscriptionID, true)
+}
+
 // SubscriptionLinkAnswer is a link for the buyer — signed, expiring at ExpiresAt, opening only for the buyer it is for (the
 // signed-in buyer; a guest's pay link is the order's own signed link, as its mails carry) —
 // or why there is none: renewal.pay_link refuses unknown_agreement, not_yours, no_renewal, cycle_paid (paid already),
 // renewal_closed and charging (a payment of it is with the processor); method.update_link unknown_agreement,
-// not_yours, agreement_stopped and no_account.
+// not_yours, agreement_stopped and no_account; address.update_link the same and agreement_pending.
 type SubscriptionLinkAnswer struct {
 	Refused   string     `json:"refused,omitempty"`
 	URL       string     `json:"url,omitempty"`
@@ -689,6 +726,31 @@ func (a SubscriptionLinkAnswer) Validate() error {
 type SubscriptionLinksProvider interface {
 	RenewalPayLink(ctx context.Context, req SubscriptionPayLinkRequest) (SubscriptionLinkAnswer, error)
 	MethodUpdateLink(ctx context.Context, req SubscriptionMethodLinkRequest) (SubscriptionLinkAnswer, error)
+}
+
+// SubscriptionAddressProvider is a shop whose signed-in buyer changes a running agreement's address on the shop's own page
+// (v0.100.0, EXPERIMENTAL). OPTIONAL, and apart from SubscriptionLinksProvider: a shop without it does not serve
+// address.update_link, and a plugin that asks shows no link. The address, the delivery, the tax and the price stay the shop's: the
+// plugin is told none of them. A Core relays the method once it is built with a plugin-sdk that has it.
+type SubscriptionAddressProvider interface {
+	AddressUpdateLink(ctx context.Context, req SubscriptionAddressLinkRequest) (SubscriptionLinkAnswer, error)
+}
+
+func subscriptionAddressMethods(p SubscriptionsProvider) []ServiceMethod {
+	ap, is := p.(SubscriptionAddressProvider)
+	if !is {
+		return nil
+	}
+	return []ServiceMethod{Serves(ContractShopSubscriptions, SubscriptionAddressLink, func(ctx context.Context, req SubscriptionAddressLinkRequest) (SubscriptionLinkAnswer, error) {
+		if err := req.Validate(); err != nil {
+			return SubscriptionLinkAnswer{}, err
+		}
+		a, err := ap.AddressUpdateLink(ctx, req)
+		if err != nil {
+			return a, err
+		}
+		return a, a.Validate()
+	})}
 }
 
 func subscriptionLinkMethods(p SubscriptionsProvider) []ServiceMethod {
@@ -797,7 +859,7 @@ func SubscriptionsMethods(p SubscriptionsProvider) []ServiceMethod {
 			return checkedSubscription(p.StopAgreement(ctx, req))
 		}),
 		Serves(ContractShopSubscriptions, SubscriptionAgreementResume, undo(p.ResumeAgreement)),
-	}, subscriptionLinkMethods(p)...)
+	}, append(subscriptionLinkMethods(p), subscriptionAddressMethods(p)...)...)
 }
 
 func checkedSubscription(a SubscriptionWriteAnswer, err error) (SubscriptionWriteAnswer, error) {
@@ -848,6 +910,14 @@ func (s *Services) MethodUpdateLink(ctx context.Context, req SubscriptionMethodL
 		return SubscriptionLinkAnswer{}, err
 	}
 	return s.subscriptionLink(ctx, SubscriptionMethodLink, req)
+}
+
+// AddressUpdateLink asks the shop for a link where the signed-in buyer changes the agreement's address (address.update_link).
+func (s *Services) AddressUpdateLink(ctx context.Context, req SubscriptionAddressLinkRequest) (SubscriptionLinkAnswer, error) {
+	if err := req.Validate(); err != nil {
+		return SubscriptionLinkAnswer{}, err
+	}
+	return s.subscriptionLink(ctx, SubscriptionAddressLink, req)
 }
 
 func (s *Services) subscriptionLink(ctx context.Context, method string, req any) (SubscriptionLinkAnswer, error) {

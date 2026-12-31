@@ -1197,6 +1197,7 @@ const StockAlertAlready
 const StockAlertRefused
 const StockAlertSubscribed
 const SubscriptionAccountRefused
+const SubscriptionAddressLink
 const SubscriptionAgeRestricted
 const SubscriptionAgreementGet
 const SubscriptionAgreementList
@@ -4030,6 +4031,7 @@ field StockAlertRequest.Title string json:title
 field StockAlertRequest.URL string json:url
 field StockAlertResult.Message string json:message
 field StockAlertResult.Status string json:status
+field SubscriptionAddressLinkRequest.AgreementID string json:agreement_id
 field SubscriptionAgreement.AgreedAt time.Time json:agreed_at
 field SubscriptionAgreement.Country string json:country
 field SubscriptionAgreement.Currency string json:currency
@@ -4061,6 +4063,8 @@ field SubscriptionAgreementsAnswer.More bool json:more
 field SubscriptionAgreementsRequest.After string json:after
 field SubscriptionAgreementsRequest.Limit int json:limit
 field SubscriptionAgreementsRequest.Status string json:status
+field SubscriptionBuyerAgreed.At time.Time json:at
+field SubscriptionBuyerAgreed.TotalMinor int64 json:total_minor
 field SubscriptionCycle.Cycle int json:cycle
 field SubscriptionCycle.FailCode string json:fail_code
 field SubscriptionCycle.LateMoney *SubscriptionLateMoney json:late_money
@@ -4102,6 +4106,7 @@ field SubscriptionPlanRequest.SKUs []string json:skus
 field SubscriptionPricing.Kind string json:kind
 field SubscriptionPricing.Value int64 json:value
 field SubscriptionQuoteAnswer.AmountMinor int64 json:amount_minor
+field SubscriptionQuoteAnswer.BuyerAgreed *SubscriptionBuyerAgreed json:buyer_agreed
 field SubscriptionQuoteAnswer.Currency string json:currency
 field SubscriptionQuoteAnswer.DiscountMinor int64 json:discount_minor
 field SubscriptionQuoteAnswer.Refused string json:refused
@@ -4723,6 +4728,7 @@ imethod ShopLedgerProvider.ShopLedger(context.Context, ShopLedgerReadRequest) (S
 imethod ShopLedgerProvider.ShopLedgerPeriod(context.Context, ShopLedgerListRequest) (ShopLedgerFacts, error)
 imethod ShopLedgerProvider.ShopLedgerSums(context.Context, ShopLedgerTotalsRequest) (ShopLedgerTotalsAnswer, error)
 imethod ShopTaxProvider.SalesByRegion(context.Context, RegionSalesRequest) (RegionSalesAnswer, error)
+imethod SubscriptionAddressProvider.AddressUpdateLink(context.Context, SubscriptionAddressLinkRequest) (SubscriptionLinkAnswer, error)
 imethod SubscriptionLinksProvider.MethodUpdateLink(context.Context, SubscriptionMethodLinkRequest) (SubscriptionLinkAnswer, error)
 imethod SubscriptionLinksProvider.RenewalPayLink(context.Context, SubscriptionPayLinkRequest) (SubscriptionLinkAnswer, error)
 imethod SubscriptionsProvider.PlaceRenewal(context.Context, SubscriptionRenewalRequest) (SubscriptionRenewalAnswer, error)
@@ -4885,6 +4891,7 @@ method (*Secrets) Set(context.Context, string, string) (error)
 method (*Services) AccountSections(context.Context, AccountSectionsRequest) (AccountSectionsResult, error)
 method (*Services) AdIdentifiers(context.Context, AdIdentifiersRequest) (AdIdentifiersAnswer, error)
 method (*Services) AddFulfilmentParcel(context.Context, string, FulfilmentParcel) (FulfilmentWriteAnswer, error)
+method (*Services) AddressUpdateLink(context.Context, SubscriptionAddressLinkRequest) (SubscriptionLinkAnswer, error)
 method (*Services) ApplyShopImport(context.Context, string, ShopImportApplyRequest) (ShopImportActPage, error)
 method (*Services) AssignFulfilmentItem(context.Context, string, FulfilmentAssignRequest) (FulfilmentWriteAnswer, error)
 method (*Services) AttributeFields(context.Context) ([]AttributeFieldsAnswer, []ServiceMiss, error)
@@ -5226,6 +5233,7 @@ method (ShopOrderRequest) Validate() (error)
 method (ShopOrderResult) Validate() (error)
 method (StockAlertRequest) Validate() (error)
 method (StockAlertResult) Validate() (error)
+method (SubscriptionAddressLinkRequest) Validate() (error)
 method (SubscriptionAgreement) Validate() (error)
 method (SubscriptionAgreementAnswer) Validate() (error)
 method (SubscriptionCycles) Validate() (error)
@@ -5845,11 +5853,14 @@ type SiteReaderStartAnswer
 type SiteReaderStartRequest
 type StockAlertRequest
 type StockAlertResult
+type SubscriptionAddressLinkRequest
+type SubscriptionAddressProvider
 type SubscriptionAgreement
 type SubscriptionAgreementAnswer
 type SubscriptionAgreementRequest
 type SubscriptionAgreementsAnswer
 type SubscriptionAgreementsRequest
+type SubscriptionBuyerAgreed
 type SubscriptionCycle
 type SubscriptionCycles
 type SubscriptionLateMoney
