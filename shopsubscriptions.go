@@ -486,7 +486,7 @@ type SubscriptionRenewalRequest struct {
 	// MaxTotalMinor (v0.100.0) is the most this cycle's order may come to, in the agreement's minor units: what renewal.quote
 	// said, for a plugin that must not charge a price it has not announced. A dearer order is not placed and nothing is
 	// charged: over_maximum, the answer carrying the total and currency it would have had. 0 sets no bound. A SHOP FROM
-	// BEFORE v0.100.0 IGNORES IT: compare the answer's total_minor too.
+	// BEFORE v0.100.0 IGNORES IT AND CHARGES: its answer has no max_total_minor, which is how to know.
 	MaxTotalMinor int64 `json:"max_total_minor,omitempty"`
 }
 
@@ -526,6 +526,10 @@ type SubscriptionRenewalAnswer struct {
 	Currency   string `json:"currency,omitempty"`
 	Payment    string `json:"payment,omitempty"`
 	FailCode   string `json:"fail_code,omitempty"`
+	// MaxTotalMinor (v0.100.0) is the request's max_total_minor, said back by a shop that holds a renewal to it — on a
+	// placing and on a refusal. 0 to a request that set a bound: this shop does not know the bound and did not apply it.
+	// An order placed by an earlier attempt is answered as it is: its total_minor counts.
+	MaxTotalMinor int64 `json:"max_total_minor,omitempty"`
 }
 
 // Validate refuses an answer that is neither a record nor a known refusal, or both.

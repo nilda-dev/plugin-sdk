@@ -41,7 +41,8 @@ Send the `period_start` you will place it with (v0.95.0): a price can change fro
 
 **A bound on the price** (v0.100.0). `max_total_minor` is the most the cycle's order may come to — usually what
 `renewal.quote` said when the buyer was told. A dearer order is not placed: `over_maximum`, with the `total_minor` and
-`currency` it would have had. A shop from before v0.100.0 ignores the member, so compare the answer's total as well.
+`currency` it would have had. The answer says the bound back in its own `max_total_minor`; a shop from before
+v0.100.0 ignores the request's and answers none, so check for it (and compare the total).
 
 ## Stopping
 

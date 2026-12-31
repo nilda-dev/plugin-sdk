@@ -804,6 +804,9 @@
           },
           "fail_code": {
             "type": "string"
+          },
+          "max_total_minor": {
+            "type": "integer"
           }
         },
         "required": [

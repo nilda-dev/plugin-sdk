@@ -4110,6 +4110,7 @@ field SubscriptionQuoteRequest.Lines []SubscriptionRenewalLine json:lines
 field SubscriptionQuoteRequest.PeriodStart *time.Time json:period_start
 field SubscriptionRenewalAnswer.Currency string json:currency
 field SubscriptionRenewalAnswer.FailCode string json:fail_code
+field SubscriptionRenewalAnswer.MaxTotalMinor int64 json:max_total_minor
 field SubscriptionRenewalAnswer.OrderID string json:order_id
 field SubscriptionRenewalAnswer.OrderRef string json:order_ref
 field SubscriptionRenewalAnswer.Payment string json:payment
