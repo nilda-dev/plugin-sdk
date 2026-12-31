@@ -13,8 +13,8 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 
 - **`FormField.ChoiceLabels`** and **`SettingField.ChoiceLabels`** (`choice_labels`, optional, EXPERIMENTAL): what a
   person reads for a select, radio or tags value, in English, by the value; translated through `translations` like a
-  label. The value is what is saved and sent. A label of no choice, an empty one, one past the bound of a choice, or one
-  label for two values does not marshal. A Core from before this shows the value as before and its `plugin check`
+  label. The value is what is saved and sent. A label of no choice, an empty one, one past the bound of a choice, or two choices
+  that would read the same (a choice reads as its label, else as its value) do not marshal. A Core from before this shows the value as before and its `plugin check`
   refuses the key: raise `nilda_compat` to the first Core that has it.
 - **`BulkAction.MarshalJSON`** holds a bulk action's fields to the same rule.
 

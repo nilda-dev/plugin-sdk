@@ -19,17 +19,17 @@ import (
 // declares choice_labels raises its nilda_compat to the first Core that has them.
 
 // checkChoiceLabels refuses, for a manifest, labels Core would refuse: one for a value that is no choice of the field, an
-// empty one, one past the bound of a choice or holding a hidden character, and two values with one label.
+// empty one, one past the bound of a choice or holding a hidden character, and two choices that would read the same — a
+// choice reads as its label, else as its value, so a label may not say another choice's words either.
 func checkChoiceLabels(what, key string, choices []string, labels map[string]string) error {
 	values := make([]string, 0, len(labels))
 	for v := range labels {
 		values = append(values, v)
 	}
 	sort.Strings(values) // the same field is refused for the same value every time
-	said := map[string]string{}
 	for _, v := range values {
 		label := strings.TrimSpace(labels[v])
-		switch other, twice := said[label]; {
+		switch {
 		case !slices.Contains(choices, v):
 			return fmt.Errorf("nilda: %s %q has a label for %q, which is not one of its choices", what, key, v)
 		case label == "":
@@ -39,10 +39,16 @@ func checkChoiceLabels(what, key string, choices []string, labels map[string]str
 				what, key, v, utf8.RuneCountInString(labels[v]), MaxManifestLabelLen)
 		case hiddenRune(labels[v]):
 			return fmt.Errorf("nilda: %s %q: the label of %q holds a control, invisible or direction-changing character", what, key, v)
-		case twice:
-			return fmt.Errorf("nilda: %s %q shows %q and %q with one label, %q", what, key, other, v, label)
 		}
-		said[label] = v
+		for _, other := range choices {
+			reads := strings.TrimSpace(labels[other])
+			if reads == "" {
+				reads = other
+			}
+			if other != v && reads == label {
+				return fmt.Errorf("nilda: %s %q: %q and %q would both read %q", what, key, v, other, label)
+			}
+		}
 	}
 	return nil
 }

@@ -35,18 +35,27 @@ func TestAChoiceKeepsItsValueAndCarriesItsLabel(t *testing.T) {
 	}
 }
 
+// Two choices may swap each other's words: each still reads its own.
+func TestChoicesMaySwapWords(t *testing.T) {
+	if _, err := json.Marshal(nilda.SettingField{Key: "k", Type: nilda.SettingSelect, Choices: []string{"a", "b"},
+		ChoiceLabels: map[string]string{"a": "b", "b": "a"}}); err != nil {
+		t.Error(err)
+	}
+}
+
 // A label Core would refuse does not reach a plugin.json: of a value that is no choice, empty, too long, hidden, or one
-// label for two values — on a setting, a form's field, a repeater's and a bulk action's.
+// reading for two choices — on a setting, a form's field, a repeater's and a bulk action's.
 func TestALabelCoreWouldRefuseIsRefused(t *testing.T) {
 	for what, tc := range map[string]struct {
 		labels map[string]string
 		says   string
 	}{
-		"no such choice": {map[string]string{"c": "C"}, "not one of its choices"},
-		"empty":          {map[string]string{"a": " "}, "empty label"},
-		"too long":       {map[string]string{"a": strings.Repeat("x", nilda.MaxManifestLabelLen+1)}, "characters"},
-		"hidden":         {map[string]string{"a": "A\u202e"}, "invisible"},
-		"one for two":    {map[string]string{"a": "Same", "b": " Same"}, "with one label"},
+		"no such choice":  {map[string]string{"c": "C"}, "not one of its choices"},
+		"empty":           {map[string]string{"a": " "}, "empty label"},
+		"too long":        {map[string]string{"a": strings.Repeat("x", nilda.MaxManifestLabelLen+1)}, "characters"},
+		"hidden":          {map[string]string{"a": "A\u202e"}, "invisible"},
+		"one for two":     {map[string]string{"a": "Same", "b": " Same"}, "would both read"},
+		"another's value": {map[string]string{"a": "b"}, "would both read"},
 	} {
 		field := nilda.FormField{Key: "k", Label: "K", Type: nilda.SettingSelect, Choices: []string{"a", "b"}, ChoiceLabels: tc.labels}
 		for where, v := range map[string]any{
