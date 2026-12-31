@@ -103,6 +103,19 @@ func TestMobilePreviewDrawsACalendarPage(t *testing.T) {
 	}
 }
 
+// A choice with a label is drawn as the words a person reads; one without, as it is written.
+func TestMobilePreviewDrawsAChoicesLabel(t *testing.T) {
+	got, err := renderPhone([]byte(`{"key":"shop","name":"Shop","capabilities":["admin_page"],"mobile":{"icon":"shop"},
+		"admin_pages":[{"key":"legal","label":"Legal","kind":"settings","fields":[{"key":"adr","label":"ADR","type":"select",
+		"choices":["willing","not_willing"],"choice_labels":{"not_willing":"Not willing"}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "( willing | Not willing )") {
+		t.Errorf("the drawing does not say the label:\n%s", got)
+	}
+}
+
 func TestMobilePreviewDrawsOnlyPlainText(t *testing.T) {
 	got, err := renderPhone([]byte(`{"key":"x","name":"\u202eShop\u001b[31m","description":"one\u200bword"}`))
 	if err != nil {

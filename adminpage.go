@@ -105,6 +105,10 @@ type SettingField struct {
 	// Choices are the options for SettingSelect and SettingRadio. A choice field with none is dropped: an
 	// empty dropdown is a control nobody can answer.
 	Choices []string `json:"choices,omitempty"`
+	// ChoiceLabels (v0.100.0, EXPERIMENTAL) is what a person reads for a choice, by its value, in English:
+	// {"not_willing": "Not willing"}. The value is what is saved and sent; on a report page it is the filter's value.
+	// See choicelabels.go.
+	ChoiceLabels map[string]string `json:"choice_labels,omitempty"`
 	// Placeholder and Help are affordances on the form. Help is where you explain a field you could not name
 	// clearly enough — "find this under Account → API in your Kavenegar panel" belongs there, not in a README
 	// the owner is not reading while looking at the box.
@@ -131,6 +135,9 @@ func (f SettingField) MarshalJSON() ([]byte, error) {
 	if f.Effect == EffectCredential && !f.Secret {
 		return nil, fmt.Errorf("setting %q declares the effect %q but is not Secret — a credential field must be "+
 			"secret: true, or the assistant would show its value to the model (Core refuses it at install)", f.Key, f.Effect)
+	}
+	if err := checkChoiceLabels("setting", f.Key, f.Choices, f.ChoiceLabels); err != nil {
+		return nil, err
 	}
 	type plain SettingField // without this method
 	p := plain(f)
