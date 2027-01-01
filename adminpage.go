@@ -741,7 +741,11 @@ const MaxAdminRevealLen = 512
 //	}
 //
 // An error you return reaches the owner as the reason the action did not run — its first 300 characters,
-// through plugin.json's translations like Message — so make it a fixed sentence they can act on. It is your
+// through plugin.json's translations like Message — so make it a fixed sentence they can act on. An error that
+// carries a call's raw text ("rpc error: code = …", a Core call's or another plugin's, wrapped or not) is never
+// shown to a person: Core says you gave no reason, or, when that text says the call's answer was lost
+// (DeadlineExceeded, Unavailable, Canceled, Internal), that it cannot tell whether the action ran. So refuse in
+// your own words when you know nothing happened, and let a lost call's error through when you do not. It is your
 // answer, not a failure: refusing an action, however often, never counts toward switching the plugin off.
 // Serve sends every error your handler returns to Core as that answer (gRPC Unknown), whatever it wraps — a
 // Core call's error included. Running out of time, crashing, or panicking is not an answer, and does count.

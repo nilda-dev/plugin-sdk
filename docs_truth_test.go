@@ -715,6 +715,7 @@ func TestTheAdminPageRulesTheDocsNameAreCores(t *testing.T) {
 	// the timeout branch, and the index helper at the call that provisions the tables.
 	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
 	service := read("service.go")
+	abilities, bulk, form := read("abilities.go"), read("adminbulk.go"), read("adminform.go")
 	section := strings.Join(strings.Fields(mdSection(t, "docs/PLUGIN_SDK.md", "### Your own section of the admin")), " ")
 	for _, c := range []struct {
 		src    string
@@ -733,8 +734,20 @@ func TestTheAdminPageRulesTheDocsNameAreCores(t *testing.T) {
 		// the SDK sends as Internal.
 		{flat(list), regexp.MustCompile(regexp.QuoteMeta(`func actionOutcomeUnknown(err error) bool { ` +
 			`if errors.Is(err, context.DeadlineExceeded) || status.Code(err) == codes.DeadlineExceeded { return true } ` +
-			`if !errors.As(err, new(pluginAnswer)) { return false } return status.Code(err) != codes.Unknown }`)),
+			`if !errors.As(err, new(pluginAnswer)) { return false } if status.Code(err) != codes.Unknown { return true } ` +
+			`var st interface{ GRPCStatus() *status.Status } return errors.As(err, &st) && rawCallLost(st.GRPCStatus().Message()) }`)),
 			"the call budget (`PLUGIN_CALL_TIMEOUT`) ran out, your process stopped mid-call, or your handler panicked"},
+		// An answer that only passes on a lost call's text (Core's 2027-01-01 hand test): which codes count as lost, that no
+		// raw text reaches a person, and the other doors that read an answer the same way.
+		{flat(list), regexp.MustCompile(regexp.QuoteMeta(`func rawCallLost(said string) bool { ` +
+			`for _, code := range []codes.Code{codes.DeadlineExceeded, codes.Unavailable, codes.Canceled, codes.Internal} { ` +
+			`if strings.Contains(said, "rpc error: code = "+code.String()) { return true } } return false }`)),
+			"`rpc error: code = DeadlineExceeded` (or `Unavailable`, `Canceled`, `Internal`)"},
+		{flat(list), regexp.MustCompile(regexp.QuoteMeta(`func rawCallError(said string) bool { return strings.Contains(said, "rpc error: code = ") }`)),
+			"No raw `rpc error: code = …` text is ever shown to a person"},
+		{flat(abilities), regexp.MustCompile(regexp.QuoteMeta(`if actionOutcomeUnknown(err) {`)), "Core reads an ability's"},
+		{flat(bulk), regexp.MustCompile(regexp.QuoteMeta(`case actionOutcomeUnknown(err)`)), "a bulk run's"},
+		{flat(form), regexp.MustCompile(regexp.QuoteMeta(`hook == AdminFormSaveHook && actionOutcomeUnknown(err)`)), "and a form save's answer the same way"},
 		{flat(list), regexp.MustCompile(regexp.QuoteMeta(`if pk := primaryKeyOf(table); pk != "" && pk != page.OrderBy { ` +
 			`order = append(order, pgx.Identifier{pk}.Sanitize()+" "+dir) }`)), "then by the table's primary key"},
 		// Core now stamps the datastore with the plugin's version on this call (WithDatastoreVersion); the sentence the
@@ -805,7 +818,9 @@ func TestARowActionsRefusalIsTheOwnersReasonAndNotAFailure(t *testing.T) {
 	for _, want := range []string{
 		"if said := pluginRefusal(err); said != \"\" {\n\t\t\t\treturn nil, apperr.New(apperr.CodeConflict, \"the plugin did not run this action: \"+said).\n" +
 			"\t\t\t\t\tWithDetails(map[string]string{\"reason\": ReasonActionRefused, \"said\": said})",
-		"return PlainText(st.GRPCStatus().Message(), maxValidationMsgLen, false)",
+		// The handler's words, but never the raw text of a call it passed on.
+		"said := PlainText(st.GRPCStatus().Message(), maxValidationMsgLen, false)\n\tif rawCallError(said) {",
+		"return \"\"\n\t}\n\treturn said\n}",
 	} {
 		if !strings.Contains(list, want) {
 			t.Errorf("core's adminlist.go no longer has %q — re-read DispatchAdminAction's error sentence and ANY_LANGUAGE's failure count", want)
