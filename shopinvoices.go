@@ -576,6 +576,15 @@ func (d ShopInvoice) unaskedDeposit(asked bool) error {
 	return nil
 }
 
+// unaskedEntry refuses the shop's entry of a marketplace's document to a reader that did not ask: one written before it
+// would take it for an invoice of the shop's, and might send it to the buyer.
+func (d ShopInvoice) unaskedEntry(asked bool) error {
+	if !asked && d.IssuedBy != "" {
+		return fmt.Errorf("nilda: document %s is the shop's entry of a marketplace's document, answered only when with_marketplace_entries asks for it", d.Number)
+	}
+	return nil
+}
+
 func invoiceLinesAddUp(number string, lines []ShopInvoiceLine, wantNet, wantTax int64) error {
 	var net, tax int64
 	for _, l := range lines {
@@ -672,7 +681,8 @@ type ShopInvoiceEvent struct {
 	AmendsInvoiceID string `json:"amends_invoice_id,omitempty"`
 }
 
-// ShopInvoiceEventFor is a document's event, under the shop's id for it.
+// ShopInvoiceEventFor is a document's event, under the shop's id for it. NEVER OF A MARKETPLACE'S ENTRY (IssuedBy): an
+// event cannot say it is one, and the shop announces none.
 func ShopInvoiceEventFor(d ShopInvoice, eventID string) ShopInvoiceEvent {
 	e := ShopInvoiceEvent{EventID: eventID, Sequence: d.Sequence, Type: ShopInvoiceEventOf(d.Kind), InvoiceID: d.InvoiceID,
 		Kind: d.Kind, Number: d.Number, IssueDate: d.IssueDate, IssuedAt: d.IssuedAt, OrderID: d.OrderID, OrderRef: d.OrderRef,
@@ -774,7 +784,7 @@ func (a ShopInvoiceAnswer) ValidateFor(r ShopInvoiceRequest) error {
 	if a.Invoice.Buyer.Email != "" && !r.WithContact {
 		return errors.New("nilda: invoice.get answers the buyer's email only when it is asked for")
 	}
-	if err := a.Invoice.unaskedDeposit(r.WithDeposits); err != nil {
+	if err := errors.Join(a.Invoice.unaskedDeposit(r.WithDeposits), a.Invoice.unaskedEntry(r.WithMarketplaceEntries)); err != nil {
 		return err
 	}
 	return a.Invoice.Validate()
@@ -840,7 +850,7 @@ func (a ShopInvoicesAnswer) ValidateFor(r ShopInvoicesRequest) error {
 			(r.OnlyBusiness && !d.Buyer.Business) || d.Buyer.Email != "" {
 			return fmt.Errorf("nilda: invoices.list answered %s, which was not asked for", d.Number)
 		}
-		if err := d.unaskedDeposit(r.WithDeposits); err != nil {
+		if err := errors.Join(d.unaskedDeposit(r.WithDeposits), d.unaskedEntry(false)); err != nil { // invoices.list answers no entry
 			return err
 		}
 		if err := d.Validate(); err != nil {
@@ -965,7 +975,7 @@ func (a ShopIssuedAnswer) ValidateFor(r ShopIssuedRequest) error {
 		if d.Buyer.Email != "" && !r.WithContact {
 			return errors.New("nilda: issued.read answers the buyers' emails only when they are asked for")
 		}
-		if err := d.unaskedDeposit(r.WithDeposits); err != nil {
+		if err := errors.Join(d.unaskedDeposit(r.WithDeposits), d.unaskedEntry(r.WithMarketplaceEntries && a.MarketplaceEntries)); err != nil {
 			return err
 		}
 		last = d.Sequence

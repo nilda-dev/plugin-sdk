@@ -88,3 +88,43 @@ func TestAMovementWithNoInvoiceToCome(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// AN ENTRY NOBODY ASKED FOR IS REFUSED ON THE WAY, whatever the shop's query did: the one check that also protects a
+// plugin written before entries, which would send one as an invoice.
+func TestAnUnaskedEntryIsRefused(t *testing.T) {
+	ctx := context.Background()
+	shop := nildatest.NewShopInvoices()
+	at := time.Date(2027, 1, 5, 10, 0, 0, 0, time.UTC)
+	entry, err := shop.Issue(nilda.ShopInvoice{Kind: nilda.InvoiceKindInvoice, Number: "MP-INV-1", OrderID: "o1", IssuedAt: at,
+		Currency: "EUR", IssuedBy: "amazon", Lines: []nilda.ShopInvoiceLine{{Kind: nilda.InvoiceLineGoods, Quantity: 1, Description: "Mug",
+			RateBps: 1900, TaxCategory: nilda.TaxCategoryStandard, TaxReason: nilda.TaxReasonCharged, NetMinor: 1000, TaxMinor: 190, GrossMinor: 1190}}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := shop.ShopInvoicesIssued(ctx, nilda.ShopIssuedRequest{WithMarketplaceEntries: true})
+	if err != nil || len(a.Invoices) != 1 {
+		t.Fatal(a, err)
+	}
+	if a.ValidateFor(nilda.ShopIssuedRequest{}) == nil {
+		t.Error("issued.read answered an entry nobody asked for")
+	}
+	notSaid := a
+	notSaid.MarketplaceEntries = false
+	if notSaid.ValidateFor(nilda.ShopIssuedRequest{WithMarketplaceEntries: true}) == nil {
+		t.Error("issued.read answered an entry without saying it understood")
+	}
+	if err := a.ValidateFor(nilda.ShopIssuedRequest{WithMarketplaceEntries: true}); err != nil {
+		t.Error(err)
+	}
+	one := nilda.ShopInvoiceAnswer{Found: true, Invoice: &entry}
+	if one.ValidateFor(nilda.ShopInvoiceRequest{Number: entry.Number}) == nil {
+		t.Error("invoice.get answered an entry nobody asked for")
+	}
+	if err := one.ValidateFor(nilda.ShopInvoiceRequest{Number: entry.Number, WithMarketplaceEntries: true}); err != nil {
+		t.Error(err)
+	}
+	list := nilda.ShopInvoicesAnswer{Invoices: []nilda.ShopInvoice{entry}}
+	if list.ValidateFor(nilda.ShopInvoicesRequest{IssuedFrom: "2027-01-01", IssuedTo: "2027-01-31"}) == nil {
+		t.Error("invoices.list answered an entry")
+	}
+}
