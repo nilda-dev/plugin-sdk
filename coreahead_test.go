@@ -20,8 +20,6 @@ var aheadOfCore = map[string]struct {
 	file  []string // where in Core it will be
 	probe string   // what that file says once it is there
 }{
-	"commerce endpoint member_prices": {"BACKLOG 585, a member behind a CDN (core's half)", []string{"internal", "plugin", "commerce.go"}, "json:\"member_prices,omitempty\""},
-
 	// Core landed X2b (the reprice hook and route, the session's client_action) in core #178 and the bridge's
 	// shown_total, shipping_option and press in the same PR (core ba8a428bf).
 
@@ -47,6 +45,8 @@ var aheadOfCore = map[string]struct {
 	// payer_present in core #1456.
 
 	// Core landed the read of a consumer's session by its key (v0.99.0: GET /payments/sessions?key=) in core #1500.
+
+	// Core landed the commerce endpoint member_prices (BACKLOG 585, a member behind a CDN) in core #1546.
 }
 
 // coreLacks reports whether item is SDK surface Core does not serve yet (aheadOfCore).
