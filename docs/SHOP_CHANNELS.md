@@ -64,6 +64,17 @@ merchant gets more or cancels on the marketplace.
 
 One rule is enough for the plugin: an amount the merchant never receives is never in a price.
 
+**Who issues the invoice.** With `seller`, some marketplaces issue the invoices and credit notes to the buyer for the
+merchant (Amazon's VAT calculation service is one). Two invoices for one sale can make the merchant owe its VAT twice, so
+the merchant says so per account and the plugin sends `invoiced_by_channel`. The shop then issues no invoice, correction
+or credit note for that order, and still counts the sale and its refunds in its tax reports, once each: only the document
+is the marketplace's. It holds for the order as it was recorded.
+
+A shop from before this field ignores it and invoices. So `stock.get` answers `leaves_invoices_to_channel`, and while it
+is false a plugin records no order it was told to mark: the order waits, its units still off what is offered.
+`stock.get` takes 1 to 200 SKUs: ask with any SKU of the order — the field is answered also for one the shop does not
+know. `order.get` does not say how an order was recorded; the shop's order page does.
+
 **Money back, once.** A marketplace that tells a cancellation's money with it: `order.cancel` with `amount_minor` (or
 none, for what the units cost). One that tells it as a refund of its own: `order.cancel` with `amount_minor` 0, and
 `order.refund` when the refund comes — its lines, if it names any, with quantity 0, as those units are called off already.

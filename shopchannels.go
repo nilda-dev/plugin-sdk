@@ -162,6 +162,9 @@ type ChannelStock struct {
 // ChannelStockAnswer is stock.get's answer, one entry per asked SKU in the order asked.
 type ChannelStockAnswer struct {
 	Stock []ChannelStock `json:"stock"`
+	// LeavesInvoicesToChannel: this shop honours ChannelOrder.InvoicedByChannel. A shop from before it answers false and
+	// would issue its own invoice all the same, so a plugin asks this first and records no such order while it is false.
+	LeavesInvoicesToChannel bool `json:"leaves_invoices_to_channel,omitempty"`
 }
 
 // Validate refuses a page larger than the bound or a figure below 0.
@@ -279,6 +282,11 @@ type ChannelOrder struct {
 	// "marketplace facilitator"): kept with the order for the merchant's books, never charged.
 	ChannelTaxMinor int64  `json:"channel_tax_minor,omitempty"`
 	TaxScheme       string `json:"tax_scheme,omitempty"`
+	// InvoicedByChannel: the marketplace issues this sale's invoices and credit notes to the buyer for the merchant, so the
+	// shop issues none. The sale is still the merchant's own: its tax is worked out and booked as TaxCollectedBy says, and
+	// its refunds too. Send it only to a shop that says LeavesInvoicesToChannel. With ChannelTaxByChannel it changes
+	// nothing: the shop issues no invoice for such a sale anyway.
+	InvoicedByChannel bool `json:"invoiced_by_channel,omitempty"`
 	// PersonalDataDays is how many days after the order was delivered (or, unknown, sent) or cancelled the shop removes the
 	// buyer's name, street and phone from it: the marketplace's rule, which its merchant may set. 0: as any order.
 	PersonalDataDays int `json:"personal_data_days,omitempty"`

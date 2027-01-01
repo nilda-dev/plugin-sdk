@@ -250,6 +250,7 @@ method (*AttributeShop) UndoAttribute(context.Context, nilda.UndoInput) (nilda.A
 method (*ChannelShop) AddItem(string, int64)
 method (*ChannelShop) AddUncountedItem(string)
 method (*ChannelShop) AddUnsupportedItem(string)
+method (*ChannelShop) AlwaysInvoices()
 method (*ChannelShop) Available(string) (int64)
 method (*ChannelShop) CancelChannelOrder(context.Context, nilda.ChannelCancellation) (nilda.ChannelWriteAnswer, error)
 method (*ChannelShop) ChannelOrderByID(context.Context, nilda.ChannelOrderGetRequest) (nilda.ChannelOrderGetAnswer, error)
