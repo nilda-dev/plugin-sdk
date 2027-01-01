@@ -1993,6 +1993,13 @@ cannot tell "never started" from "finished, answer lost", so it tells
 the owner exactly that — check the row before pressing again — instead of a failure that reads as "nothing
 happened". Make every action safe to press twice: a refund reads the row's state before it moves money.
 
+**An answer that only passes on a lost call is not a refusal.** Core says "not known" too when your error carries
+`rpc error: code = DeadlineExceeded` (or `Unavailable`, `Canceled`, `Internal`), as a refund asked of another plugin
+reads when the time ran out after the money moved. Let such an error through (wrapped with `%w` is fine), and refuse in
+your own words only when you know that nothing happened. No raw `rpc error: code = …` text is ever shown to a person:
+with another code Core says you did not run the action and gave no reason, so answer with your own sentence. Core reads
+an ability's, a bulk run's and a form save's answer the same way.
+
 **A list page is always in a stable order.** Core sorts by your `order_by`, then by the table's primary key,
 so paging never shows a row twice or skips one; and if no index of yours covers `order_by`, Core creates one
 with your tables.
