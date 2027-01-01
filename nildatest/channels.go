@@ -33,6 +33,8 @@ type ChannelShop struct {
 	keys     map[string]any
 	undone   map[string]bool
 	seq      int
+
+	alwaysInvoices bool
 }
 
 type channelItem struct {
@@ -63,6 +65,14 @@ type ChannelShopOrder struct {
 func NewChannelShop(currency string) *ChannelShop {
 	return &ChannelShop{currency: currency, items: map[string]*channelItem{}, holds: map[string]*channelHold{},
 		keys: map[string]any{}, undone: map[string]bool{}}
+}
+
+// AlwaysInvoices makes it a shop from before ChannelOrder.InvoicedByChannel: it does not say it leaves invoices to the
+// channel, and issues its own whatever the order says.
+func (s *ChannelShop) AlwaysInvoices() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.alwaysInvoices = true
 }
 
 // AddItem puts an item in the shop that it counts, with that many on the shelf.
@@ -164,7 +174,7 @@ var _ nilda.ChannelShop = (*ChannelShop)(nil)
 func (s *ChannelShop) ChannelStockOf(_ context.Context, req nilda.ChannelStockRequest) (nilda.ChannelStockAnswer, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var out nilda.ChannelStockAnswer
+	out := nilda.ChannelStockAnswer{LeavesInvoicesToChannel: !s.alwaysInvoices}
 	for _, sku := range req.SKUs {
 		st := nilda.ChannelStock{SKU: sku}
 		if i := s.items[sku]; i != nil && i.sellable {

@@ -1773,6 +1773,7 @@ field ChannelOrder.ChannelTaxMinor int64 json:channel_tax_minor
 field ChannelOrder.Currency string json:currency
 field ChannelOrder.ExternalID string json:external_id
 field ChannelOrder.FeeMinor int64 json:fee_minor
+field ChannelOrder.InvoicedByChannel bool json:invoiced_by_channel
 field ChannelOrder.Lines []ChannelLine json:lines
 field ChannelOrder.Marketplace string json:marketplace
 field ChannelOrder.PersonalDataDays int json:personal_data_days
@@ -1840,6 +1841,7 @@ field ChannelStock.Counted bool json:counted
 field ChannelStock.Known bool json:known
 field ChannelStock.Quantity int64 json:quantity
 field ChannelStock.SKU string json:sku
+field ChannelStockAnswer.LeavesInvoicesToChannel bool json:leaves_invoices_to_channel
 field ChannelStockAnswer.Stock []ChannelStock json:stock
 field ChannelStockRequest.SKUs []string json:skus
 field ChannelWriteAnswer.Refused string json:refused

@@ -7,6 +7,17 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
+## v0.101.0 — unreleased (a marketplace may issue the invoices of its orders)
+
+### Added
+
+- **`ChannelOrder.InvoicedByChannel`** (`invoiced_by_channel` of `order.record`, optional; `shop.channels/v1`,
+  EXPERIMENTAL): the marketplace issues this sale's invoices and credit notes for the merchant, so the shop issues none.
+  Tax is worked out and booked as before.
+- **`ChannelStockAnswer.LeavesInvoicesToChannel`** (`leaves_invoices_to_channel` of `stock.get`): the shop says it honours
+  that. A shop from before answers false and would invoice all the same, so a plugin asks this first.
+- **`nildatest.ChannelShop.AlwaysInvoices`**: the fake as such an earlier shop.
+
 ## v0.100.0 — 2026-12-31 (a renewal is never placed dearer than the plugin allows; the address of a running subscription and what its buyer agreed to; a choice has the words a person reads; the market picker's key)
 
 ### Added

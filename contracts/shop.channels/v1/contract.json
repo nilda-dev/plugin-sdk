@@ -59,6 +59,9 @@
                 "quantity"
               ]
             }
+          },
+          "leaves_invoices_to_channel": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -336,6 +339,9 @@
           },
           "tax_scheme": {
             "type": "string"
+          },
+          "invoiced_by_channel": {
+            "type": "boolean"
           },
           "personal_data_days": {
             "type": "integer"
