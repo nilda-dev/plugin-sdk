@@ -67,6 +67,16 @@ func ledgerOfVoucher(kind string) bool {
 	return kind == LedgerVoucherIssued || kind == LedgerVoucherAdjusted || kind == LedgerVoucherExpired
 }
 
+// Why no invoice of the shop's will ever settle an order's money (ShopLedgerFact.NoInvoice).
+const (
+	// NoInvoiceMarketplaceInvoices: a marketplace issues this order's invoices for the merchant. The sale's figures are the
+	// shop's entries (shop.invoices/v1 with_marketplace_entries), named in BooksNumber.
+	NoInvoiceMarketplaceInvoices = "marketplace_invoices"
+	// NoInvoiceMarketplaceCollectedTax: the marketplace collected and owes the tax of this sale. The fact's amount is
+	// without that tax, and the shop owes none on it.
+	NoInvoiceMarketplaceCollectedTax = "marketplace_collected_tax"
+)
+
 // ShopLedgerFact is one movement of money, or of what the shop owes on a voucher.
 type ShopLedgerFact struct {
 	// FactID is the same on every read; Sequence is its place in the order the shop learned of them.
@@ -93,6 +103,13 @@ type ShopLedgerFact struct {
 	CreditNoteNumber string `json:"credit_note_number,omitempty"`
 	CorrectionNumber string `json:"correction_number,omitempty"`
 	NoCreditNote     string `json:"no_credit_note,omitempty"`
+	// NoInvoice says that NO invoice of the shop's will ever settle this order's money, and why (NoInvoice…; a code this
+	// SDK does not know may come later: book nothing on a guess). The three numbers above are then "" for good.
+	// BooksNumber is the shop's entry this money settles (marketplace_invoices: ShopInvoice.Number of an entry), "" while
+	// it is not written yet. MarketplaceOrderID is the marketplace's own number of the order.
+	NoInvoice          string `json:"no_invoice,omitempty"`
+	BooksNumber        string `json:"books_number,omitempty"`
+	MarketplaceOrderID string `json:"marketplace_order_id,omitempty"`
 	// Gateway is who moved the money: a payment plugin's key, or gift_card, store_credit, or the way it was paid by hand. A
 	// refund's is its payment's. Instrument is what was paid with, where the shop knows it. GatewayReference is the
 	// processor's own id, a card's when a card paid, a dispute's of a dispute; "" for money recorded by hand.
@@ -134,6 +151,10 @@ func (f ShopLedgerFact) Validate() error {
 		return fmt.Errorf("nilda: movement %d is a %s that another dispute carries", f.Sequence, f.Kind)
 	case (f.CreditNoteNumber != "" || f.NoCreditNote != "") && f.Kind != LedgerRefund && f.Kind != LedgerRefundReturned:
 		return fmt.Errorf("nilda: movement %d is a %s with a credit note", f.Sequence, f.Kind)
+	case f.NoInvoice != "" && (f.OrderID == "" || f.InvoiceNumber != "" || f.CreditNoteNumber != "" || f.CorrectionNumber != ""):
+		return fmt.Errorf("nilda: movement %d has no invoice to come and names a document, or no order", f.Sequence)
+	case f.BooksNumber != "" && f.NoInvoice != NoInvoiceMarketplaceInvoices, f.MarketplaceOrderID != "" && f.NoInvoice == "":
+		return fmt.Errorf("nilda: movement %d names a marketplace's entry or order without saying the marketplace's sale", f.Sequence)
 	case f.MovedAt.IsZero():
 		return fmt.Errorf("nilda: movement %d says no moment", f.Sequence)
 	case (f.FeeMinor == nil) != (f.FeeCurrency == ""):
@@ -155,6 +176,7 @@ func (f ShopLedgerFact) Validate() error {
 	}
 	for _, t := range []struct{ what, v string }{{"order_id", f.OrderID}, {"order_ref", f.OrderRef}, {"invoice_number", f.InvoiceNumber},
 		{"credit_note_number", f.CreditNoteNumber}, {"correction_number", f.CorrectionNumber}, {"no_credit_note", f.NoCreditNote},
+		{"no_invoice", f.NoInvoice}, {"books_number", f.BooksNumber}, {"marketplace_order_id", f.MarketplaceOrderID},
 		{"gateway", f.Gateway}, {"instrument", f.Instrument}, {"gateway_reference", f.GatewayReference}, {"parent_id", f.ParentID},
 		{"carried_by", f.CarriedBy}, {"voucher_id", f.VoucherID}, {"refund_id", f.RefundID}, {"payout_id", f.PayoutID}} {
 		if err := attributeText(t.what, t.v, MaxShopLedgerText, false); err != nil {

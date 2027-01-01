@@ -67,6 +67,13 @@ func (s *ShopLedger) Settle(sequence int64, invoice, creditNote, correction stri
 	f.InvoiceNumber, f.CreditNoteNumber, f.CorrectionNumber = invoice, creditNote, correction
 }
 
+// SettleBooks names the shop's entry a movement of a marketplace-invoiced order settles, once it is written.
+func (s *ShopLedger) SettleBooks(sequence int64, number string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.facts[sequence-1].BooksNumber = number
+}
+
 func (s *ShopLedger) page(after int64, limit int, in func(nilda.ShopLedgerFact) bool) nilda.ShopLedgerFacts {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -81,6 +81,15 @@
                 "no_credit_note": {
                   "type": "string"
                 },
+                "no_invoice": {
+                  "type": "string"
+                },
+                "books_number": {
+                  "type": "string"
+                },
+                "marketplace_order_id": {
+                  "type": "string"
+                },
                 "gateway": {
                   "type": "string"
                 },
@@ -231,6 +240,15 @@
                   "type": "string"
                 },
                 "no_credit_note": {
+                  "type": "string"
+                },
+                "no_invoice": {
+                  "type": "string"
+                },
+                "books_number": {
+                  "type": "string"
+                },
+                "marketplace_order_id": {
                   "type": "string"
                 },
                 "gateway": {

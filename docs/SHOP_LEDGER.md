@@ -51,6 +51,17 @@ nobody. So a closed period's sums only change when a fact with an older day is t
 `invoice_number`, `credit_note_number`, `correction_number` and `no_credit_note` are looked up when you ask. Empty means not
 issued yet: a refund is usually told before its credit note exists. Read the fact again when you book it.
 
+**Unless the fact says `no_invoice`**: then no invoice, credit note or correction of the shop's will ever settle this
+order's money, and those three numbers stay empty for good.
+
+| `no_invoice` | what it means | how to book it |
+|---|---|---|
+| `marketplace_invoices` | a marketplace issues the sale's invoices | from the shop's entries (`shop.invoices/v1` `with_marketplace_entries`); `books_number` is the entry this money settles, "" until it is written |
+| `marketplace_collected_tax` | the marketplace collected and owes the sale's tax | the fact's amount is already without that tax; the shop owes none: revenue without VAT, on an account the merchant's tax adviser confirms |
+
+`marketplace_order_id` is the marketplace's own number of the order, so that the real invoice can be found. A code you do
+not know may come later: book nothing on a guess.
+
 ## 3. Sequences
 
 They are given after the movement is committed, by one writer, in rising order. A row somebody is changing at that moment is

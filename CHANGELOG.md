@@ -17,6 +17,13 @@ section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` 
 - **`ChannelStockAnswer.LeavesInvoicesToChannel`** (`leaves_invoices_to_channel` of `stock.get`): the shop says it honours
   that. A shop from before answers false and would invoice all the same, so a plugin asks this first.
 - **`nildatest.ChannelShop.AlwaysInvoices`**: the fake as such an earlier shop.
+- **Bookkeeping for a sale the shop issues no invoice for** (`shop.invoices/v1`, `shop.ledger/v1`).
+  `with_marketplace_entries` on `invoice.get`, `invoices.totals` and `issued.read` asks for the shop's entries of a
+  marketplace's documents too (`ShopInvoice.IssuedBy`, `MarketplaceOrderID`); `issued.read` answers
+  `marketplace_entries` so a plugin knows the shop understood. A ledger fact says `no_invoice` (`marketplace_invoices` or
+  `marketplace_collected_tax`) when no invoice of the shop's will ever settle it, with `books_number` (the entry it
+  settles) and `marketplace_order_id`. A plugin that asks for nothing new is answered as before.
+- **`nildatest.ShopLedger.SettleBooks`**; `nildatest.ShopInvoices` answers entries only to who asks.
 
 ## v0.100.0 — 2026-12-31 (a renewal is never placed dearer than the plugin allows; the address of a running subscription and what its buyer agreed to; a choice has the words a person reads; the market picker's key)
 
