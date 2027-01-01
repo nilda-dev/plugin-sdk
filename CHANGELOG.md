@@ -7,7 +7,7 @@ here.
 How a release is cut (additive only, one tag per milestone, security and money fixes at once, an undated first
 section means "unreleased") is `docs/RELEASE_TRAIN.md`; `release_train_test.go` holds the dating rule.
 
-## v0.101.0 — unreleased (a marketplace may issue the invoices of its orders)
+## v0.101.0 — 2027-01-01 (a marketplace may issue the invoices of its orders, and bookkeeping plugins can book those sales)
 
 ### Added
 
