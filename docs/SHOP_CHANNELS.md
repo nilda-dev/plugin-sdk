@@ -72,6 +72,8 @@ is the marketplace's. It holds for the order as it was recorded.
 
 A shop from before this field ignores it and invoices. So `stock.get` answers `leaves_invoices_to_channel`, and while it
 is false a plugin records no order it was told to mark: the order waits, its units still off what is offered.
+`stock.get` takes 1 to 200 SKUs: ask with any SKU of the order — the field is answered also for one the shop does not
+know. `order.get` does not say how an order was recorded; the shop's order page does.
 
 **Money back, once.** A marketplace that tells a cancellation's money with it: `order.cancel` with `amount_minor` (or
 none, for what the units cost). One that tells it as a refund of its own: `order.cancel` with `amount_minor` 0, and
