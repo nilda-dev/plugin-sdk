@@ -167,3 +167,20 @@ one document leaves once, whoever sends it. `EInvoiceMayFollow` is the rule:
 
 `rejected` and `failed` say why in `reason`, one plain line the owner reads: put no person's data in it. The shop emits
 `ecommerce.invoice.einvoice_status` for each.
+
+## 7. A sale the marketplace invoices: the shop's entry
+
+Where a marketplace issues a sale's invoices for the merchant (`shop.channels/v1` `invoiced_by_channel`), the shop issues
+none. It keeps the sale's figures all the same — its tax reports read them — as its ENTRY of the marketplace's document:
+`issued_by` names the marketplace, `marketplace_order_id` is its number of the order, `number` is the shop's own (a series
+of its own, e.g. `MP-INV-…`), and the buyer is a country and a state, with no name.
+
+- **Only for books.** An entry is answered only to a request `with_marketplace_entries` (`invoice.get`, `invoices.totals`,
+  `issued.read`). `invoices.list` never answers one, no event names one, and `einvoice_status.set` refuses it
+  (`no_document`). Never send an entry to anybody as an invoice.
+- `issued.read` answers `marketplace_entries: true` when the shop understood; a shop from before ignores the field and
+  answers none. Its totals and its documents are only comparable when both are asked the same way.
+- A plugin that starts to ask has read past the entries written before: it reads once more from the first and drops what
+  it holds by `invoice_id`.
+- A sale whose tax the marketplace collected has no entry at all: the shop owes no VAT on it (`shop.ledger/v1`
+  `no_invoice`).

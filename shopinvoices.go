@@ -364,6 +364,12 @@ type EInvoiceStatus struct {
 
 // ShopInvoice is one issued document, as it was issued.
 type ShopInvoice struct {
+	// IssuedBy is set on the shop's ENTRY of a marketplace's document, which is no invoice of the shop's: the marketplace
+	// ("amazon", "ebay") issues that sale's invoices for the merchant, and the shop keeps the sale's figures for the books
+	// and the tax reports (SHOP_INVOICES.md §7). Only a request with with_marketplace_entries is answered one. NEVER SEND
+	// IT TO ANYBODY AS AN INVOICE. MarketplaceOrderID is the marketplace's own number of that order, "" elsewhere.
+	IssuedBy           string `json:"issued_by,omitempty"`
+	MarketplaceOrderID string `json:"marketplace_order_id,omitempty"`
 	// Sequence rises with every document the shop issues, in the order they were committed; it may skip a number.
 	Sequence  int64  `json:"sequence"`
 	InvoiceID string `json:"invoice_id"`
@@ -464,6 +470,8 @@ func (d ShopInvoice) Validate() error {
 		return fmt.Errorf("nilda: document %s: a credit note and a correction name the invoice they amend, an invoice none", d.Number)
 	case d.PaymentID != "" && !ShopDepositKind(d.Kind):
 		return fmt.Errorf("nilda: document %s: only a deposit's documents name the payment they are for", d.Number)
+	case d.IssuedBy == "" && d.MarketplaceOrderID != "", d.IssuedBy != "" && ShopDepositKind(d.Kind):
+		return fmt.Errorf("nilda: document %s: a marketplace's entry says who issues it and is no deposit's; only it names a marketplace's order", d.Number)
 	case len(d.Deposits) > 0 && d.Kind != InvoiceKindInvoice:
 		return fmt.Errorf("nilda: document %s: only an order's invoice takes a deposit off", d.Number)
 	case d.Kind == InvoiceKindDeposit && d.TotalMinor <= 0 || d.Kind == InvoiceKindDepositCredit && d.TotalMinor >= 0:
@@ -568,6 +576,15 @@ func (d ShopInvoice) unaskedDeposit(asked bool) error {
 	return nil
 }
 
+// unaskedEntry refuses the shop's entry of a marketplace's document to a reader that did not ask: one written before it
+// would take it for an invoice of the shop's, and might send it to the buyer.
+func (d ShopInvoice) unaskedEntry(asked bool) error {
+	if !asked && d.IssuedBy != "" {
+		return fmt.Errorf("nilda: document %s is the shop's entry of a marketplace's document, answered only when with_marketplace_entries asks for it", d.Number)
+	}
+	return nil
+}
+
 func invoiceLinesAddUp(number string, lines []ShopInvoiceLine, wantNet, wantTax int64) error {
 	var net, tax int64
 	for _, l := range lines {
@@ -664,7 +681,8 @@ type ShopInvoiceEvent struct {
 	AmendsInvoiceID string `json:"amends_invoice_id,omitempty"`
 }
 
-// ShopInvoiceEventFor is a document's event, under the shop's id for it.
+// ShopInvoiceEventFor is a document's event, under the shop's id for it. NEVER OF A MARKETPLACE'S ENTRY (IssuedBy): an
+// event cannot say it is one, and the shop announces none.
 func ShopInvoiceEventFor(d ShopInvoice, eventID string) ShopInvoiceEvent {
 	e := ShopInvoiceEvent{EventID: eventID, Sequence: d.Sequence, Type: ShopInvoiceEventOf(d.Kind), InvoiceID: d.InvoiceID,
 		Kind: d.Kind, Number: d.Number, IssueDate: d.IssueDate, IssuedAt: d.IssuedAt, OrderID: d.OrderID, OrderRef: d.OrderRef,
@@ -734,6 +752,8 @@ type ShopInvoiceRequest struct {
 	WithContact bool `json:"with_contact,omitempty"`
 	// WithDeposits asks for a deposit's documents, and for what the invoice takes off for them (v0.98.0). A shop before it answers neither.
 	WithDeposits bool `json:"with_deposits,omitempty"`
+	// WithMarketplaceEntries asks for the shop's entries of marketplace documents too (ShopInvoice.IssuedBy).
+	WithMarketplaceEntries bool `json:"with_marketplace_entries,omitempty"`
 }
 
 // Validate refuses a request that names no document, or names it twice.
@@ -764,7 +784,7 @@ func (a ShopInvoiceAnswer) ValidateFor(r ShopInvoiceRequest) error {
 	if a.Invoice.Buyer.Email != "" && !r.WithContact {
 		return errors.New("nilda: invoice.get answers the buyer's email only when it is asked for")
 	}
-	if err := a.Invoice.unaskedDeposit(r.WithDeposits); err != nil {
+	if err := errors.Join(a.Invoice.unaskedDeposit(r.WithDeposits), a.Invoice.unaskedEntry(r.WithMarketplaceEntries)); err != nil {
 		return err
 	}
 	return a.Invoice.Validate()
@@ -830,7 +850,7 @@ func (a ShopInvoicesAnswer) ValidateFor(r ShopInvoicesRequest) error {
 			(r.OnlyBusiness && !d.Buyer.Business) || d.Buyer.Email != "" {
 			return fmt.Errorf("nilda: invoices.list answered %s, which was not asked for", d.Number)
 		}
-		if err := d.unaskedDeposit(r.WithDeposits); err != nil {
+		if err := errors.Join(d.unaskedDeposit(r.WithDeposits), d.unaskedEntry(false)); err != nil { // invoices.list answers no entry
 			return err
 		}
 		if err := d.Validate(); err != nil {
@@ -846,6 +866,8 @@ type ShopInvoicesTotalsRequest struct {
 	IssuedTo   string `json:"issued_to"`
 	// WithDeposits asks for the rows of the deposits' documents too (v0.98.0).
 	WithDeposits bool `json:"with_deposits,omitempty"`
+	// WithMarketplaceEntries counts the shop's entries of marketplace documents too, as issued.read with it answers them.
+	WithMarketplaceEntries bool `json:"with_marketplace_entries,omitempty"`
 }
 
 // Validate refuses a request outside the bounds.
@@ -918,6 +940,9 @@ type ShopIssuedRequest struct {
 	// WithDeposits asks for the deposits' documents too, and for what the invoices take off for them (v0.98.0). A plugin that starts to ask has
 	// read past the ones issued before: it reads once more from the first, or from the day it wants them (invoices.list).
 	WithDeposits bool `json:"with_deposits,omitempty"`
+	// WithMarketplaceEntries asks for the shop's entries of marketplace documents too (ShopInvoice.IssuedBy), for books
+	// alone. A plugin that starts to ask reads once more from the first, as for with_deposits.
+	WithMarketplaceEntries bool `json:"with_marketplace_entries,omitempty"`
 }
 
 // Validate refuses a request outside the bounds.
@@ -933,6 +958,8 @@ func (r ShopIssuedRequest) Validate() error {
 type ShopIssuedAnswer struct {
 	Invoices []ShopInvoice `json:"invoices"`
 	More     bool          `json:"more"`
+	// MarketplaceEntries: the shop understood with_marketplace_entries. A shop before it answers false and no entry.
+	MarketplaceEntries bool `json:"marketplace_entries,omitempty"`
 }
 
 // ValidateFor checks a page against its request.
@@ -948,7 +975,7 @@ func (a ShopIssuedAnswer) ValidateFor(r ShopIssuedRequest) error {
 		if d.Buyer.Email != "" && !r.WithContact {
 			return errors.New("nilda: issued.read answers the buyers' emails only when they are asked for")
 		}
-		if err := d.unaskedDeposit(r.WithDeposits); err != nil {
+		if err := errors.Join(d.unaskedDeposit(r.WithDeposits), d.unaskedEntry(r.WithMarketplaceEntries && a.MarketplaceEntries)); err != nil {
 			return err
 		}
 		last = d.Sequence

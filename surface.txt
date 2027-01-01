@@ -916,6 +916,8 @@ const MetricPercent
 const MetricText
 const MinAddressQuery
 const MinTrashRetention
+const NoInvoiceMarketplaceCollectedTax
+const NoInvoiceMarketplaceInvoices
 const ObligationsListHook
 const ObligationsWindDownHook
 const OffSessionRecurring
@@ -3671,9 +3673,11 @@ field ShopInvoice.ExemptionNote string json:exemption_note
 field ShopInvoice.InvoiceID string json:invoice_id
 field ShopInvoice.IssueDate string json:issue_date
 field ShopInvoice.IssuedAt time.Time json:issued_at
+field ShopInvoice.IssuedBy string json:issued_by
 field ShopInvoice.KeepUntil string json:keep_until
 field ShopInvoice.Kind string json:kind
 field ShopInvoice.Lines []ShopInvoiceLine json:lines
+field ShopInvoice.MarketplaceOrderID string json:marketplace_order_id
 field ShopInvoice.NetMinor int64 json:net_minor
 field ShopInvoice.Number string json:number
 field ShopInvoice.OrderID string json:order_id
@@ -3791,6 +3795,7 @@ field ShopInvoiceRequest.InvoiceID string json:invoice_id
 field ShopInvoiceRequest.Number string json:number
 field ShopInvoiceRequest.WithContact bool json:with_contact
 field ShopInvoiceRequest.WithDeposits bool json:with_deposits
+field ShopInvoiceRequest.WithMarketplaceEntries bool json:with_marketplace_entries
 field ShopInvoiceSeller.Address ShopInvoiceAddress json:address
 field ShopInvoiceSeller.Email string json:email
 field ShopInvoiceSeller.LegalForm string json:legal_form
@@ -3824,13 +3829,17 @@ field ShopInvoicesTotalsAnswer.Totals []ShopInvoicesTotal json:totals
 field ShopInvoicesTotalsRequest.IssuedFrom string json:issued_from
 field ShopInvoicesTotalsRequest.IssuedTo string json:issued_to
 field ShopInvoicesTotalsRequest.WithDeposits bool json:with_deposits
+field ShopInvoicesTotalsRequest.WithMarketplaceEntries bool json:with_marketplace_entries
 field ShopIssuedAnswer.Invoices []ShopInvoice json:invoices
+field ShopIssuedAnswer.MarketplaceEntries bool json:marketplace_entries
 field ShopIssuedAnswer.More bool json:more
 field ShopIssuedRequest.AfterSequence int64 json:after_sequence
 field ShopIssuedRequest.Limit int json:limit
 field ShopIssuedRequest.WithContact bool json:with_contact
 field ShopIssuedRequest.WithDeposits bool json:with_deposits
+field ShopIssuedRequest.WithMarketplaceEntries bool json:with_marketplace_entries
 field ShopLedgerFact.AmountMinor int64 json:amount_minor
+field ShopLedgerFact.BooksNumber string json:books_number
 field ShopLedgerFact.CarriedBy string json:carried_by
 field ShopLedgerFact.CorrectionNumber string json:correction_number
 field ShopLedgerFact.CreditNoteNumber string json:credit_note_number
@@ -3846,8 +3855,10 @@ field ShopLedgerFact.GatewayReference string json:gateway_reference
 field ShopLedgerFact.Instrument string json:instrument
 field ShopLedgerFact.InvoiceNumber string json:invoice_number
 field ShopLedgerFact.Kind string json:kind
+field ShopLedgerFact.MarketplaceOrderID string json:marketplace_order_id
 field ShopLedgerFact.MovedAt time.Time json:moved_at
 field ShopLedgerFact.NoCreditNote string json:no_credit_note
+field ShopLedgerFact.NoInvoice string json:no_invoice
 field ShopLedgerFact.OrderID string json:order_id
 field ShopLedgerFact.OrderRef string json:order_ref
 field ShopLedgerFact.ParentID string json:parent_id
